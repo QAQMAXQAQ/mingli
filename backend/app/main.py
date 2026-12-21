@@ -120,11 +120,9 @@ async def health_check():
     skills = list_skills_metadata()
     ready_skills = [s["id"] for s in skills if s["ready"]]
 
-    gemini_mode = (
-        "mock"
-        if settings.MOCK_GEMINI or not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "your_gemini_api_key_here"
-        else "live"
-    )
+    from app.services.gemini_client import gemini_service
+
+    llm_info = gemini_service.get_active_mode_info()
 
     engines_ready = {
         "node": node_ok,
@@ -135,8 +133,10 @@ async def health_check():
         "skills_total": len(skills),
         "skills_ready_count": len(ready_skills),
         "skills_ready": ready_skills,
-        "gemini_mode": gemini_mode,
-        "gemini_model": settings.GEMINI_MODEL,
+        "gemini_mode": llm_info["mode"],
+        "llm_provider": llm_info["provider"],
+        "text_model": llm_info["text_model"],
+        "vision_model": llm_info["vision_model"],
     }
     overall_ok = node_ok and node_modules_ok and pillow_ok and len(ready_skills) == len(skills)
 

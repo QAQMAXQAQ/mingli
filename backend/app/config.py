@@ -16,9 +16,27 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Provider: "openai_compat" (DeepSeek / Qwen / GLM / Ollama / OpenAI) or "gemini"
+    LLM_PROVIDER: str = "openai_compat"
+
+    # OpenAI-compatible text LLM (defaults to DeepSeek)
+    LLM_BASE_URL: str = "https://api.deepseek.com/v1"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = "deepseek-chat"
+
+    # Optional separate Vision LLM for photo kanxiang / vedic-reader (e.g. qwen-vl-max / glm-4v-plus / gpt-4o)
+    VISION_BASE_URL: str = ""
+    VISION_API_KEY: str = ""
+    VISION_MODEL: str = ""
+
+    # Gemini API (optional, also used as vision fallback if GEMINI_API_KEY is set)
     GEMINI_API_KEY: str = ""
-    APP_TOKEN: str = "dev-secret-token"
     GEMINI_MODEL: str = "gemini-4-hydrogen"
+
+    # Static app token required in X-App-Token header
+    APP_TOKEN: str = "dev-secret-token"
+
+    # Set to true to run without calling any live LLM API
     MOCK_GEMINI: bool = False
     FONT_PATH: str = ""
 

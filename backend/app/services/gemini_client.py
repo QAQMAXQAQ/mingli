@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 from typing import Any
 
+import httpx
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
@@ -30,20 +33,91 @@ class KanxiangStructuredResult(BaseModel):
     report_markdown: str = Field(..., description="先分部位细节、后整体总结的 Markdown 中文报告")
 
 
-class GeminiService:
-    def _is_mock_mode(self) -> bool:
-        settings = get_settings()
-        if settings.MOCK_GEMINI:
-            return True
-        if not settings.GEMINI_API_KEY or settings.GEMINI_API_KEY == "your_gemini_api_key_here":
-            return True
-        return False
+def _is_real_key(key: str) -> bool:
+    return bool(key) and not key.startswith("your_") and key != "change_me"
 
-    def _get_client(self):
+
+def _extract_json_block(text: str) -> str:
+    stripped = text.strip()
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", stripped, flags=re.S)
+    if m:
+        return m.group(1)
+    start = stripped.find("{")
+    end = stripped.rfind("}")
+    if start != -1 and end > start:
+        return stripped[start : end + 1]
+    return stripped
+
+
+class GeminiService:
+    def get_active_mode_info(self) -> dict[str, str]:
+        s = get_settings()
+        if s.MOCK_GEMINI:
+            return {"mode": "mock", "provider": "mock", "text_model": "mock", "vision_model": "mock"}
+
+        if s.LLM_PROVIDER == "openai_compat" and _is_real_key(s.LLM_API_KEY):
+            if _is_real_key(s.VISION_API_KEY) and s.VISION_BASE_URL and s.VISION_MODEL:
+                v_model = s.VISION_MODEL
+            elif _is_real_key(s.GEMINI_API_KEY):
+                v_model = s.GEMINI_MODEL
+            else:
+                v_model = "unconfigured (text-only)"
+            return {
+                "mode": "live",
+                "provider": "openai_compat",
+                "text_model": s.LLM_MODEL,
+                "vision_model": v_model,
+            }
+
+        if _is_real_key(s.GEMINI_API_KEY):
+            return {
+                "mode": "live",
+                "provider": "gemini",
+                "text_model": s.GEMINI_MODEL,
+                "vision_model": s.GEMINI_MODEL,
+            }
+
+        return {"mode": "mock", "provider": "mock", "text_model": "mock", "vision_model": "mock"}
+
+    def _is_mock_mode(self) -> bool:
+        return self.get_active_mode_info()["mode"] == "mock"
+
+    def _get_gemini_client(self):
         from google import genai
 
-        settings = get_settings()
-        return genai.Client(api_key=settings.GEMINI_API_KEY)
+        return genai.Client(api_key=get_settings().GEMINI_API_KEY)
+
+    async def _call_openai_compat(
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        system_prompt: str,
+        user_content: str | list[dict[str, Any]],
+        json_mode: bool = False,
+    ) -> str:
+        url = f"{base_url.rstrip('/')}/chat/completions"
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_content},
+            ],
+            "temperature": 0.6,
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code >= 400:
+                raise RuntimeError(f"LLM API error ({resp.status_code}): {resp.text[:300]}")
+            data = resp.json()
+            return data["choices"][0]["message"]["content"] or ""
 
     async def generate_markdown(
         self,
@@ -51,22 +125,31 @@ class GeminiService:
         user_prompt: str,
         mock_context: dict[str, Any] | None = None,
     ) -> str:
-        if self._is_mock_mode():
+        info = self.get_active_mode_info()
+        if info["mode"] == "mock":
             return self._mock_markdown(mock_context or {})
 
-        settings = get_settings()
+        s = get_settings()
+        if info["provider"] == "openai_compat":
+            return await self._call_openai_compat(
+                base_url=s.LLM_BASE_URL,
+                api_key=s.LLM_API_KEY,
+                model=s.LLM_MODEL,
+                system_prompt=system_prompt,
+                user_content=user_prompt,
+            )
 
-        def _call() -> str:
-            client = self._get_client()
+        def _call_gemini() -> str:
+            client = self._get_gemini_client()
             interaction = client.interactions.create(
-                model=settings.GEMINI_MODEL,
+                model=s.GEMINI_MODEL,
                 system_instruction=system_prompt,
                 input=user_prompt,
                 store=False,
             )
             return interaction.output_text or ""
 
-        return await asyncio.to_thread(_call)
+        return await asyncio.to_thread(_call_gemini)
 
     async def generate_multimodal_markdown(
         self,
@@ -75,27 +158,43 @@ class GeminiService:
         media_items: list[tuple[str, str]],
         mock_context: dict[str, Any] | None = None,
     ) -> str:
-        if self._is_mock_mode():
+        info = self.get_active_mode_info()
+        if info["mode"] == "mock":
             return self._mock_markdown(mock_context or {})
 
-        settings = get_settings()
-
-        def _call() -> str:
-            client = self._get_client()
+        s = get_settings()
+        if _is_real_key(s.VISION_API_KEY) and s.VISION_BASE_URL and s.VISION_MODEL:
             blocks: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
             for b64_data, mime_type in media_items:
-                block_type = "document" if mime_type == "application/pdf" else "image"
-                blocks.append({"type": block_type, "data": b64_data, "mime_type": mime_type})
-
-            interaction = client.interactions.create(
-                model=settings.GEMINI_MODEL,
-                system_instruction=system_prompt,
-                input=blocks,
-                store=False,
+                blocks.append({"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64_data}"}})
+            return await self._call_openai_compat(
+                base_url=s.VISION_BASE_URL,
+                api_key=s.VISION_API_KEY,
+                model=s.VISION_MODEL,
+                system_prompt=system_prompt,
+                user_content=blocks,
             )
-            return interaction.output_text or ""
 
-        return await asyncio.to_thread(_call)
+        if _is_real_key(s.GEMINI_API_KEY):
+            def _call_gemini() -> str:
+                client = self._get_gemini_client()
+                blocks: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
+                for b64_data, mime_type in media_items:
+                    block_type = "document" if mime_type == "application/pdf" else "image"
+                    blocks.append({"type": block_type, "data": b64_data, "mime_type": mime_type})
+                interaction = client.interactions.create(
+                    model=s.GEMINI_MODEL,
+                    system_instruction=system_prompt,
+                    input=blocks,
+                    store=False,
+                )
+                return interaction.output_text or ""
+
+            return await asyncio.to_thread(_call_gemini)
+
+        raise RuntimeError(
+            "当前配置的是纯文本模型（如 DeepSeek），暂不支持直接识图。请在 backend/.env 中补充 VISION_BASE_URL / VISION_API_KEY / VISION_MODEL（例如通义千问 qwen-vl-max 或智谱 glm-4v-plus）或 GEMINI_API_KEY。"
+        )
 
     async def analyze_kanxiang(
         self,
@@ -104,38 +203,56 @@ class GeminiService:
         images_b64: list[tuple[str, str]],
         kanxiang_type: str,
     ) -> KanxiangStructuredResult:
-        if self._is_mock_mode():
+        info = self.get_active_mode_info()
+        if info["mode"] == "mock":
             return self._mock_kanxiang(kanxiang_type, len(images_b64))
 
-        settings = get_settings()
+        s = get_settings()
+        schema_hint = json.dumps(KanxiangStructuredResult.model_json_schema(), ensure_ascii=False)
 
-        def _call() -> KanxiangStructuredResult:
-            client = self._get_client()
-            content_blocks: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
-            for b64_data, mime_type in images_b64:
-                content_blocks.append(
-                    {
-                        "type": "image",
-                        "data": b64_data,
-                        "mime_type": mime_type,
-                    }
-                )
-
-            interaction = client.interactions.create(
-                model=settings.GEMINI_MODEL,
-                system_instruction=system_prompt,
-                input=content_blocks,
-                response_format={
+        if _is_real_key(s.VISION_API_KEY) and s.VISION_BASE_URL and s.VISION_MODEL:
+            blocks: list[dict[str, Any]] = [
+                {
                     "type": "text",
-                    "mime_type": "application/json",
-                    "schema": KanxiangStructuredResult.model_json_schema(),
-                },
-                store=False,
+                    "text": f"{user_prompt}\n\n请只返回严格符合以下 JSON Schema 的纯 JSON 对象，不要输出任何额外解释：\n{schema_hint}",
+                }
+            ]
+            for b64_data, mime_type in images_b64:
+                blocks.append({"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64_data}"}})
+            raw = await self._call_openai_compat(
+                base_url=s.VISION_BASE_URL,
+                api_key=s.VISION_API_KEY,
+                model=s.VISION_MODEL,
+                system_prompt=system_prompt,
+                user_content=blocks,
+                json_mode=True,
             )
-            raw_json = interaction.output_text or "{}"
-            return KanxiangStructuredResult.model_validate_json(raw_json)
+            return KanxiangStructuredResult.model_validate_json(_extract_json_block(raw))
 
-        return await asyncio.to_thread(_call)
+        if _is_real_key(s.GEMINI_API_KEY):
+            def _call_gemini() -> KanxiangStructuredResult:
+                client = self._get_gemini_client()
+                content_blocks: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
+                for b64_data, mime_type in images_b64:
+                    content_blocks.append({"type": "image", "data": b64_data, "mime_type": mime_type})
+                interaction = client.interactions.create(
+                    model=s.GEMINI_MODEL,
+                    system_instruction=system_prompt,
+                    input=content_blocks,
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": KanxiangStructuredResult.model_json_schema(),
+                    },
+                    store=False,
+                )
+                return KanxiangStructuredResult.model_validate_json(interaction.output_text or "{}")
+
+            return await asyncio.to_thread(_call_gemini)
+
+        raise RuntimeError(
+            "拍照看相需要视觉多模态模型（DeepSeek 目前仅支持纯文本）。请在 backend/.env 中补充 VISION_BASE_URL / VISION_API_KEY / VISION_MODEL（如通义千问 qwen-vl-max、智谱 glm-4v-plus）或 GEMINI_API_KEY。"
+        )
 
     def _mock_markdown(self, ctx: dict[str, Any]) -> str:
         skill_id = ctx.get("skill_id") or ctx.get("module", "generic")
@@ -158,7 +275,7 @@ class GeminiService:
             "### 核心分析\n"
             "- **结构要点**：本解读严格基于上述确定性排盘/起卦输出与该 Skill 专属 `SKILL.md` 规则生成，未混入其他门派上下文。\n"
             "- **短板与防呆建议**：遇到关键节点先核实信息与边界，避免冲动投入与多线分散。\n\n"
-            "> 当前为 `MOCK_GEMINI` 本地测试响应；配置真实 `GEMINI_API_KEY` 后将自动调用 `gemini-4-hydrogen` 输出完整深度解读。"
+            "> 当前为 `MOCK_GEMINI` 本地测试响应；在 `backend/.env` 中填入 DeepSeek (`LLM_API_KEY`) 或 Gemini Key 后将输出完整深度解读。"
         )
 
     def _mock_kanxiang(self, kanxiang_type: str, image_count: int) -> KanxiangStructuredResult:
