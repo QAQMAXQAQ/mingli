@@ -1,0 +1,120 @@
+import { readingEvidence } from './school-algorithms/format';
+import { isSnapshotTimestamp, makeSnapshotTimeBasis, verifySnapshotTime } from '../prompt/reprompt/snapshot-verifier';
+import { currentSignStory } from './ssgw-story';
+import { getDivinationTime } from './calendar';
+import { inputError } from '../core/domain-error-base';
+import { assertSavedSnapshotMatch, snapshotTampered } from '../core/snapshot-verify';
+import type { z } from 'zod';
+import type { ssgwInput } from '../schemas/index';
+import { resolvePromptSelection } from '../prompt/prompt-selection';
+import type { StaticDatasetLoader } from '../data/loaders/static-data';
+import { randomContext } from './random';
+import { buildMethodSituationDigest } from './situation-digest';
+import { buildSsgwTopicFocus } from './oracle-topic-focus';
+import { loadStaticDataset } from './static-data-loader';
+
+type Input = z.infer<typeof ssgwInput>;
+type Sign = { id: number; title: string; qianwen: string; story: string; details: Record<string, string> };
+type Data = {
+  number: number; title: string; poem: string; story: string; details: Record<string, string>;
+  timestamp: number; ganzhi: { year: string; month: string; day: string; hour: string };
+  draw: { method: 'random' | 'manual'; poolSize: number; selectedNumber: number };
+};
+
+function makeData(sign: Sign, poolSize: number, timestamp: number, method: 'random' | 'manual'): Data {
+  return {
+    number: sign.id, title: sign.title, poem: sign.qianwen, story: sign.story, details: { ...sign.details },
+    timestamp, ganzhi: getDivinationTime(new Date(timestamp)).ganzhi, draw: { method, poolSize, selectedNumber: sign.id },
+  };
+}
+
+// The old source keeps modern interpretations beside the verse; do not conflate them.
+function evidence(data: Data) {
+  return {
+    source: '项目原有三山国王签谱资料；签谱版本及典故来源尚待独立核验。',
+    principal: { number: data.number, title: data.title, poem: data.poem },
+    supplementary: { story: currentSignStory(data.story, data.number), interpretations: { ...data.details } },
+    limitations: [
+      '签诗是本次签面原文；典故和分类解读是辅助材料，不能与签诗混为一谈。',
+      '签谱版本、典故和解说多有后世流变与民间传抄，宜作为传统意象参考而非单一古籍原典。',
+      '签文象征及吉凶分类不能证明现实事件必然发生；结论需结合问题和现实条件。',
+    ],
+  };
+}
+
+function buildPrompt(data: Data, question: string, options: Input['prompt'], now: string) {
+  const selected = resolvePromptSelection('ssgw', options);
+  const story = currentSignStory(data.story, data.number);
+  const detailEntries = Object.entries(data.details).filter(([, value]) => value.trim());
+  const coreMeaning = data.details['此签核心']?.trim();
+  const details = detailEntries
+    .filter(([key, value]) => !(key === '核心寓意' && coreMeaning && value.trim() === coreMeaning))
+    .map(([key, value]) => `${key}：${value.trim()}`)
+    .join('\n');
+  const digestLines = buildMethodSituationDigest('ssgw', data, question);
+  const sections = [
+    digestLines.length ? `【局势要点】\n${digestLines.join('\n')}` : '',
+    `【签面】\n第${data.number}签（${data.title}）｜占时干支：${[data.ganzhi.year, data.ganzhi.month, data.ganzhi.day, data.ganzhi.hour].join(' ')}\n签诗：${data.poem}`,
+    story ? `【典故辅助资料】\n${story}` : '',
+    details ? `【分类解说辅助资料】\n${details}` : '',
+    buildSsgwTopicFocus(data, question, selected?.focusTopic),
+    readingEvidence('ssgw', options, {
+      qianshi: () => {
+        const clauses = data.poem.split(/[，。；！？\s]+/u).filter(Boolean);
+        return clauses.length > 1
+          ? `第${data.number}签首句「${clauses[0]}」，末句「${clauses.at(-1)}」。从首尾对照主旨，分类解说不能充作原句。`
+          : `本签「${data.poem}」，不另分虚构前后段。`;
+      },
+      diangu: () => story
+        ? `只参第${data.number}签「${data.title}」所附典故。题域可参${detailEntries.map(([key]) => key).join('、') || '本签原文'}，典故来源未独立校勘。`
+        : `第${data.number}签没有可确认归属的典故，限于签面原文。`,
+    }),
+    selected ? `【解读选择】\n${selected.section}` : '',
+    options?.includeClassics ? '【来源说明】\n当前使用项目原有签谱资料；尚无经过独立核验的版本或典故出处，不补造经典出处。' : '',
+    `【问题】\n${question}`,
+  ].filter(Boolean);
+  const user = sections.join('\n\n');
+  return { text: user };
+}
+
+export async function calculateSsgw(
+  input: Input,
+  now: string,
+  source?: () => number,
+  staticDataset?: StaticDatasetLoader,
+) {
+  const signs = await loadStaticDataset<Sign[]>('ssgw-data', staticDataset);
+  const method = input.ssgw?.method ?? 'random';
+  const sign = method === 'manual'
+    ? (Number.isInteger(input.ssgw?.number) ? signs.find((item) => item.id === input.ssgw!.number) : undefined)
+    : signs[randomContext(source).integer(signs.length)];
+  if (!sign) throw inputError('签号不在签谱中。', 'ssgw.number');
+  const { timestamp, timeBasis } = makeSnapshotTimeBasis(now, input.divinationTime, '求签时间无效。');
+  const data = makeData(sign, signs.length, timestamp, method);
+  const analysis = evidence(data);
+  return {
+    data: { ...data, timeBasis, evidenceAnalysis: analysis },
+    summary: { title: '三山国王灵签', tags: [`第${data.number}签`, data.title], lines: [data.poem] },
+    prompt: buildPrompt(data, input.question, input.prompt, now),
+  };
+}
+
+export async function promptForSsgw(
+  value: unknown,
+  question: string,
+  options: Input['prompt'],
+  now: string,
+  staticDataset?: StaticDatasetLoader,
+  savedCurrentTime?: string,
+) {
+  const signs = await loadStaticDataset<Sign[]>('ssgw-data', staticDataset);
+  const data = (value && typeof value === 'object' ? value : undefined) as (Data & { timeBasis?: unknown }) | undefined;
+  if (!data || !Number.isInteger(data.number) || !isSnapshotTimestamp(data.timestamp) || !['random', 'manual'].includes(data.draw?.method)) throw snapshotTampered('灵签结果缺少有效签号或求签方式。');
+  verifySnapshotTime(data.timestamp, data.timeBasis, savedCurrentTime, '灵签求签时间与原计算时间资料不一致。');
+  const sign = signs.find((item) => item.id === data.number);
+  if (!sign) throw snapshotTampered('签号不在签谱中。');
+  const canonical = makeData(sign, signs.length, data.timestamp, data.draw.method);
+  const { timeBasis: _verified, ...chart } = data;
+  assertSavedSnapshotMatch(chart, { ...canonical, evidenceAnalysis: evidence(canonical) }, '签面、求签记录或时间资料与签号不一致。');
+  return buildPrompt(canonical, question, options, now);
+}

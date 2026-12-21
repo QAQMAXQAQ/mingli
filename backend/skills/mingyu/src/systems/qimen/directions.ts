@@ -1,0 +1,50 @@
+import catalog from './data/directions-catalog.json';
+import { branchPalaces, getTianPanStems } from './palace';
+import type { QimenJiuGongGe } from './types';
+
+type Pattern = { name: string; tone: 'good' | 'bad' | 'neutral'; palace?: number; palaces?: number[] };
+type Advice = { gong: number; name: string; direction: string; use: string; reasons: string[] };
+const goodDoors = catalog.goodDoors;
+const badDoors = catalog.badDoors;
+const goodGods = catalog.goodGods;
+const badGods = catalog.badGods;
+const useByDoor: Record<string, string> = catalog.useByDoor;
+
+/** 以吉门为主证；空亡、凶神、凶格和五不遇独立构成限制。 */
+export function buildDirectionAdvice(palaces: QimenJiuGongGe[], voidBranches: string[] = [], patterns: Pattern[] = [], conditions?: { isWuBuYuShi?: boolean }) {
+  const goodByGong: Partial<Record<number, string[]>> = Object.create(null);
+  const badByGong: Partial<Record<number, string[]>> = Object.create(null);
+  for (const pattern of patterns) {
+    if (pattern.tone !== 'good' && pattern.tone !== 'bad') continue;
+    const byGong = pattern.tone === 'good' ? goodByGong : badByGong;
+    if (pattern.palaces) {
+      for (const gong of pattern.palaces) (byGong[gong] ??= []).push(pattern.name);
+    } else if (pattern.palace) {
+      (byGong[pattern.palace] ??= []).push(pattern.name);
+    }
+  }
+  const goodDirections: Advice[] = [], avoidDirections: Advice[] = [];
+  for (const palace of palaces) {
+    if (palace.gong === 5) continue;
+    const { gong, name, direction, renPan, shenPan } = palace;
+    const goodPatterns = goodByGong[gong], badPatterns = badByGong[gong];
+    const isVoid = voidBranches.some((branch) => branchPalaces[branch] === gong);
+    if (!conditions?.isWuBuYuShi && goodDoors.includes(renPan.door) && !isVoid && !badGods.includes(shenPan.god) && !badPatterns?.length) {
+      const reasons = [renPan.door];
+      if (goodGods.includes(shenPan.god)) reasons.push(`值${shenPan.god}`);
+      for (const qi of getTianPanStems(palace)) {
+        if ('乙丙丁'.includes(qi)) reasons.push(`${qi}奇合${renPan.door}`);
+      }
+      if (goodPatterns) for (const item of goodPatterns) reasons.push(`吉格:${item}`);
+      const use = useByDoor[renPan.door] + (shenPan.god === '值符' ? '/急难见贵' : '');
+      goodDirections.push({ gong, name, direction, use, reasons: [...new Set(reasons)] });
+    }
+    const reasons: string[] = [];
+    if (badDoors.includes(renPan.door)) reasons.push(renPan.door);
+    if (badGods.includes(shenPan.god)) reasons.push(shenPan.god);
+    if (isVoid) reasons.push('空亡');
+    if (badPatterns) for (const item of badPatterns) reasons.push(`凶格:${item}`);
+    if (reasons.length) avoidDirections.push({ gong, name, direction, use: '宜避之方', reasons: [...new Set(reasons)] });
+  }
+  return { goodDirections, avoidDirections };
+}

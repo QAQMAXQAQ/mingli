@@ -1,0 +1,16 @@
+@reference "../shared/boards-common.css";
+@layer components.base, components.responsive;
+
+@layer components.base {
+  .jk-matrix :is(td, th) { @apply p-1.5; }
+  .hx-yao-table :is(td, th) { @apply p-1; }
+}
+@layer components.responsive {
+  @container (max-width: 539px) {
+    .hx-mh-card small.text-primary-strong { @apply text-[10px] leading-none; }
+    .hx-yao-table :is(td, th) { @apply px-0.5 py-0.5 text-[10.5px] leading-tight; }
+    .hx-yao-table thead th { @apply px-1 py-1 text-[10px] font-medium text-muted-foreground; }
+    .hx-yao-table .board-term-trigger { @apply px-0.5 py-0; }
+    .jk-matrix :is(td, th) { @apply px-1 py-1; }
+  }
+}

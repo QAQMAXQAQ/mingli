@@ -1,0 +1,25 @@
+# Python & backend
+backend/.venv/
+backend/node_modules/
+backend/.env
+backend/**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Mobile & Android build outputs
+mobile/node_modules/
+mobile/dist/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+
+# Large archives & local previews
+shushu_20_skills_bundle.zip
+preview_*.jpg
+*_result.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,47 @@
+{
+  "methods": {
+    "bazi-reverse": "四柱与候选范围",
+    "qimen-lifetime": "九宫格局与反证",
+    "ziwei-cards": "星牌、五行与实际启用的四化",
+    "yapai": "牙牌点阵与成副等级",
+    "liuyao": "世应用神与动变应期",
+    "qimen": "用神落宫、门星神与应期",
+    "liuren": "四课三传、类神与应期",
+    "jinkoujue": "四位生克与发用动象",
+    "meihua": "体用生克与主互变",
+    "xiaoliuren": "三宫落点与体用",
+    "taiyi": "主客定算与三门五将",
+    "sanshan-shengbei": "四筶本局、活眼与候气",
+    "tarot": "实际牌序、牌位与正逆",
+    "lenormand": "牌面线索与相邻双牌连读（不凭空添牌）",
+    "number-energy": "八星走势与数理特征",
+    "almanac": "优选日、吉时与冲煞",
+    "bazhai": "命宅对照与安全方位",
+    "xuankong": "山向旺衰与飞星吉凶",
+    "residential": "八宅玄空吉位与避忌",
+    "wuyun-liuqi": "年度岁运、五步主客运、司天在泉及六步主客气",
+    "huangji-jingshi": "元会运世位置、周期进度与实际提供的值年卦资料"
+  },
+  "natal": {
+    "bazi": "四柱、原局格局与喜忌",
+    "ziwei": "命身宫与盘内四化",
+    "western-astro": "盘主、落宫与本命相位",
+    "qizheng": "命度、恩难与化曜"
+  },
+  "groups": {
+    "BAZI_METHODS": "原局、格局与岁运",
+    "ZIWEI_METHODS": "命盘、四化与运限",
+    "WESTERN_ASTRO_METHODS": "盘主、相位与行运",
+    "QIZHENG_METHODS": "命度、恩难与限曜",
+    "VEDIC_METHODS": "整宫、星宿与大运",
+    "SUYAO_METHODS": "双口径星宿与三九主客",
+    "HORARY_METHODS": "审盘、1 宫主与事体主星",
+    "ASTROLOGY_METHODS": "落宫、相位与行运",
+    "HUMAN_DESIGN_METHODS": "策略、权威、通道与开放中心",
+    "MAYA_METHODS": "主 Kin、波符与神谕",
+    "RUNES_METHODS": "已抽符文与埃特元素",
+    "TRADITIONAL_DIVINATION_METHODS": "用神、动变与应期",
+    "CARD_SIGN_METHODS": "签诗原文意象",
+    "NAMING_METHODS": "字义音律、字形与五行"
+  }
+}

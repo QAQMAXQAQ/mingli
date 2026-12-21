@@ -1,0 +1,33 @@
+@reference "./tailwind.css";
+
+@layer components.base {
+  .fengshui-workbench .fs-simple-dir-grid { @apply grid grid-cols-2 gap-1.5; }
+  .fengshui-workbench .fs-wizard-step1-grid { @apply grid items-center gap-4 min-[720px]:grid-cols-[minmax(220px,0.85fr)_minmax(0,1.25fr)]; }
+  .fengshui-workbench .fs-simple-dir-btn {
+    @apply min-h-9 cursor-pointer rounded-lg border border-border bg-muted px-2 py-1.5 text-xs font-bold hover:border-primary;
+  }
+  .fs-profile-chip {
+    @apply inline-flex min-h-7.5 cursor-pointer items-center gap-1 rounded-full border border-border bg-popover px-2.5 py-1
+      text-xs font-bold text-content-secondary transition hover:border-primary hover:text-foreground;
+  }
+  :is(.fs-profile-chip, .fs-step-pill, .fs-month-btn, .fengshui-workbench .fs-simple-dir-btn).is-active {
+    @apply border-primary-strong bg-accent text-accent-foreground;
+  }
+  .fs-step-pill.is-done {
+    border-color: color-mix(in srgb, var(--success-text) 35%, var(--border-soft));
+    color: var(--success-text);
+  }
+  .fs-marker-pin.is-flat { background-color: #5b5360; }
+  .fs-marker-pin.is-good { background-color: #1b6e4a; }
+  .fs-marker-pin.is-warn { background-color: #a93226; }
+  :is(.fs-room-cell, .fs-palace-cell).is-center { @apply bg-ring-soft; }
+  :is(.fs-room-cell, .fs-palace-cell).is-selected { @apply border-primary-strong ring-2 ring-ring-soft; }
+  .fs-palace-cell.is-good { background-color: color-mix(in srgb, var(--success-text) 6%, var(--surface-elevated-strong)); }
+  .fs-palace-cell.is-warn { background-color: color-mix(in srgb, var(--danger-text) 6%, var(--surface-elevated-strong)); }
+  .fs-mini-tag.is-good {
+    background-color: color-mix(in srgb, var(--success-text) 13%, var(--surface-base));
+    color: var(--success-text);
+  }
+  .fs-mini-tag.is-neutral { @apply bg-muted text-content-secondary; }
+  .fs-mini-tag.is-warn, .fs-report-fallback { @apply bg-destructive/10 text-destructive; }
+}

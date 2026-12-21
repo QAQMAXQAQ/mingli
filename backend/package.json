@@ -1,0 +1,10 @@
+{
+  "name": "shushu-pocket-backend-engines",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Deterministic Bazi & Ziwei Dou Shu calculation engines",
+  "dependencies": {
+    "iztro": "^2.5.0",
+    "lunar-javascript": "^1.7.0"
+  }
+}

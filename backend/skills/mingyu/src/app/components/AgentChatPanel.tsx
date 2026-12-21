@@ -1,0 +1,190 @@
+import { WorkspaceSkeleton } from './WorkspaceSkeleton';
+import { toast } from '../../components/ui/toast';
+import * as React from 'react';
+import { Bot, Sparkles } from 'lucide-react';
+import type { PersonalCase } from '../../web/workspace/cases-store';
+import { BUILTIN_AI_BASE_URL } from '../../ai';
+import type { AgentChatSession, AgentToolTrace } from '../../web/web-agent';
+import {
+  activateWebAiProfile,
+  getActiveWebAiProfileId,
+  isChatAgentConfigured,
+  loadWebAiProfiles,
+  readWebAiConfig,
+  subscribeWebAiConfig,
+  type AiConfigProfile,
+} from '../../web/web-ai';
+import { cn } from '../../lib/utils';
+import { useAgentChatViewport } from '../hooks/useAgentChatViewport';
+import { useCopyFeedback } from '../hooks/useCopyFeedback';
+import { AgentChatComposer } from '../views/AgentChatComposer';
+import { resolveLocalAgentSubmission, type LocalAgentApplyPayload } from '../views/agent-chat-local-router';
+
+export type { LocalAgentApplyPayload };
+
+const AgentChatMessages = React.lazy(() => import('../views/AgentChatMessages')
+  .then(({ AgentChatMessages }) => ({ default: AgentChatMessages })));
+const Select = React.lazy(() => import('../../components/ui/select')
+  .then(({ Select }) => ({ default: Select })));
+
+export interface AgentChatPanelProps {
+  variant: 'home-hero' | 'full-page';
+  session: AgentChatSession;
+  cases: readonly PersonalCase[];
+  isRunning: boolean;
+  statusText: string;
+  brandSeal?: React.ReactNode;
+  onSendMessage: (text: string) => void;
+  onStop: () => void;
+  onNewChat: () => void;
+  onSelectAttachedCase: (caseId: string | null) => void;
+  onOpenConnect: () => void;
+  onOpenFullChat?: () => void;
+  onOpenVisualResult: (trace: AgentToolTrace) => void;
+  onOpenMobileTools?: () => void;
+  onApplyLocalAgentRecommendation?: (payload: LocalAgentApplyPayload) => void | Promise<void>;
+  focusKey?: number;
+}
+
+export function AgentChatPanel({
+  variant,
+  session,
+  cases,
+  isRunning,
+  statusText,
+  brandSeal,
+  onSendMessage,
+  onStop,
+  onNewChat: _onNewChat,
+  onSelectAttachedCase,
+  onOpenConnect,
+  onOpenVisualResult,
+  onOpenMobileTools,
+  onApplyLocalAgentRecommendation,
+  focusKey = 0,
+}: AgentChatPanelProps) {
+  const [draft, setDraft] = React.useState('');
+  const [isLocalRouting, setIsLocalRouting] = React.useState(false);
+  const [localRoutingNotice, setLocalRoutingNotice] = React.useState('');
+  const { copiedId: copiedMsgId, copy: handleCopy } = useCopyFeedback();
+  const [profiles, setProfiles] = React.useState<AiConfigProfile[]>(() => loadWebAiProfiles());
+  const [activeProfileId, setActiveProfileId] = React.useState<string | null>(() => getActiveWebAiProfileId());
+  const [composerFocused, setComposerFocused] = React.useState(false);
+  const mountedRef = React.useRef(true);
+
+  React.useEffect(() => () => {
+    mountedRef.current = false;
+  }, []);
+
+  React.useEffect(() => {
+    const sync = () => {
+      setProfiles(loadWebAiProfiles());
+      setActiveProfileId(getActiveWebAiProfileId());
+    };
+    return subscribeWebAiConfig(sync);
+  }, []);
+
+  React.useEffect(() => {
+    setDraft('');
+    setLocalRoutingNotice('');
+  }, [session.id]);
+
+  const aiConfig = readWebAiConfig();
+  const isBuiltinMode = aiConfig.baseUrl.trim() === BUILTIN_AI_BASE_URL;
+  const configured = isChatAgentConfigured(aiConfig);
+  const isHomeHero = variant === 'home-hero';
+  const useLocalRouter = isHomeHero && Boolean(onApplyLocalAgentRecommendation);
+  const hasMessages = !isHomeHero && session.messages.length > 0;
+  const canInteract = useLocalRouter || configured;
+
+  const { scrollRef, nearBottomRef, composerRef, isMobileViewport, visualBottomY, keyboardOpen } =
+    useAgentChatViewport({
+      sessionId: session.id,
+      messages: session.messages,
+      statusText,
+      isHomeHero,
+      hasMessages,
+      canInteract,
+      isRunning,
+      isLocalRouting,
+      focusKey,
+      composerFocused,
+    });
+
+  const handleSubmit = async (textOverride?: string) => {
+    const content = (textOverride ?? draft).trim();
+    if (!content) return;
+    if (useLocalRouter) {
+      if (isLocalRouting || !onApplyLocalAgentRecommendation) return;
+      setIsLocalRouting(true);
+      setLocalRoutingNotice('');
+      try {
+        const result = await resolveLocalAgentSubmission(content, session.attachedCaseId, aiConfig);
+        if (!mountedRef.current) return;
+        if (!result.ok) {
+          setLocalRoutingNotice(result.notice);
+          return;
+        }
+        if (!textOverride) setDraft('');
+        if (composerRef.current) composerRef.current.style.height = '';
+        await onApplyLocalAgentRecommendation(result.payload);
+      } finally {
+        if (mountedRef.current) setIsLocalRouting(false);
+      }
+      return;
+    }
+
+    if (isRunning || !configured) return;
+    if (!textOverride) setDraft('');
+    onSendMessage(content);
+  };
+
+  const hasHero = isHomeHero && !hasMessages;
+  const HeroIcon = useLocalRouter ? Sparkles : Bot;
+  const fullHeight = 'min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:flex-1';
+  const composer = {
+    isHomeHero, isMobileViewport, keyboardOpen, visualBottomY, composerRef, draft, useLocalRouter,
+    isLocalRouting, configured, isBuiltinMode, setComposerFocused, setDraft, handleSubmit, hasMessages,
+    cases, session, onSelectAttachedCase, onOpenMobileTools, onOpenConnect, localRoutingNotice, isRunning, statusText, onStop,
+  };
+
+  return <section aria-label={isHomeHero ? '智能路由' : '对话详情'} className={cn(
+    'mx-auto flex w-full min-w-0 max-w-195 flex-col',
+    hasHero ? 'pt-2 pb-1 min-[680px]:gap-3'
+      : isHomeHero ? `gap-3 py-1 ${fullHeight}` : 'h-full min-h-0 flex-1 gap-2',
+  )}>
+    {hasHero ? <div className="flex flex-col items-center gap-2.5 text-center min-[680px]:gap-3">
+      {brandSeal ?? <span className="grid size-10 place-items-center rounded-[12px] bg-primary-strong text-primary-foreground shadow-[0_4px_14px_var(--accent-soft-strong)]">
+        <HeroIcon className="size-5" aria-hidden="true" />
+      </span>}
+      <h1 className="m-0 pl-[0.42em] font-sans text-[21px] font-extrabold tracking-tight text-foreground min-[680px]:text-[26px]">今天想问什么？</h1>
+    </div> : hasMessages && <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-primary-strong text-primary-foreground">
+          <Bot className="size-3.5" aria-hidden="true" />
+        </span>
+        <strong className="truncate text-sm font-extrabold text-foreground">{session.title || '新对话'}</strong>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {profiles.length >= 2 && <React.Suspense fallback={null}>
+          <Select aria-label="切换模型配置" size="sm" value={activeProfileId ?? ''} disabled={isRunning}
+            className="w-auto max-w-37 font-semibold" onValueChange={(id) => {
+              try {
+                const profile = activateWebAiProfile(id);
+                if (profile) setActiveProfileId(profile.id);
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : '切换模型配置失败，请检查浏览器存储。');
+              }
+            }}>
+            {profiles.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </Select>
+        </React.Suspense>}
+      </div>
+    </div>}
+    {!hasHero && <React.Suspense fallback={<WorkspaceSkeleton variant="chat" />}>
+      <AgentChatMessages {...{ scrollRef, nearBottomRef, isHomeHero, hasMessages, brandSeal, session,
+        onOpenVisualResult, statusText, handleCopy }} copiedMsgId={copiedMsgId} />
+    </React.Suspense>}
+    <AgentChatComposer {...composer} />
+  </section>;
+}

@@ -1,0 +1,15 @@
+@reference "../shared/boards-common.css";
+
+@keyframes cb-tarot-deal {
+  from { opacity: 0; transform: translate(-50%, -44%) scale(0.88); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+@layer components.base {
+  .cb-lenormand-eight > :nth-child(33) { grid-column-start: 3; }
+}
+@layer components.responsive {
+  @container (width >= 560px) {
+    .cb-tarot-holy-triangle > :first-child { width: 100%; max-width: 280px; justify-self: center; }
+  }
+}

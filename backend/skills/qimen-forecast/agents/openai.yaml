@@ -1,0 +1,7 @@
+interface:
+  display_name: "Qimen Forecast"
+  short_description: "Dual-mode Qimen forecasting for events or life-trend readings"
+  default_prompt: "Use $qimen-forecast to collect the matter, auto-route between event mode and life-trend mode, normalize the required time, run the skill-bundled chart runtime in 时家 mode, interpret through the bundled docs, keep event timing separate from birth-chart trend reading, and review the result."
+
+policy:
+  allow_implicit_invocation: false

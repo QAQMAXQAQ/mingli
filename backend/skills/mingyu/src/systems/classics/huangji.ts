@@ -1,0 +1,24 @@
+import data from './data/huangji.json';
+import { createClassicMatcher, lookupClassic, splitSourceBook, uniqueClassics } from './selectors';
+import type { ClassicExcerpt, ClassicTextType } from './types';
+
+export type HuangjiCycleClassic = {
+  cycleType: string; name: string; sourceBook: string; verse: string;
+  principle: string; modernAdvice: string; textType: ClassicTextType; edition: string;
+  variantNote?: string; counterCondition: string;
+};
+const primary = data.huangjiCycleClassics as Record<string, HuangjiCycleClassic>;
+const supplemental = data.supplementalHuangjiClassics as Record<string, HuangjiCycleClassic>;
+export const HUANGJI_SUOYIN_EDITION = data.huangjiCycleClassics.元.edition;
+const classic = createClassicMatcher('huangji');
+
+export function getHuangjiCycleClassic(cycle: string): HuangjiCycleClassic | undefined {
+  return typeof cycle === 'string' ? lookupClassic(primary, cycle) ?? lookupClassic(supplemental, cycle) : undefined;
+}
+
+export function selectHuangjiClassics(cycles?: readonly string[]): ClassicExcerpt[] {
+  return uniqueClassics(cycles?.length ? cycles : Object.keys(primary), (name) => getHuangjiCycleClassic(name.trim()), (entry) => entry.cycleType)
+    .map((entry) => classic('cycle', {
+      ...splitSourceBook(entry.sourceBook), entry, provEdition: entry.edition || HUANGJI_SUOYIN_EDITION,
+    }));
+}

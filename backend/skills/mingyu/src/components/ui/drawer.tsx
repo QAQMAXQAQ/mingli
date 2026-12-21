@@ -1,0 +1,112 @@
+import * as React from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { Button } from './button';
+import { DialogBodyLock } from './dialog';
+import { protectDialogLayer } from './select-utils';
+
+export function Drawer({
+  modal = false,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  return <DialogPrimitive.Root modal={modal} {...props} />;
+}
+
+export const DrawerContent = React.forwardRef<
+  React.ComponentRef<typeof DialogPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, onEscapeKeyDown, onInteractOutside, onPointerDownOutside, onFocusOutside, ...props }, ref) => (
+  <DialogPrimitive.Portal>
+    <DialogBodyLock />
+    <div
+      aria-hidden="true"
+      data-dialog-layer="drawer"
+      className="ws-fade-in fixed inset-0 z-[1490] bg-scrim backdrop-blur-[3px]"
+    />
+    <DialogPrimitive.Content
+      ref={ref}
+      data-dialog-layer="drawer"
+      onEscapeKeyDown={protectDialogLayer(onEscapeKeyDown, 'drawer', true)}
+      onPointerDownOutside={protectDialogLayer(onPointerDownOutside, 'drawer')}
+      onFocusOutside={protectDialogLayer(onFocusOutside, 'drawer')}
+      onInteractOutside={protectDialogLayer(onInteractOutside, 'drawer')}
+      className={cn(
+        'ws-drawer-in fixed top-3 right-3 bottom-3 z-[1500] flex w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[var(--border-soft)] bg-[var(--surface-elevated-strong)] text-[var(--text-primary)] [box-shadow:var(--surface-highlight-inset),var(--shadow-lg)] focus:outline-none max-[679px]:top-auto max-[679px]:right-0 max-[679px]:bottom-0 max-[679px]:left-0 max-[679px]:max-h-[88dvh] max-[679px]:w-full max-[679px]:rounded-t-[24px] max-[679px]:rounded-b-none max-[679px]:border-x-0 max-[679px]:border-b-0 max-[679px]:pb-[env(safe-area-inset-bottom,0px)] max-[679px]:animate-[ws-sheet-up_220ms_var(--ease-enter)_backwards]',
+        className,
+      )}
+      {...props}
+    >
+      <div
+        aria-hidden="true"
+        className="mx-auto mt-2 mb-0.5 h-1 w-9 shrink-0 rounded-full bg-[var(--border-strong)] min-[680px]:hidden"
+      />
+      {children}
+    </DialogPrimitive.Content>
+  </DialogPrimitive.Portal>
+));
+DrawerContent.displayName = 'DrawerContent';
+
+export function DrawerHeader({
+  className,
+  children,
+  actions,
+  onClose,
+  isDocked = false,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
+  actions?: React.ReactNode;
+  onClose?: () => void;
+  isDocked?: boolean;
+}) {
+  const closeClass = 'workspace-right-drawer-close inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-0 bg-[var(--surface-soft)] text-[var(--text-muted)] cursor-pointer hover:bg-[var(--state-hover-surface)] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
+  const closeIcon = <X className="size-4" aria-hidden="true" />;
+  return (
+    <div
+      className={cn(
+        'flex shrink-0 items-start justify-between gap-2.5 border-b border-[var(--border-soft)] px-4 py-3.5',
+        className,
+      )}
+      {...props}
+    >
+      <div className="grid min-w-0 gap-0.5">{children}</div>
+      <div className="flex shrink-0 items-center gap-1">
+        {actions}
+        {isDocked ? (
+          <button
+            type="button"
+            aria-label="收起右侧面板"
+            onClick={onClose}
+            className={closeClass}
+          >
+            {closeIcon}
+          </button>
+        ) : (
+          <DialogPrimitive.Close
+            aria-label="收起抽屉"
+            className={closeClass}
+          >
+            {closeIcon}
+          </DialogPrimitive.Close>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function PanelTitle({
+  className,
+  isDocked = false,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title> & { isDocked?: boolean }) {
+  const cls = cn('m-0 font-sans text-base font-extrabold text-[var(--text-strong)]', className);
+  return isDocked ? (
+    <h2 className={cls} {...props} />
+  ) : (
+    <DialogPrimitive.Title className={cls} {...props} />
+  );
+}
+
+export function DrawerBody({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('ws-scroll-fade-y ws-scroll-fade-sm min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3', className)} {...props} />;
+}

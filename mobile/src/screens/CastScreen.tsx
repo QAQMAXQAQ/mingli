@@ -1,0 +1,176 @@
+import React, { useState } from "react";
+import { ArrowLeft, Compass, Loader2 } from "lucide-react";
+import { castDivination } from "../api";
+import type { ReportSession, SkillMeta, ToneMode } from "../types";
+
+interface Props {
+  skill: SkillMeta;
+  defaultTone: ToneMode;
+  onBack: () => void;
+  onComplete: (session: ReportSession) => void;
+}
+
+export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComplete }) => {
+  const [question, setQuestion] = useState("");
+  const [subOption, setSubOption] = useState(skill.sub_options[0] || "");
+  const [manualInput, setManualInput] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [tone, setTone] = useState<ToneMode>(defaultTone);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleCast = async () => {
+    setError("");
+    setLoading(true);
+    try {
+      const res = await castDivination({
+        skill_id: skill.id,
+        question: question.trim() || "请分析此事当前趋势与建议",
+        intent: skill.id === "liuyao-divination" ? subOption : undefined,
+        purpose: skill.id === "qimen-forecast" ? subOption : undefined,
+        cast_mode: skill.id === "meihua-yishu" ? subOption : "auto",
+        manual_input: manualInput.trim() || undefined,
+        year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
+        tone,
+      });
+
+      onComplete({
+        id: `rep_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        skillId: skill.id,
+        skillName: skill.name,
+        tone,
+        question: question.trim() || skill.name,
+        contextJson: res.hexagram_data,
+        readingMarkdown: res.reading_markdown,
+        imagesBase64: [],
+        history: [],
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-obsidian pb-24">
+      <header className="sticky top-0 z-10 flex items-center gap-3 bg-obsidian/90 backdrop-blur border-b border-white/10 px-4 py-3.5">
+        <button onClick={onBack} className="p-1.5 rounded-lg bg-panel text-ink">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div>
+          <h1 className="text-base font-semibold text-ink">{skill.name}</h1>
+          <p className="text-xs text-inkMuted">{skill.category_label}</p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4 max-w-xl mx-auto">
+        <div className="rounded-2xl bg-panel border border-white/10 p-4 text-xs text-inkMuted leading-relaxed">
+          {skill.description}
+        </div>
+
+        <div>
+          <label className="block text-xs text-inkMuted mb-1.5">所占之事（越具体越准确）</label>
+          <textarea
+            rows={3}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="例如：下个月这个新合作项目是否适合推进？"
+            className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
+          />
+        </div>
+
+        {skill.sub_options.length > 0 && (
+          <div>
+            <label className="block text-xs text-inkMuted mb-1.5">
+              {skill.id === "meihua-yishu" ? "起卦方式" : "占断分类"}
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {skill.sub_options.map((opt) => (
+                <button
+                  key={opt}
+                  onClick={() => setSubOption(opt)}
+                  className={`px-3 py-1.5 rounded-xl text-xs border ${
+                    subOption === opt
+                      ? "border-gold bg-gold/15 text-gold"
+                      : "border-white/10 bg-panel text-inkMuted"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {skill.id === "taiyi-skill" && (
+          <div>
+            <label className="block text-xs text-inkMuted mb-1.5">推演年份</label>
+            <input
+              type="number"
+              value={year}
+              onChange={(e) => setYear(e.target.value)}
+              className="w-full rounded-xl bg-panel border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+            />
+          </div>
+        )}
+
+        {skill.form_fields.includes("manual_input") && (
+          <div>
+            <label className="block text-xs text-inkMuted mb-1.5">
+              手动报数 / 六爻值（选填，留空则由后端确定性真随机/时间起卦）
+            </label>
+            <input
+              value={manualInput}
+              onChange={(e) => setManualInput(e.target.value)}
+              placeholder={
+                skill.id === "liuyao-divination" || skill.id === "dayan-yijing"
+                  ? "可选 6 个爻值(6-9)，如：7,8,9,7,8,6"
+                  : "可选 2-3 个数字，如：6,8,9"
+              }
+              className="w-full rounded-xl bg-panel border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs text-inkMuted mb-1.5">解读风格</label>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => setTone("balanced")}
+              className={`py-2.5 rounded-xl text-sm border ${
+                tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+              }`}
+            >
+              平衡客观
+            </button>
+            <button
+              onClick={() => setTone("brutal_honest")}
+              className={`py-2.5 rounded-xl text-sm border ${
+                tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+              }`}
+            >
+              纯挑短板不画饼
+            </button>
+          </div>
+        </div>
+
+        {error && (
+          <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">
+            {error}
+          </div>
+        )}
+
+        <button
+          onClick={handleCast}
+          disabled={loading}
+          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+        >
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
+          {loading ? "正在确定性起卦并生成断语..." : "一键起卦"}
+        </button>
+      </div>
+    </div>
+  );
+};

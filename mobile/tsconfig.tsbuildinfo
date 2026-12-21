@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/imagecompress.ts","./src/main.tsx","./src/storage.ts","./src/types.ts","./src/screens/castscreen.tsx","./src/screens/chartformscreen.tsx","./src/screens/kanxiangscreen.tsx","./src/screens/reportchatscreen.tsx","./src/screens/settingsmodal.tsx","./src/screens/tarotscreen.tsx"],"version":"5.9.3"}

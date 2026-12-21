@@ -1,0 +1,58 @@
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../web";
+@source "../../index.html";
+@layer components.base, components.responsive;
+
+/* 与 tokens.css 共用同一优先级，只有自动模式跟随系统。 */
+@custom-variant dark {
+  &:where(:root[data-theme='dark'], :root[data-theme='dark'] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme inline {
+  --color-background: var(--surface-page);
+  --color-foreground: var(--text-strong);
+  --color-card: var(--surface-base);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--surface-elevated-strong);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary: var(--accent);
+  --color-primary-strong: var(--accent-strong);
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-deep: var(--accent-deep);
+  --color-primary-foreground: var(--accent-contrast);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--text-strong);
+  --color-muted: var(--surface-soft);
+  --color-muted-foreground: var(--text-muted);
+  --color-subtle-foreground: var(--text-soft);
+  --color-content-secondary: var(--text-secondary);
+  --color-accent: var(--state-selected-surface-strong);
+  --color-accent-foreground: var(--state-selected-text);
+  --color-hover: var(--state-hover-surface);
+  --color-destructive: var(--danger-text);
+  --color-border: var(--border-soft);
+  --color-border-strong: var(--border-strong);
+  --color-border-contrast: var(--border-contrast);
+  --color-ring: var(--accent);
+  --color-ring-soft: var(--accent-soft);
+  --color-scrim: var(--backdrop-scrim);
+
+  --font-sans: var(--font-family-sans);
+  --font-serif: var(--font-family-serif);
+  --font-mono: var(--font-family-mono);
+
+  --radius-sm: var(--radius-compact);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-inner);
+  --radius-xl: 14px;
+  --radius-2xl: var(--radius-page-card);
+}

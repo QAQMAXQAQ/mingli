@@ -1,0 +1,64 @@
+import * as React from 'react';
+import { toast } from '../../components/ui/toast';
+import { saveGlobalRules } from '../../web/web-settings';
+import { PortalModalsHost } from '../components/PortalModalsHost';
+import { ChunkErrorBoundary } from '../components/WorkspaceSkeleton';
+import { useWorkspace } from '../contexts/WorkspaceContext';
+import { saveWorkspacePreferences } from '../workspace-catalog';
+
+const CaseEditorModal = React.lazy(() =>
+  import('../components/CaseEditorModal').then((m) => ({ default: m.CaseEditorModal })),
+);
+const SettingsModal = React.lazy(() =>
+  import('../components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+
+function LazyModal({ open, id, onClose, children }: {
+  open: boolean;
+  id: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  if (!open) return null;
+  return <ChunkErrorBoundary resetKey={id} modal onReset={onClose}>
+    <React.Suspense fallback={null}>{children}</React.Suspense>
+  </ChunkErrorBoundary>;
+}
+
+export function WorkspaceModalLayer() {
+  const { appearance, route, dialogs, selection, navigation } = useWorkspace();
+  const { preferences, setPreferences } = appearance;
+  const { setCurrentDivinationMethod, setPreferredPersonalChartTab } = route;
+  const { closeCaseEditor, closeSettings, settingsCloseRef, portalModalOpen, parkModalHistoryGuard, handleInstallPwa, sharedPlaceModal, setSettingsOpen, caseEditorState, settingsOpen, settingsInitialTab } = dialogs;
+  const { handleCaseSaved } = selection;
+  const { navigateToRoute } = navigation;
+  return (
+    <>
+      <LazyModal open={caseEditorState.open} id="case-editor" onClose={closeCaseEditor}>
+        <CaseEditorModal open={caseEditorState.open} editingCase={caseEditorState.editingCase}
+          birthPlaceModal={sharedPlaceModal} onClose={closeCaseEditor} onSaved={handleCaseSaved} />
+      </LazyModal>
+      <LazyModal open={settingsOpen} id="settings" onClose={closeSettings}>
+        <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} closeHandlerRef={settingsCloseRef}
+          initialTab={settingsInitialTab} preferences={preferences} birthPlaceModal={sharedPlaceModal}
+          onSaveAll={(nextPrefs, nextRules) => {
+            const savedPrefs = saveWorkspacePreferences(nextPrefs);
+            try {
+              saveGlobalRules(nextRules);
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : '全局规则未能写入浏览器，请检查存储空间。');
+            }
+            setPreferences(savedPrefs);
+            setPreferredPersonalChartTab(savedPrefs.defaultChartFeature);
+            setCurrentDivinationMethod(savedPrefs.defaultDivinationFeature);
+          }}
+          onOpenAiConnect={() => {
+            parkModalHistoryGuard();
+            navigateToRoute('connect', { domain: 'connect' });
+          }}
+          onInstallPwa={handleInstallPwa} />
+      </LazyModal>
+      {portalModalOpen && <PortalModalsHost />}
+    </>
+  );
+}

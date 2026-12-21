@@ -1,0 +1,9 @@
+{
+  "name": "qimen-forecast-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bundled Qimen chart runtime for the qimen-forecast skill",
+  "dependencies": {
+    "lunar-javascript": "^1.7.3"
+  }
+}

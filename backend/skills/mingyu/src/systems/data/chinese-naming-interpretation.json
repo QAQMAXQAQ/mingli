@@ -1,0 +1,5 @@
+{
+  "gender": {"general":"通用","male":"男","female":"女"},
+  "relationCounts": {"smoothSancaiCount":0,"balancedToneCount":0,"variedStructureCount":0,"homophoneConflictCount":0,"favorableHitCount":0,"avoidConflictCount":0},
+  "noRelations": "当前约束下未生成候选，暂无三才喜忌制衡统计。"
+}
