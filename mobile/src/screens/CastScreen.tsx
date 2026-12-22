@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { ArrowLeft, Compass, Loader2 } from "lucide-react";
-import { castDivination } from "../api";
+import { ArrowLeft, Compass, Loader2, Sparkles, Zap } from "lucide-react";
+import { castDivinationOffline } from "../engines/divinationEngine";
+import { interpretChartOrCastDirect } from "../services/llmClient";
 import type { ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
@@ -19,20 +20,32 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleCast = async () => {
+  const handleCast = async (withAi: boolean) => {
     setError("");
     setLoading(true);
     try {
-      const res = await castDivination({
+      const q = question.trim() || "请分析此事当前趋势与建议";
+      const offline = castDivinationOffline({
         skill_id: skill.id,
-        question: question.trim() || "请分析此事当前趋势与建议",
+        question: q,
         intent: skill.id === "liuyao-divination" ? subOption : undefined,
         purpose: skill.id === "qimen-forecast" ? subOption : undefined,
         cast_mode: skill.id === "meihua-yishu" ? subOption : "auto",
         manual_input: manualInput.trim() || undefined,
         year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
-        tone,
       });
+
+      let md = offline.offlineMarkdown;
+      let aiDone = false;
+      if (withAi) {
+        md = await interpretChartOrCastDirect({
+          skillId: skill.id,
+          question: q,
+          contextJson: offline.contextJson,
+          tone,
+        });
+        aiDone = true;
+      }
 
       onComplete({
         id: `rep_${Date.now()}`,
@@ -40,9 +53,10 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         skillId: skill.id,
         skillName: skill.name,
         tone,
-        question: question.trim() || skill.name,
-        contextJson: res.hexagram_data,
-        readingMarkdown: res.reading_markdown,
+        question: q,
+        contextJson: offline.contextJson,
+        readingMarkdown: md,
+        aiInterpreted: aiDone,
         imagesBase64: [],
         history: [],
       });
@@ -61,7 +75,7 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         </button>
         <div>
           <h1 className="text-base font-semibold text-ink">{skill.name}</h1>
-          <p className="text-xs text-inkMuted">{skill.category_label}</p>
+          <p className="text-xs text-inkMuted">{skill.category_label} · 本地离线起卦</p>
         </div>
       </header>
 
@@ -84,7 +98,7 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         {skill.sub_options.length > 0 && (
           <div>
             <label className="block text-xs text-inkMuted mb-1.5">
-              {skill.id === "meihua-yishu" ? "起卦方式" : "占断分类"}
+              {skill.id === "meihua-yishu" ? "起卦方式（time时间 / num报数 / text测字）" : "占断分类"}
             </label>
             <div className="flex flex-wrap gap-2">
               {skill.sub_options.map((opt) => (
@@ -119,41 +133,38 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         {skill.form_fields.includes("manual_input") && (
           <div>
             <label className="block text-xs text-inkMuted mb-1.5">
-              手动报数 / 六爻值（选填，留空则由后端确定性真随机/时间起卦）
+              手动报数 / 汉字 / 六爻值（选填，留空则由本机密码学真随机起卦）
             </label>
             <input
               value={manualInput}
               onChange={(e) => setManualInput(e.target.value)}
               placeholder={
-                skill.id === "liuyao-divination" || skill.id === "dayan-yijing"
-                  ? "可选 6 个爻值(6-9)，如：7,8,9,7,8,6"
-                  : "可选 2-3 个数字，如：6,8,9"
+                skill.id === "meihua-yishu" && subOption === "text"
+                  ? "输入 1–4 个汉字，如：顺遂"
+                  : "可选数字，如：6,8,9 或六爻值 7,8,9,7,8,6"
               }
               className="w-full rounded-xl bg-panel border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
             />
           </div>
         )}
 
-        <div>
-          <label className="block text-xs text-inkMuted mb-1.5">解读风格</label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setTone("balanced")}
-              className={`py-2.5 rounded-xl text-sm border ${
-                tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-              }`}
-            >
-              平衡客观
-            </button>
-            <button
-              onClick={() => setTone("brutal_honest")}
-              className={`py-2.5 rounded-xl text-sm border ${
-                tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-              }`}
-            >
-              纯挑短板不画饼
-            </button>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setTone("balanced")}
+            className={`py-2 rounded-xl text-xs border ${
+              tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+            }`}
+          >
+            平衡客观
+          </button>
+          <button
+            onClick={() => setTone("brutal_honest")}
+            className={`py-2 rounded-xl text-xs border ${
+              tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+            }`}
+          >
+            纯挑短板不画饼
+          </button>
         </div>
 
         {error && (
@@ -162,14 +173,24 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
           </div>
         )}
 
-        <button
-          onClick={handleCast}
-          disabled={loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
-          {loading ? "正在确定性起卦并生成断语..." : "一键起卦"}
-        </button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            onClick={() => handleCast(false)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
+          >
+            <Zap className="w-4 h-4" />
+            仅离线起卦
+          </button>
+          <button
+            onClick={() => handleCast(true)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
+            {loading ? "AI 断卦中..." : "起卦 + AI 深解"}
+          </button>
+        </div>
       </div>
     </div>
   );

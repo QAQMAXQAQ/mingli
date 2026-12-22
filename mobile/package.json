@@ -12,7 +12,9 @@
   "dependencies": {
     "@capacitor/android": "^6.2.0",
     "@capacitor/core": "^6.2.0",
+    "iztro": "^2.7.1",
     "lucide-react": "^0.468.0",
+    "lunar-javascript": "^1.7.9",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^9.0.1",

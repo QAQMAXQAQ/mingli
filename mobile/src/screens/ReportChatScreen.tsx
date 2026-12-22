@@ -8,11 +8,12 @@ import {
   Download,
   Loader2,
   Send,
+  Sparkles,
   Trash2,
-  ZoomIn,
   X,
+  ZoomIn,
 } from "lucide-react";
-import { sendFollowup } from "../api";
+import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import type { ChatMessage, ReportSession, ToneMode } from "../types";
 
 interface Props {
@@ -27,6 +28,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [input, setInput] = useState("");
   const [tone, setTone] = useState<ToneMode>(session.tone);
   const [sending, setSending] = useState(false);
+  const [interpreting, setInterpreting] = useState(false);
   const [err, setErr] = useState("");
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
@@ -42,6 +44,30 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     onUpdateSession({ ...session, imagesBase64: [] });
   };
 
+  const handleOneClickAiInterpret = async () => {
+    if (interpreting) return;
+    setErr("");
+    setInterpreting(true);
+    try {
+      const md = await interpretChartOrCastDirect({
+        skillId: session.skillId,
+        question: session.question,
+        contextJson: session.contextJson,
+        tone,
+      });
+      onUpdateSession({
+        ...session,
+        tone,
+        readingMarkdown: md,
+        aiInterpreted: true,
+      });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setInterpreting(false);
+    }
+  };
+
   const handleSend = async () => {
     const msg = input.trim();
     if (!msg || sending) return;
@@ -50,18 +76,17 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     const optimisticHistory: ChatMessage[] = [...session.history, { role: "user", content: msg }];
     setInput("");
     try {
-      const res = await sendFollowup({
-        skill_id: session.skillId,
-        context_json: session.contextJson,
+      const reply = await sendFollowupDirect({
+        skillId: session.skillId,
+        contextJson: session.contextJson,
         history: session.history,
         message: msg,
         tone,
       });
-      const updated: ReportSession = {
+      onUpdateSession({
         ...session,
-        history: [...optimisticHistory, { role: "assistant", content: res.reply_markdown }],
-      };
-      onUpdateSession(updated);
+        history: [...optimisticHistory, { role: "assistant", content: reply }],
+      });
     } catch (e) {
       setErr((e as Error).message);
       setInput(msg);
@@ -88,35 +113,24 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       </header>
 
       <main className="flex-1 p-4 space-y-4 max-w-2xl w-full mx-auto pb-36">
-        {/* Rendered Images (Tarot spread or Kanxiang annotated callout) */}
         {localImages.length > 0 && (
           <div className="space-y-3">
             {localImages.map((b64, idx) => (
               <div key={idx} className="rounded-2xl bg-panel border border-white/10 overflow-hidden">
-                <div className="relative group cursor-zoom-in" onClick={() => setZoomImg(b64)}>
-                  <img
-                    src={`data:image/jpeg;base64,${b64}`}
-                    alt={`结果图 ${idx + 1}`}
-                    className="w-full h-auto block"
-                  />
+                <div className="relative cursor-zoom-in" onClick={() => setZoomImg(b64)}>
+                  <img src={`data:image/jpeg;base64,${b64}`} alt={`结果图 ${idx + 1}`} className="w-full h-auto block" />
                   <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-xs text-ink">
                     <ZoomIn className="w-3.5 h-3.5 text-gold" />
                     点击放大
                   </div>
                 </div>
                 <div className="flex items-center justify-between px-3 py-2 border-t border-white/10 text-xs">
-                  <button
-                    onClick={() => handleDownloadImage(b64, idx)}
-                    className="flex items-center gap-1 text-gold hover:underline"
-                  >
+                  <button onClick={() => handleDownloadImage(b64, idx)} className="flex items-center gap-1 text-gold hover:underline">
                     <Download className="w-3.5 h-3.5" />
                     保存图片
                   </button>
                   {session.isPrivatePhoto && (
-                    <button
-                      onClick={handleClearPhotos}
-                      className="flex items-center gap-1 text-red-300 hover:text-red-200"
-                    >
+                    <button onClick={handleClearPhotos} className="flex items-center gap-1 text-red-300 hover:text-red-200">
                       <Trash2 className="w-3.5 h-3.5" />
                       阅后清除标注图
                     </button>
@@ -127,24 +141,32 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        {/* Kanxiang feature breakdown chips */}
         {session.features && session.features.length > 0 && (
           <div className="rounded-2xl bg-panel border border-white/10 p-4 space-y-2">
             <div className="text-xs font-medium text-gold">部位特征定位明细</div>
-            <div className="space-y-2">
-              {session.features.map((f, i) => (
-                <div key={i} className="text-xs bg-obsidian rounded-xl p-2.5 border border-white/5">
-                  <span className="font-semibold text-gold mr-2">
-                    {i + 1}. {f.label}
-                  </span>
-                  <span className="text-inkMuted">{f.detail}</span>
-                </div>
-              ))}
-            </div>
+            {session.features.map((f, i) => (
+              <div key={i} className="text-xs bg-obsidian rounded-xl p-2.5 border border-white/5">
+                <span className="font-semibold text-gold mr-2">
+                  {i + 1}. {f.label}
+                </span>
+                <span className="text-inkMuted">{f.detail}</span>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Collapsible deterministic raw JSON */}
+        {/* One-click AI deep interpretation button for offline-generated charts */}
+        {!session.aiInterpreted && (
+          <button
+            onClick={handleOneClickAiInterpret}
+            disabled={interpreting}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+          >
+            {interpreting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {interpreting ? "正在直连大模型生成深度解读..." : "一键联网 AI 深度解读此盘面"}
+          </button>
+        )}
+
         <div className="rounded-2xl bg-panel border border-white/10 overflow-hidden">
           <button
             onClick={() => setShowRaw(!showRaw)}
@@ -160,12 +182,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           )}
         </div>
 
-        {/* Main Markdown Reading */}
         <article className="rounded-2xl bg-panel border border-white/10 p-4 markdown-body text-sm">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
         </article>
 
-        {/* Follow-up conversation thread */}
         {session.history.length > 0 && (
           <div className="space-y-3 pt-2">
             <div className="text-xs text-inkMuted text-center">— 基于原盘的多轮追问 —</div>
@@ -178,32 +198,20 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                     : "bg-panel border border-white/10 markdown-body mr-4"
                 }`}
               >
-                {m.role === "user" ? (
-                  m.content
-                ) : (
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-                )}
+                {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
               </div>
             ))}
           </div>
         )}
 
-        {err && (
-          <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">
-            {err}
-          </div>
-        )}
+        {err && <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">{err}</div>}
       </main>
 
-      {/* Bottom follow-up input bar */}
       <div className="fixed bottom-0 inset-x-0 z-20 bg-obsidian/95 backdrop-blur border-t border-white/10 p-3">
         <div className="max-w-2xl mx-auto space-y-2">
           <div className="flex items-center justify-between text-[11px] text-inkMuted">
-            <span>针对本盘面继续追问（不重排、不重抽）</span>
-            <button
-              onClick={() => setTone(tone === "balanced" ? "brutal_honest" : "balanced")}
-              className="text-gold hover:underline"
-            >
+            <span>针对本盘面继续追问（手机直连 API，不重排）</span>
+            <button onClick={() => setTone(tone === "balanced" ? "brutal_honest" : "balanced")} className="text-gold hover:underline">
               切换为：{tone === "balanced" ? "纯挑短板模式" : "平衡客观模式"}
             </button>
           </div>
@@ -226,16 +234,9 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         </div>
       </div>
 
-      {/* Fullscreen zoom lightbox */}
       {zoomImg && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto"
-          onClick={() => setZoomImg(null)}
-        >
-          <button
-            onClick={() => setZoomImg(null)}
-            className="fixed top-4 right-4 p-2 rounded-full bg-panel text-ink"
-          >
+        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto" onClick={() => setZoomImg(null)}>
+          <button onClick={() => setZoomImg(null)} className="fixed top-4 right-4 p-2 rounded-full bg-panel text-ink">
             <X className="w-5 h-5" />
           </button>
           <img

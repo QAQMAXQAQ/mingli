@@ -1,9 +1,42 @@
 import type { AppSettings, BirthProfile, ReportSession } from "./types";
 
-const KEY_SETTINGS = "shushu_settings_v1";
+const KEY_SETTINGS = "shushu_direct_settings_v2";
 const KEY_PROFILES = "shushu_profiles_v1";
 const KEY_ACTIVE_PROFILE = "shushu_active_profile_v1";
 const KEY_HISTORY = "shushu_history_v1";
+
+export const LLM_PRESETS = [
+  {
+    name: "DeepSeek 官方（推荐·国内直连）",
+    provider: "openai_compat" as const,
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat",
+  },
+  {
+    name: "DeepSeek R1 深度推理",
+    provider: "openai_compat" as const,
+    baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-reasoner",
+  },
+  {
+    name: "通义千问（支持视觉看相）",
+    provider: "openai_compat" as const,
+    baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    model: "qwen-vl-max",
+  },
+  {
+    name: "智谱 GLM（支持视觉看相）",
+    provider: "openai_compat" as const,
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    model: "glm-4v-plus",
+  },
+  {
+    name: "Google Gemini 官方",
+    provider: "gemini" as const,
+    baseUrl: "https://generativelanguage.googleapis.com",
+    model: "gemini-4-hydrogen",
+  },
+];
 
 export const CITY_PRESETS: Array<{ city: string; lat: number; lon: number; tz: string }> = [
   { city: "北京", lat: 39.9042, lon: 116.4074, tz: "Asia/Shanghai" },
@@ -20,8 +53,13 @@ export const CITY_PRESETS: Array<{ city: string; lat: number; lon: number; tz: s
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  baseUrl: "http://127.0.0.1:8000",
-  appToken: "dev-secret-token",
+  llmProvider: "openai_compat",
+  llmBaseUrl: "https://api.deepseek.com/v1",
+  llmApiKey: "",
+  llmModel: "deepseek-chat",
+  visionBaseUrl: "",
+  visionApiKey: "",
+  visionModel: "",
   defaultTone: "balanced",
 };
 
@@ -90,12 +128,12 @@ export function loadHistory(): ReportSession[] {
 }
 
 export function saveHistoryItem(session: ReportSession): void {
-  // Privacy rule: never persist user face/palm photos into localStorage
+  // Privacy red line: never persist face/palm photos into localStorage
   const sanitized: ReportSession = session.isPrivatePhoto
     ? { ...session, imagesBase64: [] }
     : session;
   const list = loadHistory().filter((item) => item.id !== sanitized.id);
-  const next = [sanitized, ...list].slice(0, 30);
+  const next = [sanitized, ...list].slice(0, 40);
   localStorage.setItem(KEY_HISTORY, JSON.stringify(next));
 }
 

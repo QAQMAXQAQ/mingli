@@ -31,14 +31,30 @@ export interface BirthProfile {
 }
 
 export interface AppSettings {
-  baseUrl: string;
-  appToken: string;
+  // Direct Text LLM (DeepSeek / OpenAI-compatible / Gemini)
+  llmProvider: "openai_compat" | "gemini";
+  llmBaseUrl: string;
+  llmApiKey: string;
+  llmModel: string;
+
+  // Optional Separate Vision LLM for photo kanxiang / vedic-reader
+  visionBaseUrl: string;
+  visionApiKey: string;
+  visionModel: string;
+
   defaultTone: ToneMode;
 }
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+}
+
+export interface KanxiangFeature {
+  label: string;
+  anchor_xy: number[];
+  image_index?: number;
+  detail: string;
 }
 
 export interface ReportSession {
@@ -50,8 +66,9 @@ export interface ReportSession {
   question: string;
   contextJson: Record<string, unknown>;
   readingMarkdown: string;
+  aiInterpreted?: boolean;
   imagesBase64: string[];
-  features?: Array<{ label: string; anchor_xy: number[]; detail: string }>;
+  features?: KanxiangFeature[];
   isPrivatePhoto?: boolean;
   history: ChatMessage[];
 }

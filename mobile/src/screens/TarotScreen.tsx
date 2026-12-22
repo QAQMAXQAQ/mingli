@@ -1,6 +1,12 @@
 import React, { useState } from "react";
-import { ArrowLeft, Loader2, Shuffle, Sparkles } from "lucide-react";
-import { drawTarot, tarotSelfPrepare, tarotSelfReveal } from "../api";
+import { ArrowLeft, Loader2, Shuffle, Sparkles, Zap } from "lucide-react";
+import {
+  drawTarotOffline,
+  prepareSelfDrawOffline,
+  revealSelfDrawOffline,
+  SPREAD_CONFIG,
+} from "../engines/tarotEngine";
+import { interpretChartOrCastDirect } from "../services/llmClient";
 import type { ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
@@ -10,22 +16,12 @@ interface Props {
   onComplete: (session: ReportSession) => void;
 }
 
-const SPREAD_LABELS: Record<string, { name: string; count: number }> = {
-  single: { name: "单牌指引", count: 1 },
-  three: { name: "三牌阵（过去/现在/未来）", count: 3 },
-  diamond: { name: "五牌钻石阵", count: 5 },
-  moon: { name: "六牌月亮阵", count: 6 },
-  horseshoe: { name: "七牌马蹄阵", count: 7 },
-  celtic: { name: "十牌凯尔特十字", count: 10 },
-};
-
 export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComplete }) => {
   const [spread, setSpread] = useState("three");
   const [drawMode, setDrawMode] = useState<"auto" | "self">("auto");
   const [question, setQuestion] = useState("");
   const [tone, setTone] = useState<ToneMode>(defaultTone);
 
-  // Self-draw state
   const [commitment, setCommitment] = useState("");
   const [expectedCount, setExpectedCount] = useState(3);
   const [picksText, setPicksText] = useState("");
@@ -33,28 +29,48 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleAutoDraw = async () => {
+  const finishDraw = async (
+    res: { spread: string; spread_name: string; seed: string; cards: Array<{ position: string; name_zh: string; name_en: string; orientation: string }>; imageBase64: string },
+    withAi: boolean
+  ) => {
+    const q = question.trim() || "近期整体指引";
+    const ctx = { seed: res.seed, spread: res.spread_name, cards: res.cards };
+    let md = [
+      `## 离线塔罗抽牌 · ${res.spread_name}`,
+      "",
+      `- **防篡改 Seed**：\`${res.seed}\``,
+      ...res.cards.map((c, i) => `- **${i + 1}. ${c.position}**：${c.name_zh}（${c.orientation} · ${c.name_en}）`),
+      "",
+      "> 已在手机本地用 78 张真实韦特原图离线合图，点击下方可一键联网由 AI 结合牌阵做深度解读。",
+    ].join("\n");
+
+    let aiDone = false;
+    if (withAi) {
+      md = await interpretChartOrCastDirect({ skillId: "tarot", question: q, contextJson: ctx, tone });
+      aiDone = true;
+    }
+
+    onComplete({
+      id: `rep_${Date.now()}`,
+      createdAt: new Date().toISOString(),
+      skillId: "tarot",
+      skillName: `塔罗 · ${res.spread_name}`,
+      tone,
+      question: q,
+      contextJson: ctx,
+      readingMarkdown: md,
+      aiInterpreted: aiDone,
+      imagesBase64: res.imageBase64 ? [res.imageBase64] : [],
+      history: [],
+    });
+  };
+
+  const handleAutoDraw = async (withAi: boolean) => {
     setError("");
     setLoading(true);
     try {
-      const res = await drawTarot({
-        spread,
-        question: question.trim() || "近期整体指引",
-        mode: "uniform",
-        tone,
-      });
-      onComplete({
-        id: `rep_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        skillId: skill.id,
-        skillName: `塔罗 · ${res.spread_name || spread}`,
-        tone,
-        question: question.trim() || "近期整体指引",
-        contextJson: { seed: res.seed, time_factor: res.time_factor, cards: res.cards },
-        readingMarkdown: res.reading_markdown,
-        imagesBase64: res.spread_image_base64 ? [res.spread_image_base64] : [],
-        history: [],
-      });
+      const res = await drawTarotOffline(spread);
+      await finishDraw(res, withAi);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -66,9 +82,9 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     setError("");
     setLoading(true);
     try {
-      const res = await tarotSelfPrepare(spread);
-      setCommitment(res.commitment);
-      setExpectedCount(res.count || SPREAD_LABELS[spread]?.count || 3);
+      const sess = await prepareSelfDrawOffline(spread);
+      setCommitment(sess.commitment);
+      setExpectedCount(sess.count);
       setPicksText("");
     } catch (e) {
       setError((e as Error).message);
@@ -77,7 +93,7 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     }
   };
 
-  const handleSelfReveal = async () => {
+  const handleSelfReveal = async (withAi: boolean) => {
     setError("");
     const picks = picksText
       .split(/[,，\s]+/)
@@ -85,30 +101,13 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
       .filter((n) => Number.isInteger(n) && n >= 1 && n <= 78);
 
     if (picks.length !== expectedCount) {
-      setError(`请输入恰好 ${expectedCount} 个 1–78 之间的不重复数字（用逗号或空格分隔）`);
+      setError(`请输入恰好 ${expectedCount} 个 1–78 之间的数字（逗号或空格分隔）`);
       return;
     }
-
     setLoading(true);
     try {
-      const res = await tarotSelfReveal({
-        commitment,
-        picks,
-        question: question.trim() || "近期整体指引",
-        tone,
-      });
-      onComplete({
-        id: `rep_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        skillId: skill.id,
-        skillName: `塔罗自选 · ${SPREAD_LABELS[spread]?.name || spread}`,
-        tone,
-        question: question.trim() || "近期整体指引",
-        contextJson: { commitment: res.commitment, picks: res.picks, cards: res.cards },
-        readingMarkdown: res.reading_markdown,
-        imagesBase64: res.spread_image_base64 ? [res.spread_image_base64] : [],
-        history: [],
-      });
+      const res = await revealSelfDrawOffline(commitment, picks);
+      await finishDraw(res, withAi);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -124,133 +123,104 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
         </button>
         <div>
           <h1 className="text-base font-semibold text-ink">{skill.name}</h1>
-          <p className="text-xs text-inkMuted">78 张韦特原图 · 等概率无放回抽牌</p>
+          <p className="text-xs text-inkMuted">内置 78 张韦特原图 · 离线抽牌合图</p>
         </div>
       </header>
 
       <div className="p-4 space-y-4 max-w-xl mx-auto">
         <div className="grid grid-cols-2 gap-2">
           <button
-            onClick={() => {
-              setDrawMode("auto");
-              setCommitment("");
-            }}
-            className={`py-2.5 rounded-xl text-sm border ${
-              drawMode === "auto" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-            }`}
+            onClick={() => { setDrawMode("auto"); setCommitment(""); }}
+            className={`py-2.5 rounded-xl text-sm border ${drawMode === "auto" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"}`}
           >
             一键自动抽牌
           </button>
           <button
             onClick={() => setDrawMode("self")}
-            className={`py-2.5 rounded-xl text-sm border ${
-              drawMode === "self" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-            }`}
+            className={`py-2.5 rounded-xl text-sm border ${drawMode === "self" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"}`}
           >
             洗牌后自选编号
           </button>
         </div>
 
-        <div>
-          <label className="block text-xs text-inkMuted mb-1.5">选择牌阵</label>
-          <div className="grid grid-cols-2 gap-2">
-            {Object.entries(SPREAD_LABELS).map(([key, info]) => (
-              <button
-                key={key}
-                onClick={() => {
-                  setSpread(key);
-                  setCommitment("");
-                }}
-                className={`p-2.5 rounded-xl text-left text-xs border ${
-                  spread === key ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-                }`}
-              >
-                <div className="font-medium text-ink">{info.name}</div>
-                <div className="mt-0.5 opacity-80">{info.count} 张牌</div>
-              </button>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          {Object.entries(SPREAD_CONFIG).map(([key, info]) => (
+            <button
+              key={key}
+              onClick={() => { setSpread(key); setCommitment(""); }}
+              className={`p-2.5 rounded-xl text-left text-xs border ${spread === key ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"}`}
+            >
+              <div className="font-medium text-ink">{info.name}</div>
+              <div className="mt-0.5 opacity-80">{info.positions.length} 张牌</div>
+            </button>
+          ))}
         </div>
 
-        <div>
-          <label className="block text-xs text-inkMuted mb-1.5">心中默念的问题</label>
-          <textarea
-            rows={2}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            placeholder="例如：接下来三个月事业推进的关键点是什么？"
-            className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
-          />
-        </div>
+        <textarea
+          rows={2}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          placeholder="心中默念的问题（选填）"
+          className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
+        />
 
         <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => setTone("balanced")}
-            className={`py-2 rounded-xl text-xs border ${
-              tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-            }`}
-          >
+          <button onClick={() => setTone("balanced")} className={`py-2 rounded-xl text-xs border ${tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"}`}>
             平衡客观
           </button>
-          <button
-            onClick={() => setTone("brutal_honest")}
-            className={`py-2 rounded-xl text-xs border ${
-              tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-            }`}
-          >
+          <button onClick={() => setTone("brutal_honest")} className={`py-2 rounded-xl text-xs border ${tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"}`}>
             纯挑短板不画饼
           </button>
         </div>
 
-        {error && (
-          <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">
-            {error}
-          </div>
-        )}
+        {error && <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">{error}</div>}
 
         {drawMode === "auto" ? (
-          <button
-            onClick={handleAutoDraw}
-            disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? "正在抽牌并合成高清牌阵图..." : "开始抽牌与解读"}
-          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => handleAutoDraw(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
+            >
+              <Zap className="w-4 h-4" />
+              离线抽牌出图
+            </button>
+            <button
+              onClick={() => handleAutoDraw(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {loading ? "AI 解牌中..." : "抽牌 + AI 深解"}
+            </button>
+          </div>
         ) : !commitment ? (
           <button
             onClick={handleSelfPrepare}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shuffle className="w-4 h-4" />}
-            {loading ? "正在洗牌生成 SHA-256 校验码..." : "第一步：洗牌并锁定牌序"}
+            <Shuffle className="w-4 h-4" />
+            第一步：本地洗牌并生成 SHA-256 校验码
           </button>
         ) : (
           <div className="space-y-3 rounded-2xl bg-panel border border-gold/30 p-4">
-            <div className="text-xs text-gold font-medium">洗牌完成 · 防篡改校验码（Commitment）</div>
-            <div className="text-[11px] font-mono break-all bg-obsidian p-2.5 rounded-lg text-inkMuted">
-              {commitment}
+            <div className="text-xs text-gold font-medium">本地洗牌完成 · SHA-256 防篡改校验码</div>
+            <div className="text-[11px] font-mono break-all bg-obsidian p-2.5 rounded-lg text-inkMuted">{commitment}</div>
+            <input
+              value={picksText}
+              onChange={(e) => setPicksText(e.target.value)}
+              placeholder={`输入 ${expectedCount} 个 1–78 编号，如：7, 23, 51`}
+              className="w-full rounded-xl bg-obsidian border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => handleSelfReveal(false)} disabled={loading} className="py-3 rounded-xl bg-obsidian border border-gold/40 text-gold text-xs font-semibold">
+                仅离线翻牌
+              </button>
+              <button onClick={() => handleSelfReveal(true)} disabled={loading} className="py-3 rounded-xl bg-gold text-obsidian text-xs font-semibold">
+                {loading ? "解牌中..." : "翻牌 + AI 深解"}
+              </button>
             </div>
-            <div>
-              <label className="block text-xs text-inkMuted mb-1">
-                请输入你直觉选中的 {expectedCount} 个编号（1–78，用逗号或空格隔开）
-              </label>
-              <input
-                value={picksText}
-                onChange={(e) => setPicksText(e.target.value)}
-                placeholder="例如：7, 23, 51"
-                className="w-full rounded-xl bg-obsidian border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
-              />
-            </div>
-            <button
-              onClick={handleSelfReveal}
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? "正在校验翻牌并合成牌阵..." : "第二步：校验翻牌并解读"}
-            </button>
           </div>
         )}
       </div>

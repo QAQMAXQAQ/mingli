@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { ArrowLeft, Loader2, Sparkles, Upload } from "lucide-react";
-import { runChart, runVedic, uploadVedicChart } from "../api";
+import { ArrowLeft, Loader2, Sparkles, Upload, Zap } from "lucide-react";
+import { calculateBaziZiweiOffline } from "../engines/baziZiweiEngine";
+import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { compressImageFile } from "../imageCompress";
+import { analyzeVedicImageDirect, interpretChartOrCastDirect } from "../services/llmClient";
 import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
@@ -11,6 +13,18 @@ interface Props {
   defaultTone: ToneMode;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      resolve(res.split(",")[1] || "");
+    };
+    reader.onerror = () => reject(new Error("读取图片失败"));
+    reader.readAsDataURL(file);
+  });
 }
 
 export const ChartFormScreen: React.FC<Props> = ({
@@ -28,7 +42,6 @@ export const ChartFormScreen: React.FC<Props> = ({
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
-  const [loadingStep, setLoadingStep] = useState("");
   const [error, setError] = useState("");
 
   const isVedic = skill.category === "vedic";
@@ -36,99 +49,110 @@ export const ChartFormScreen: React.FC<Props> = ({
   const isSynastry = skill.id === "vedic-synastry";
   const isRectifier = skill.id === "vedic-rectifier";
 
-  const handleSubmit = async () => {
+  const handleRun = async (withAi: boolean) => {
     setError("");
     setLoading(true);
     try {
       if (isVedicReader) {
-        if (!uploadFile) {
-          throw new Error("请先选择星盘截图或 PDF 文件");
-        }
-        setLoadingStep("正在压缩并上传星盘（仅内存解析）...");
-        const fileToSend = uploadFile.type.startsWith("image/")
-          ? await compressImageFile(uploadFile, 1600, 0.88)
-          : uploadFile;
-        const res = await uploadVedicChart(fileToSend, question || "请解析这份吠陀星盘", tone);
+        if (!uploadFile) throw new Error("请先选择星盘截图");
+        const compressed = await compressImageFile(uploadFile, 1400, 0.85);
+        const b64 = await fileToBase64(compressed);
+        const md = await analyzeVedicImageDirect({
+          imageBase64: b64,
+          question: question || "请解析这份吠陀星盘",
+          tone,
+        });
         onComplete({
           id: `rep_${Date.now()}`,
           createdAt: new Date().toISOString(),
           skillId: skill.id,
           skillName: skill.name,
           tone,
-          question: question || "星盘识图解析",
-          contextJson: { source: "uploaded_chart_file" },
-          readingMarkdown: res.reading_markdown,
+          question: question || "吠陀星盘识图解析",
+          contextJson: { source: "uploaded_chart_image" },
+          readingMarkdown: md,
+          aiInterpreted: true,
           imagesBase64: [],
           history: [],
         });
         return;
       }
+
+      let contextJson: Record<string, unknown> = {};
+      let offlineMd = "";
+      let skillName = skill.name;
 
       if (isVedic) {
-        setLoadingStep("正在计算恒星黄道（Lahiri）星盘与大运 → 生成解读...");
-        const partner = profiles.find((p) => p.id === partnerId);
-        const res = await runVedic({
-          skill_id: skill.id,
+        const now = new Date();
+        const baseInput =
+          skill.id === "vedic-prashna"
+            ? {
+                solar_date: now.toISOString().slice(0, 10),
+                time_str: now.toISOString().slice(11, 16),
+                latitude: profile.latitude,
+                longitude: profile.longitude,
+                timezone: "UTC",
+              }
+            : {
+                solar_date: profile.solar_date,
+                time_str: profile.time_str,
+                latitude: profile.latitude,
+                longitude: profile.longitude,
+                timezone: profile.timezone,
+              };
+        const resA = calculateVedicChartOffline(baseInput);
+        contextJson = { chart_a: resA.chart };
+        offlineMd = resA.offlineMarkdown;
+
+        if (isSynastry) {
+          const partner = profiles.find((p) => p.id === partnerId) || profile;
+          const resB = calculateVedicChartOffline({
+            solar_date: partner.solar_date,
+            time_str: partner.time_str,
+            latitude: partner.latitude,
+            longitude: partner.longitude,
+            timezone: partner.timezone,
+          });
+          contextJson.chart_b = resB.chart;
+          offlineMd += `\n\n### 合盘对象（${partner.name}）\n- 上升：${resB.chart.lagna_ascendant.sign} · 月亮：${resB.chart.planets.moon.sign}（${resB.chart.planets.moon.nakshatra}）`;
+        }
+        if (isRectifier && lifeEvents.trim()) {
+          contextJson.life_events = lifeEvents.trim();
+        }
+      } else {
+        const res = calculateBaziZiweiOffline({
           solar_date: profile.solar_date,
           time_str: profile.time_str,
-          latitude: profile.latitude,
           longitude: profile.longitude,
-          timezone: profile.timezone,
-          question,
-          life_events: isRectifier ? lifeEvents : undefined,
-          person_b: isSynastry && partner
-            ? {
-                name: partner.name,
-                solar_date: partner.solar_date,
-                time_str: partner.time_str,
-                latitude: partner.latitude,
-                longitude: partner.longitude,
-                timezone: partner.timezone,
-              }
-            : undefined,
-          tone,
+          gender: profile.gender,
         });
-        onComplete({
-          id: `rep_${Date.now()}`,
-          createdAt: new Date().toISOString(),
-          skillId: skill.id,
-          skillName: skill.name,
-          tone,
-          question: question || skill.name,
-          contextJson: res.chart_data,
-          readingMarkdown: res.reading_markdown,
-          imagesBase64: [],
-          history: [],
-        });
-        return;
+        contextJson = skill.id === "mingyu" ? { subsystem, ...res.contextJson } : res.contextJson;
+        offlineMd = res.offlineMarkdown;
+        if (skill.id === "mingyu") skillName = `${skill.name} · ${subsystem}`;
       }
 
-      // bazi-ziwei or mingyu
-      setLoadingStep("正在调用 Node.js 确定性引擎计算真太阳时与盘面 → 生成解读...");
-      const res = await runChart({
-        skill_id: skill.id as "bazi-ziwei" | "mingyu",
-        solar_date: profile.solar_date,
-        time_str: profile.time_str,
-        longitude: profile.longitude,
-        gender: profile.gender,
-        subsystem: skill.id === "mingyu" ? subsystem : undefined,
-        question,
-        tone,
-      });
+      let finalMarkdown = offlineMd;
+      let aiDone = false;
+      if (withAi) {
+        finalMarkdown = await interpretChartOrCastDirect({
+          skillId: skill.id,
+          question: question.trim() || (skill.id === "mingyu" ? `请按${subsystem}体系详断` : "全面客观解读"),
+          contextJson,
+          tone,
+        });
+        aiDone = true;
+      }
 
       onComplete({
         id: `rep_${Date.now()}`,
         createdAt: new Date().toISOString(),
         skillId: skill.id,
-        skillName: skill.id === "mingyu" ? `${skill.name} · ${subsystem}` : skill.name,
+        skillName,
         tone,
-        question: question || "综合排盘分析",
-        contextJson: {
-          true_solar_time_info: res.true_solar_time_info,
-          bazi: res.bazi_json,
-          ziwei: res.ziwei_json,
-        },
-        readingMarkdown: res.reading_markdown,
+        question: question.trim() || skillName,
+        contextJson,
+        readingMarkdown: finalMarkdown,
+        aiInterpreted: aiDone,
         imagesBase64: [],
         history: [],
       });
@@ -136,7 +160,6 @@ export const ChartFormScreen: React.FC<Props> = ({
       setError((e as Error).message);
     } finally {
       setLoading(false);
-      setLoadingStep("");
     }
   };
 
@@ -148,7 +171,7 @@ export const ChartFormScreen: React.FC<Props> = ({
         </button>
         <div>
           <h1 className="text-base font-semibold text-ink">{skill.name}</h1>
-          <p className="text-xs text-inkMuted">{skill.category_label}</p>
+          <p className="text-xs text-inkMuted">{skill.category_label} · 本地离线计算</p>
         </div>
       </header>
 
@@ -205,66 +228,58 @@ export const ChartFormScreen: React.FC<Props> = ({
 
         {isRectifier && (
           <div>
-            <label className="block text-xs text-inkMuted mb-1.5">过往重大人生事件时间线（用于反推生时）</label>
+            <label className="block text-xs text-inkMuted mb-1.5">过往重大人生事件时间线</label>
             <textarea
               rows={3}
               value={lifeEvents}
               onChange={(e) => setLifeEvents(e.target.value)}
-              placeholder="例如：2018年7月大学毕业、2021年10月入职大厂、2024年5月结婚..."
+              placeholder="例如：2018年毕业、2021年换工作、2024年结婚..."
               className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
             />
           </div>
         )}
 
         {isVedicReader && (
-          <div>
-            <label className="block text-xs text-inkMuted mb-1.5">上传吠陀星盘截图或 PDF</label>
-            <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 bg-panel p-6 cursor-pointer hover:border-gold/50">
-              <Upload className="w-7 h-7 text-gold" />
-              <span className="text-sm text-ink">
-                {uploadFile ? uploadFile.name : "点击选择图片或 PDF 文件"}
-              </span>
-              <input
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-              />
-            </label>
-          </div>
+          <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/15 bg-panel p-6 cursor-pointer hover:border-gold/50">
+            <Upload className="w-7 h-7 text-gold" />
+            <span className="text-sm text-ink">{uploadFile ? uploadFile.name : "点击选择星盘截图"}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+            />
+          </label>
         )}
 
         <div>
           <label className="block text-xs text-inkMuted mb-1.5">具体想问的问题（选填）</label>
           <textarea
-            rows={3}
+            rows={2}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="例如：未来 1–2 年事业转型方向？或者留空做全面分析"
+            placeholder="例如：未来 1–2 年事业转型方向？"
             className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
           />
         </div>
 
-        <div>
-          <label className="block text-xs text-inkMuted mb-1.5">解读风格</label>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setTone("balanced")}
-              className={`py-2.5 rounded-xl text-sm border ${
-                tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-              }`}
-            >
-              平衡客观
-            </button>
-            <button
-              onClick={() => setTone("brutal_honest")}
-              className={`py-2.5 rounded-xl text-sm border ${
-                tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
-              }`}
-            >
-              纯挑短板不画饼
-            </button>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setTone("balanced")}
+            className={`py-2 rounded-xl text-xs border ${
+              tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+            }`}
+          >
+            平衡客观
+          </button>
+          <button
+            onClick={() => setTone("brutal_honest")}
+            className={`py-2 rounded-xl text-xs border ${
+              tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-panel text-inkMuted"
+            }`}
+          >
+            纯挑短板不画饼
+          </button>
         </div>
 
         {error && (
@@ -273,14 +288,35 @@ export const ChartFormScreen: React.FC<Props> = ({
           </div>
         )}
 
-        <button
-          onClick={handleSubmit}
-          disabled={loading}
-          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-          {loading ? loadingStep || "正在排盘解读..." : "开始确定性排盘并解读"}
-        </button>
+        {isVedicReader ? (
+          <button
+            onClick={() => handleRun(true)}
+            disabled={loading}
+            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {loading ? "正在直连视觉模型解析..." : "上传识图并解读"}
+          </button>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => handleRun(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
+            >
+              <Zap className="w-4 h-4" />
+              仅离线秒出盘
+            </button>
+            <button
+              onClick={() => handleRun(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {loading ? "AI 解读中..." : "排盘 + AI 深解"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

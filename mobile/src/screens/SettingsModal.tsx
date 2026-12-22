@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { CheckCircle2, Plus, Trash2, Wifi, X } from "lucide-react";
-import { fetchHealth } from "../api";
-import { CITY_PRESETS } from "../storage";
+import { CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Wifi, X } from "lucide-react";
+import { testLlmConnection } from "../services/llmClient";
+import { CITY_PRESETS, LLM_PRESETS } from "../storage";
 import type { AppSettings, BirthProfile, ToneMode } from "../types";
 
 interface Props {
@@ -24,46 +24,61 @@ export const SettingsModal: React.FC<Props> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<"settings" | "profiles">(initialTab);
-  const [baseUrl, setBaseUrl] = useState(settings.baseUrl);
-  const [appToken, setAppToken] = useState(settings.appToken);
+  const [llmProvider, setLlmProvider] = useState<"openai_compat" | "gemini">(settings.llmProvider);
+  const [llmBaseUrl, setLlmBaseUrl] = useState(settings.llmBaseUrl);
+  const [llmApiKey, setLlmApiKey] = useState(settings.llmApiKey);
+  const [llmModel, setLlmModel] = useState(settings.llmModel);
+
+  const [showVision, setShowVision] = useState(Boolean(settings.visionApiKey));
+  const [visionBaseUrl, setVisionBaseUrl] = useState(settings.visionBaseUrl);
+  const [visionApiKey, setVisionApiKey] = useState(settings.visionApiKey);
+  const [visionModel, setVisionModel] = useState(settings.visionModel);
+
   const [defaultTone, setDefaultTone] = useState<ToneMode>(settings.defaultTone);
-  const [healthMsg, setHealthMsg] = useState<string>("");
+  const [statusMsg, setStatusMsg] = useState("");
   const [testing, setTesting] = useState(false);
 
-  // Profile editor state
+  // Profile editor
   const [newName, setNewName] = useState("");
   const [newGender, setNewGender] = useState<"male" | "female">("male");
   const [newDate, setNewDate] = useState("1995-08-15");
   const [newTime, setNewTime] = useState("14:30");
   const [newCity, setNewCity] = useState("北京");
 
+  const buildSettings = (): AppSettings => ({
+    llmProvider,
+    llmBaseUrl: llmBaseUrl.trim() || "https://api.deepseek.com/v1",
+    llmApiKey: llmApiKey.trim(),
+    llmModel: llmModel.trim() || "deepseek-chat",
+    visionBaseUrl: visionBaseUrl.trim(),
+    visionApiKey: visionApiKey.trim(),
+    visionModel: visionModel.trim(),
+    defaultTone,
+  });
+
   const handleSaveCfg = () => {
-    onSaveSettings({
-      baseUrl: baseUrl.trim() || "http://127.0.0.1:8000",
-      appToken: appToken.trim(),
-      defaultTone,
-    });
-    setHealthMsg("已保存配置");
+    onSaveSettings(buildSettings());
+    setStatusMsg("已保存到手机本地（仅存本机，不上传任何服务器）");
   };
 
-  const handleTestHealth = async () => {
-    onSaveSettings({
-      baseUrl: baseUrl.trim() || "http://127.0.0.1:8000",
-      appToken: appToken.trim(),
-      defaultTone,
-    });
+  const handleTest = async () => {
+    onSaveSettings(buildSettings());
     setTesting(true);
-    setHealthMsg("");
+    setStatusMsg("");
     try {
-      const res = await fetchHealth();
-      const readyCount = res.engines_ready?.skills_ready_count ?? "?";
-      const gMode = res.engines_ready?.gemini_mode ?? "?";
-      setHealthMsg(`连接成功：${readyCount}/20 个 Skill 就绪（Gemini: ${gMode}）`);
+      const msg = await testLlmConnection();
+      setStatusMsg(`✅ ${msg}`);
     } catch (e) {
-      setHealthMsg(`连接失败：${(e as Error).message}`);
+      setStatusMsg(`❌ ${(e as Error).message}`);
     } finally {
       setTesting(false);
     }
+  };
+
+  const applyPreset = (p: (typeof LLM_PRESETS)[number]) => {
+    setLlmProvider(p.provider);
+    setLlmBaseUrl(p.baseUrl);
+    setLlmModel(p.model);
   };
 
   const handleAddProfile = () => {
@@ -80,16 +95,14 @@ export const SettingsModal: React.FC<Props> = ({
       longitude: preset.lon,
       timezone: preset.tz,
     };
-    const next = [...profiles, item];
-    onSaveProfiles(next, item.id);
+    onSaveProfiles([...profiles, item], item.id);
     setNewName("");
   };
 
   const handleDeleteProfile = (id: string) => {
     if (profiles.length <= 1) return;
     const next = profiles.filter((p) => p.id !== id);
-    const nextActive = id === activeProfileId ? next[0].id : activeProfileId;
-    onSaveProfiles(next, nextActive);
+    onSaveProfiles(next, id === activeProfileId ? next[0].id : activeProfileId);
   };
 
   return (
@@ -103,7 +116,7 @@ export const SettingsModal: React.FC<Props> = ({
                 tab === "settings" ? "bg-gold text-obsidian" : "bg-panelLight text-inkMuted"
               }`}
             >
-              服务设置
+              大模型 API 设置
             </button>
             <button
               onClick={() => setTab("profiles")}
@@ -120,28 +133,104 @@ export const SettingsModal: React.FC<Props> = ({
         </div>
 
         {tab === "settings" ? (
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs text-inkMuted mb-1">后端服务地址（Base URL）</label>
-              <input
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="http://192.168.1.100:8000"
-                className="w-full rounded-xl bg-obsidian border border-white/10 px-3 py-2.5 text-sm text-ink focus:border-gold outline-none"
-              />
-              <p className="mt-1 text-xs text-inkMuted">
-                手机连同局域网时填电脑局域网 IP（如 http://192.168.x.x:8000），或填海外服务器地址。
-              </p>
+          <div className="space-y-3.5">
+            <div className="text-xs text-inkMuted bg-obsidian rounded-xl p-3 border border-white/5">
+              零后端模式：排盘、起卦、抽牌 100% 在手机本地离线运行；仅在点击「AI 深度解读」时由手机直连下方 API。
             </div>
 
             <div>
-              <label className="block text-xs text-inkMuted mb-1">私密口令（X-App-Token）</label>
+              <label className="block text-xs text-inkMuted mb-1.5">一键填入常用平台</label>
+              <div className="flex flex-wrap gap-1.5">
+                {LLM_PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    onClick={() => applyPreset(p)}
+                    className="px-2.5 py-1 rounded-lg bg-obsidian border border-white/10 text-[11px] text-ink hover:border-gold"
+                  >
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-inkMuted mb-1">API Key（DeepSeek / 千问 / 智谱 / Gemini）</label>
               <input
-                value={appToken}
-                onChange={(e) => setAppToken(e.target.value)}
-                placeholder="与后端 .env 的 APP_TOKEN 一致"
+                type="password"
+                value={llmApiKey}
+                onChange={(e) => setLlmApiKey(e.target.value)}
+                placeholder="粘贴你的 sk-... 或 Gemini API Key"
                 className="w-full rounded-xl bg-obsidian border border-white/10 px-3 py-2.5 text-sm text-ink focus:border-gold outline-none"
               />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs text-inkMuted mb-1">接口协议</label>
+                <select
+                  value={llmProvider}
+                  onChange={(e) => setLlmProvider(e.target.value as "openai_compat" | "gemini")}
+                  className="w-full rounded-xl bg-obsidian border border-white/10 px-2.5 py-2 text-xs text-ink"
+                >
+                  <option value="openai_compat">OpenAI 兼容（DeepSeek等）</option>
+                  <option value="gemini">Google Gemini 原生</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-inkMuted mb-1">模型名称</label>
+                <input
+                  value={llmModel}
+                  onChange={(e) => setLlmModel(e.target.value)}
+                  placeholder="deepseek-chat"
+                  className="w-full rounded-xl bg-obsidian border border-white/10 px-2.5 py-2 text-xs text-ink outline-none focus:border-gold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-inkMuted mb-1">API Base URL（支持直连或中转）</label>
+              <input
+                value={llmBaseUrl}
+                onChange={(e) => setLlmBaseUrl(e.target.value)}
+                placeholder="https://api.deepseek.com/v1"
+                className="w-full rounded-xl bg-obsidian border border-white/10 px-3 py-2 text-xs text-ink outline-none focus:border-gold"
+              />
+            </div>
+
+            {/* Optional separate Vision LLM for Kanxiang */}
+            <div className="rounded-xl bg-obsidian border border-white/10 overflow-hidden">
+              <button
+                onClick={() => setShowVision(!showVision)}
+                className="w-full flex items-center justify-between px-3 py-2.5 text-xs text-gold"
+              >
+                <span>独立视觉看相模型（选填：如主模型为 DeepSeek 时配置）</span>
+                {showVision ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+              {showVision && (
+                <div className="p-3 pt-0 space-y-2">
+                  <input
+                    value={visionBaseUrl}
+                    onChange={(e) => setVisionBaseUrl(e.target.value)}
+                    placeholder="视觉 Base URL（如 https://dashscope.aliyuncs.com/compatible-mode/v1）"
+                    className="w-full rounded-lg bg-panel border border-white/10 px-2.5 py-2 text-xs text-ink outline-none"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="password"
+                      value={visionApiKey}
+                      onChange={(e) => setVisionApiKey(e.target.value)}
+                      placeholder="视觉 API Key"
+                      className="rounded-lg bg-panel border border-white/10 px-2.5 py-2 text-xs text-ink outline-none"
+                    />
+                    <input
+                      value={visionModel}
+                      onChange={(e) => setVisionModel(e.target.value)}
+                      placeholder="如 qwen-vl-max"
+                      className="rounded-lg bg-panel border border-white/10 px-2.5 py-2 text-xs text-ink outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -149,20 +238,16 @@ export const SettingsModal: React.FC<Props> = ({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setDefaultTone("balanced")}
-                  className={`py-2.5 rounded-xl text-sm border ${
-                    defaultTone === "balanced"
-                      ? "border-gold bg-gold/15 text-gold"
-                      : "border-white/10 bg-obsidian text-inkMuted"
+                  className={`py-2 rounded-xl text-xs border ${
+                    defaultTone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-obsidian text-inkMuted"
                   }`}
                 >
                   平衡客观（默认）
                 </button>
                 <button
                   onClick={() => setDefaultTone("brutal_honest")}
-                  className={`py-2.5 rounded-xl text-sm border ${
-                    defaultTone === "brutal_honest"
-                      ? "border-gold bg-gold/15 text-gold"
-                      : "border-white/10 bg-obsidian text-inkMuted"
+                  className={`py-2 rounded-xl text-xs border ${
+                    defaultTone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-white/10 bg-obsidian text-inkMuted"
                   }`}
                 >
                   纯挑短板不画饼
@@ -170,14 +255,14 @@ export const SettingsModal: React.FC<Props> = ({
               </div>
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1">
               <button
-                onClick={handleTestHealth}
+                onClick={handleTest}
                 disabled={testing}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-panelLight border border-white/10 text-sm text-ink hover:border-gold/50"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-panelLight border border-white/10 text-sm text-ink"
               >
                 <Wifi className="w-4 h-4 text-gold" />
-                {testing ? "检测中..." : "测试连通性"}
+                {testing ? "测试中..." : "测试 API"}
               </button>
               <button
                 onClick={handleSaveCfg}
@@ -187,9 +272,9 @@ export const SettingsModal: React.FC<Props> = ({
               </button>
             </div>
 
-            {healthMsg && (
+            {statusMsg && (
               <div className="rounded-xl bg-obsidian border border-gold/30 p-3 text-xs text-gold">
-                {healthMsg}
+                {statusMsg}
               </div>
             )}
           </div>
