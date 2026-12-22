@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   ArrowLeft,
+  BookOpen,
   ChevronDown,
   ChevronUp,
+  Copy,
   Download,
   Loader2,
   Send,
@@ -13,10 +15,18 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
+import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
+import { PromptExportSheet } from "../components/PromptExportSheet";
 import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
 import { QimenGridView } from "../components/charts/QimenGridView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
+import {
+  extractChartTerms,
+  lookupCitation,
+  searchKnowledge,
+  type KnowledgeEntry,
+} from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import type { ChatMessage, ReportSession, ToneMode } from "../types";
 
@@ -25,6 +35,8 @@ interface Props {
   onUpdateSession: (next: ReportSession) => void;
   onBack: () => void;
 }
+
+const CITATION_REGEX = /\[出处[:：]\s*([^\]]+)\]/g;
 
 export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, onBack }) => {
   const [showRaw, setShowRaw] = useState(false);
@@ -36,6 +48,38 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [interpreting, setInterpreting] = useState(false);
   const [err, setErr] = useState("");
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
+
+  const [showPromptSheet, setShowPromptSheet] = useState(false);
+  const [citationModal, setCitationModal] = useState<{ title: string; entries: KnowledgeEntry[] } | null>(null);
+
+  // Extract unique [出处: ...] tags from AI reading for clickable source pills
+  const extractedCitations = useMemo(() => {
+    const found: string[] = [];
+    const allText = [session.readingMarkdown, ...session.history.map((h) => h.content)].join("\n");
+    let m: RegExpExecArray | null;
+    CITATION_REGEX.lastIndex = 0;
+    while ((m = CITATION_REGEX.exec(allText)) !== null) {
+      const label = m[1].trim();
+      if (label && !found.includes(label)) found.push(label);
+    }
+    return found.slice(0, 12);
+  }, [session.readingMarkdown, session.history]);
+
+  const handleLookupTerms = async (title: string, terms: string[]) => {
+    const entries = await searchKnowledge(session.skillId, terms, 5);
+    setCitationModal({ title, entries });
+  };
+
+  const handleLookupCitationTag = async (tag: string) => {
+    const entries = await lookupCitation(tag, session.skillId);
+    setCitationModal({ title: `原文出处 · ${tag}`, entries });
+  };
+
+  const handleOpenChartKnowledge = async () => {
+    const terms = extractChartTerms(session.skillId, session.contextJson);
+    const entries = await searchKnowledge(session.skillId, terms, 6);
+    setCitationModal({ title: `${session.skillName} · 本地知识库命中断法`, entries });
+  };
 
   const handleDownloadImage = (b64: string, idx: number) => {
     const a = document.createElement("a");
@@ -56,6 +100,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     try {
       const md = await interpretChartOrCastDirect({
         skillId: session.skillId,
+        skillName: session.skillName,
         question: session.question,
         contextJson: session.contextJson,
         tone,
@@ -100,11 +145,20 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     }
   };
 
+  const cycleTone = () => {
+    const order: ToneMode[] = ["balanced", "brutal_honest", "academic_cited"];
+    const next = order[(order.indexOf(tone) + 1) % order.length];
+    setTone(next);
+  };
+
+  const toneLabel =
+    tone === "brutal_honest" ? "挑短板模式" : tone === "academic_cited" ? "学术溯源" : "平衡客观";
+
   return (
     <div className="min-h-screen bg-obsidian flex flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-obsidian/95 backdrop-blur border-b border-white/10 px-4 py-3">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
         <div className="flex items-center gap-3 min-w-0">
-          <button onClick={onBack} className="p-1.5 rounded-lg bg-panel text-ink shrink-0">
+          <button onClick={onBack} className="p-1.5 rounded-lg bg-panel border border-line text-ink shrink-0">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="min-w-0">
@@ -112,13 +166,17 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
             <p className="text-xs text-inkMuted truncate">{session.question}</p>
           </div>
         </div>
-        <span className="text-[11px] px-2 py-0.5 rounded-full bg-gold/15 text-gold shrink-0">
-          {tone === "brutal_honest" ? "挑短板模式" : "平衡客观"}
-        </span>
+        <button
+          onClick={() => setShowPromptSheet(true)}
+          className="flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-gold/15 text-gold border border-gold/30 shrink-0 font-medium"
+        >
+          <Copy className="w-3 h-3" />
+          提示词
+        </button>
       </header>
 
       <main className="flex-1 p-4 space-y-4 max-w-2xl w-full mx-auto pb-36">
-        {/* Visual Professional Charts (问真八字 / 吉真紫微 / 奇门九宫 / 六爻竖排表) */}
+        {/* Visual Professional Charts */}
         {(session.skillId === "bazi-ziwei" || session.skillId === "mingyu") &&
           Boolean((session.contextJson as any)?.bazi) &&
           Boolean((session.contextJson as any)?.ziwei) && (
@@ -149,42 +207,72 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                 <BaziChartView
                   tstInfo={(session.contextJson as any).true_solar_time_info}
                   bazi={(session.contextJson as any).bazi}
+                  onLookup={handleLookupTerms}
                 />
               ) : (
                 <ZiweiChartView
                   ziwei={(session.contextJson as any).ziwei}
                   tstInfo={(session.contextJson as any).true_solar_time_info}
+                  onLookup={handleLookupTerms}
                 />
               )}
             </div>
           )}
 
         {session.skillId === "qimen-forecast" && Boolean((session.contextJson as any)?.palaces) && (
-          <QimenGridView data={session.contextJson} />
+          <QimenGridView data={session.contextJson} onLookup={handleLookupTerms} />
         )}
 
         {session.skillId === "liuyao-divination" && Boolean((session.contextJson as any)?.yao_rows) && (
-          <LiuyaoChartView data={session.contextJson} />
+          <LiuyaoChartView data={session.contextJson} onLookup={handleLookupTerms} />
         )}
+
+        {/* Dual Action Bar: Copy AI Prompt (Zero API Key) + Direct AI Interpret */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setShowPromptSheet(true)}
+            className="flex items-center justify-center gap-1.5 py-3 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-xs shadow-sm"
+          >
+            <Copy className="w-4 h-4" />
+            一键生成 AI 提示词
+          </button>
+          <button
+            onClick={handleOneClickAiInterpret}
+            disabled={interpreting}
+            className="flex items-center justify-center gap-1.5 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-xs disabled:opacity-60 shadow-sm"
+          >
+            {interpreting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {interpreting ? "AI 解读中..." : session.aiInterpreted ? "重新 AI 深度解读" : "一键联网 AI 深解"}
+          </button>
+        </div>
+
+        {/* Offline Knowledge Base Lookup Entry */}
+        <button
+          onClick={handleOpenChartKnowledge}
+          className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-panelLight/70 border border-line text-xs text-ink hover:border-gold/50"
+        >
+          <BookOpen className="w-3.5 h-3.5 text-gold" />
+          离线查阅本盘命中的本地知识库规则与典籍出处
+        </button>
 
         {localImages.length > 0 && (
           <div className="space-y-3">
             {localImages.map((b64, idx) => (
-              <div key={idx} className="rounded-2xl bg-panel border border-white/10 overflow-hidden">
+              <div key={idx} className="rounded-2xl bg-panel border border-line overflow-hidden">
                 <div className="relative cursor-zoom-in" onClick={() => setZoomImg(b64)}>
                   <img src={`data:image/jpeg;base64,${b64}`} alt={`结果图 ${idx + 1}`} className="w-full h-auto block" />
-                  <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-xs text-ink">
-                    <ZoomIn className="w-3.5 h-3.5 text-gold" />
+                  <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-xs text-white">
+                    <ZoomIn className="w-3.5 h-3.5 text-[#d4b483]" />
                     点击放大
                   </div>
                 </div>
-                <div className="flex items-center justify-between px-3 py-2 border-t border-white/10 text-xs">
+                <div className="flex items-center justify-between px-3 py-2 border-t border-line text-xs">
                   <button onClick={() => handleDownloadImage(b64, idx)} className="flex items-center gap-1 text-gold hover:underline">
                     <Download className="w-3.5 h-3.5" />
                     保存图片
                   </button>
                   {session.isPrivatePhoto && (
-                    <button onClick={handleClearPhotos} className="flex items-center gap-1 text-red-300 hover:text-red-200">
+                    <button onClick={handleClearPhotos} className="flex items-center gap-1 text-[#c83e37]">
                       <Trash2 className="w-3.5 h-3.5" />
                       阅后清除标注图
                     </button>
@@ -196,10 +284,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         )}
 
         {session.features && session.features.length > 0 && (
-          <div className="rounded-2xl bg-panel border border-white/10 p-4 space-y-2">
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
             <div className="text-xs font-medium text-gold">部位特征定位明细</div>
             {session.features.map((f, i) => (
-              <div key={i} className="text-xs bg-obsidian rounded-xl p-2.5 border border-white/5">
+              <div key={i} className="text-xs bg-obsidian rounded-xl p-2.5 border border-line">
                 <span className="font-semibold text-gold mr-2">
                   {i + 1}. {f.label}
                 </span>
@@ -209,19 +297,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        {/* One-click AI deep interpretation button for offline-generated charts */}
-        {!session.aiInterpreted && (
-          <button
-            onClick={handleOneClickAiInterpret}
-            disabled={interpreting}
-            className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-          >
-            {interpreting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {interpreting ? "正在直连大模型生成深度解读..." : "一键联网 AI 深度解读此盘面"}
-          </button>
-        )}
-
-        <div className="rounded-2xl bg-panel border border-white/10 overflow-hidden">
+        <div className="rounded-2xl bg-panel border border-line overflow-hidden">
           <button
             onClick={() => setShowRaw(!showRaw)}
             className="w-full flex items-center justify-between px-4 py-3 text-xs text-inkMuted hover:text-ink"
@@ -236,9 +312,31 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           )}
         </div>
 
-        <article className="rounded-2xl bg-panel border border-white/10 p-4 markdown-body text-sm">
+        <article className="rounded-2xl bg-panel border border-line p-4 markdown-body text-sm shadow-sm">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
         </article>
+
+        {/* Clickable [出处: ...] Citation Pills */}
+        {extractedCitations.length > 0 && (
+          <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
+            <div className="text-xs font-medium text-gold flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" />
+              本文引用出处（点击直接核对本地知识库原文）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {extractedCitations.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => handleLookupCitationTag(tag)}
+                  className="px-2.5 py-1 rounded-full bg-panelLight border border-line text-[11px] text-ink hover:border-gold transition"
+                >
+                  出处：{tag}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {session.history.length > 0 && (
           <div className="space-y-3 pt-2">
@@ -249,7 +347,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                 className={`rounded-2xl p-3.5 text-sm ${
                   m.role === "user"
                     ? "bg-gold/15 border border-gold/30 text-ink ml-8"
-                    : "bg-panel border border-white/10 markdown-body mr-4"
+                    : "bg-panel border border-line markdown-body mr-4"
                 }`}
               >
                 {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
@@ -258,15 +356,15 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        {err && <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">{err}</div>}
+        {err && <div className="rounded-xl bg-[#c83e37]/10 border border-[#c83e37]/40 p-3 text-xs text-[#c83e37]">{err}</div>}
       </main>
 
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-obsidian/95 backdrop-blur border-t border-white/10 p-3">
+      <div className="fixed bottom-0 inset-x-0 z-20 bg-obsidian/95 backdrop-blur border-t border-line p-3">
         <div className="max-w-2xl mx-auto space-y-2">
           <div className="flex items-center justify-between text-[11px] text-inkMuted">
             <span>针对本盘面继续追问（手机直连 API，不重排）</span>
-            <button onClick={() => setTone(tone === "balanced" ? "brutal_honest" : "balanced")} className="text-gold hover:underline">
-              切换为：{tone === "balanced" ? "纯挑短板模式" : "平衡客观模式"}
+            <button onClick={cycleTone} className="text-gold hover:underline font-medium">
+              当前风格：{toneLabel}（点击切换）
             </button>
           </div>
           <div className="flex gap-2">
@@ -275,18 +373,37 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               placeholder="输入追问，例如：那今年下半年适合跳槽吗？"
-              className="flex-1 rounded-xl bg-panel border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+              className="flex-1 rounded-xl bg-panel border border-line px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
             />
             <button
               onClick={handleSend}
               disabled={sending || !input.trim()}
-              className="px-4 rounded-xl bg-gold text-obsidian font-medium flex items-center justify-center disabled:opacity-50"
+              className="px-4 rounded-xl bg-gold text-btnInk font-medium flex items-center justify-center disabled:opacity-50"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </div>
         </div>
       </div>
+
+      {showPromptSheet && (
+        <PromptExportSheet
+          skillId={session.skillId}
+          skillName={session.skillName}
+          defaultQuestion={session.question}
+          defaultTone={tone}
+          contextJson={session.contextJson}
+          onClose={() => setShowPromptSheet(false)}
+        />
+      )}
+
+      {citationModal && (
+        <KnowledgeCitationSheet
+          title={citationModal.title}
+          entries={citationModal.entries}
+          onClose={() => setCitationModal(null)}
+        />
+      )}
 
       {zoomImg && (
         <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto" onClick={() => setZoomImg(null)}>

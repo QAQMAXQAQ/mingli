@@ -34,9 +34,10 @@ interface DaYunItem {
 interface Props {
   tstInfo: any;
   bazi: any;
+  onLookup?: (title: string, terms: string[]) => void;
 }
 
-export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi }) => {
+export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
   const [subTab, setSubTab] = useState<"detail" | "info">("detail");
   const daYunList: DaYunItem[] = bazi?.da_yun || [];
   const [selectedDyIdx, setSelectedDyIdx] = useState<number>(daYunList.length > 1 ? 1 : 0);
@@ -200,13 +201,15 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi }) => {
             </table>
           </div>
 
-          {/* 刑冲合害 pills */}
+          {/* 刑冲合害 pills (clickable for offline citation lookup) */}
           {Array.isArray(bazi?.relations) && bazi.relations.length > 0 && (
             <div className="px-3 py-2 border-t border-line flex flex-wrap items-center gap-1.5 bg-panelLight/30">
-              <span className="text-[11px] text-inkMuted">刑冲合害：</span>
+              <span className="text-[11px] text-inkMuted">刑冲合害（点查出处）：</span>
               {bazi.relations.map((rel: string, i: number) => (
-                <span
+                <button
                   key={i}
+                  type="button"
+                  onClick={() => onLookup?.(`八字关系 · ${rel}`, [rel, "刑冲合害"])}
                   className={`px-2 py-0.5 rounded-full text-[11px] border ${
                     rel.includes("冲") || rel.includes("害")
                       ? "border-[#c83e37]/40 text-[#c83e37] bg-[#c83e37]/10"
@@ -214,7 +217,7 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi }) => {
                   }`}
                 >
                   {rel}
-                </span>
+                </button>
               ))}
             </div>
           )}

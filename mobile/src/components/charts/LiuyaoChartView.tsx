@@ -2,17 +2,22 @@ import React from "react";
 
 interface Props {
   data: any;
+  onLookup?: (title: string, terms: string[]) => void;
 }
 
-export const LiuyaoChartView: React.FC<Props> = ({ data }) => {
+export const LiuyaoChartView: React.FC<Props> = ({ data, onLookup }) => {
   const rows: Array<{ pos: number; value: number; symbol: string; liushen: string }> = data?.yao_rows || [];
 
   return (
     <div className="rounded-2xl bg-panel border border-line overflow-hidden shadow-sm">
       <div className="px-3 py-2 border-b border-line bg-panelLight/60 flex items-center justify-between text-xs">
-        <span className="font-semibold text-gold">
-          {data?.original_hexagram} → {data?.changed_hexagram}
-        </span>
+        <button
+          type="button"
+          onClick={() => onLookup?.(`六爻 · ${data?.original_hexagram}`, [data?.original_hexagram || "", data?.changed_hexagram || "", "六爻"])}
+          className="font-semibold text-gold hover:underline text-left"
+        >
+          {data?.original_hexagram} → {data?.changed_hexagram}（点查出处）
+        </button>
         <span className="text-[11px] text-inkMuted">日空：{data?.xunkong || "-"}</span>
       </div>
       <div className="px-3 py-1.5 text-[11px] text-inkMuted border-b border-line">

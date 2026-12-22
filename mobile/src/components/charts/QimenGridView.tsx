@@ -2,12 +2,13 @@ import React, { useState } from "react";
 
 interface Props {
   data: any;
+  onLookup?: (title: string, terms: string[]) => void;
 }
 
 // Traditional LuoShu 3x3 grid order: 巽4 离9 坤2 / 震3 中5 兑7 / 艮8 坎1 乾6
 const LUOSHU_KEYS = ["巽四宫", "离九宫", "坤二宫", "震三宫", "中五宫", "兑七宫", "艮八宫", "坎一宫", "乾六宫"];
 
-export const QimenGridView: React.FC<Props> = ({ data }) => {
+export const QimenGridView: React.FC<Props> = ({ data, onLookup }) => {
   const [selected, setSelected] = useState<string>("");
   const palaces: Array<{ palace: string; shen: string; xing: string; men: string }> = data?.palaces || [];
 
@@ -36,7 +37,10 @@ export const QimenGridView: React.FC<Props> = ({ data }) => {
             <button
               key={key}
               type="button"
-              onClick={() => setSelected(key)}
+              onClick={() => {
+                setSelected(key);
+                if (p) onLookup?.(`奇门 · ${key}`, [p.men, p.xing, p.shen, key]);
+              }}
               className={`border p-2 min-h-[92px] flex flex-col justify-between text-left transition ${
                 isSel ? "border-gold bg-gold/15" : "border-line bg-panel"
               }`}

@@ -1,4 +1,4 @@
-export type ToneMode = "balanced" | "brutal_honest";
+export type ToneMode = "balanced" | "brutal_honest" | "academic_cited";
 
 export interface SkillMeta {
   id: string;

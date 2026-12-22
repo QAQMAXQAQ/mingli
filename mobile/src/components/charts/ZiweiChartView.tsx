@@ -30,9 +30,10 @@ const MUTAGEN_BADGE: Record<string, string> = {
 interface Props {
   ziwei: any;
   tstInfo: any;
+  onLookup?: (title: string, terms: string[]) => void;
 }
 
-export const ZiweiChartView: React.FC<Props> = ({ ziwei, tstInfo }) => {
+export const ZiweiChartView: React.FC<Props> = ({ ziwei, tstInfo, onLookup }) => {
   const palaces: any[] = ziwei?.palaces || [];
   const mingPalace = palaces.find((p) => p.name === "命宫") || palaces[0];
   const [selectedIdx, setSelectedIdx] = useState<number>(mingPalace?.index ?? 0);
@@ -223,6 +224,18 @@ export const ZiweiChartView: React.FC<Props> = ({ ziwei, tstInfo }) => {
                 ? `生年四化：${(ziwei?.birth_mutagens || []).map((m: any) => `${m.star}${m.mutagen.replace("化", "")}`).join(" ")}`
                 : `大限：${selectedPalace?.decadal?.range ? `${selectedPalace.decadal.range[0]}–${selectedPalace.decadal.range[1]}岁` : "—"}`}
             </div>
+            {onLookup && selectedPalace && (
+              <button
+                type="button"
+                onClick={() => {
+                  const stars = (selectedPalace.major_stars || []).map((s: any) => s.name);
+                  onLookup(`紫微 · ${selectedPalace.name}解析`, [selectedPalace.name, ...stars, "四化"]);
+                }}
+                className="w-full mt-1 py-0.5 rounded bg-gold/15 text-gold text-[10px] font-medium"
+              >
+                查看本宫离线出处
+              </button>
+            )}
           </div>
         </div>
 

@@ -1,4 +1,5 @@
 import { loadSettings } from "../storage";
+import { buildUnifiedPrompt } from "./promptBuilder";
 import { loadSkillSystemPrompt } from "./skillLoader";
 import type { ChatMessage, KanxiangFeature, ToneMode } from "../types";
 
@@ -129,25 +130,25 @@ export async function testLlmConnection(): Promise<string> {
 
 export async function interpretChartOrCastDirect(params: {
   skillId: string;
+  skillName?: string;
   question: string;
   contextJson: Record<string, unknown>;
   tone: ToneMode;
 }): Promise<string> {
   const s = loadSettings();
-  const sysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
-  const userPrompt = [
-    `当前模块：${params.skillId}`,
-    `用户问题：${params.question || "请做全面客观解读"}`,
-    "以下为手机本地确定性引擎算出的原始盘面/卦象 JSON（绝对事实，严禁篡改）：",
-    "```json",
-    JSON.stringify(params.contextJson, null, 2).slice(0, 14000),
-    "```",
-  ].join("\n");
+  const built = await buildUnifiedPrompt({
+    skillId: params.skillId,
+    skillName: params.skillName || params.skillId,
+    question: params.question,
+    contextJson: params.contextJson,
+    tone: params.tone,
+    ruleMode: "matched",
+  });
 
   if (s.llmProvider === "gemini") {
-    return callGeminiDirect(s.llmBaseUrl, s.llmApiKey, s.llmModel, sysPrompt, [{ text: userPrompt }]);
+    return callGeminiDirect(s.llmBaseUrl, s.llmApiKey, s.llmModel, built.systemPrompt, [{ text: built.userPrompt }]);
   }
-  return callOpenAiCompat(s.llmBaseUrl, s.llmApiKey, s.llmModel, sysPrompt, userPrompt);
+  return callOpenAiCompat(s.llmBaseUrl, s.llmApiKey, s.llmModel, built.systemPrompt, built.userPrompt);
 }
 
 export async function sendFollowupDirect(params: {
