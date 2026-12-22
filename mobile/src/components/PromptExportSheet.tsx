@@ -29,7 +29,7 @@ export const PromptExportSheet: React.FC<Props> = ({
   const [ruleMode, setRuleMode] = useState<RuleInjectionMode>("matched");
   const [tScope, setTScope] = useState<TransitScope>(transitScope);
   const [includeClassics, setIncludeClassics] = useState(true);
-  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(true);
+  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(false);
   const [question, setQuestion] = useState(defaultQuestion);
   const [promptText, setPromptText] = useState("正在离线组装纯中文自包含 AI 提示词...");
   const [counts, setCounts] = useState({ classics: 0, quotes: 0 });
@@ -105,7 +105,7 @@ export const PromptExportSheet: React.FC<Props> = ({
         </div>
 
         <p className="text-[11px] text-inkMuted">
-          已转为纯中文盘面，自动附带 {counts.classics} 条古籍原典 + {counts.quotes} 条知识库原话（带反编造约束）。直接复制粘贴到 DeepSeek / Gemini / ChatGPT 即可！
+          已转为纯中文结构化盘面（自动过滤英文与内部思考指令），附带 {counts.classics} 条古籍原典。直接复制粘贴到 DeepSeek / 豆包 / ChatGPT 即可！
         </p>
 
         {/* Style selector */}
