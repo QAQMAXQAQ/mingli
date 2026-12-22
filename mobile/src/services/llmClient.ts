@@ -134,6 +134,8 @@ export async function interpretChartOrCastDirect(params: {
   question: string;
   contextJson: Record<string, unknown>;
   tone: ToneMode;
+  transitDate?: string;
+  transitScope?: "natal_only" | "single_day" | "next_7_days";
 }): Promise<string> {
   const s = loadSettings();
   const built = await buildUnifiedPrompt({
@@ -143,6 +145,8 @@ export async function interpretChartOrCastDirect(params: {
     contextJson: params.contextJson,
     tone: params.tone,
     ruleMode: "matched",
+    transitDate: params.transitDate,
+    transitScope: params.transitScope,
   });
 
   if (s.llmProvider === "gemini") {

@@ -14,6 +14,17 @@ export const SKILL_CATALOG: SkillMeta[] = [
     ready: true,
   },
   {
+    id: "western-astro",
+    name: "西洋占星 · 星座星盘（测测风）",
+    category: "chart",
+    category_label: "命理综合",
+    ui_template: "chart",
+    description: "离线计算回归黄道本命盘与当日行运流日双轮盘、矢量圆形星盘、相位网与四元素能量，联动托勒密《四书》原典。",
+    form_fields: ["solar_date", "time_str", "longitude", "gender", "question", "tone"],
+    sub_options: [],
+    ready: true,
+  },
+  {
     id: "mingyu",
     name: "命宇综合（48 项术数）",
     category: "chart",

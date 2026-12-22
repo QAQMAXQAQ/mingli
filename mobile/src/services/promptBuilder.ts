@@ -1,3 +1,4 @@
+import { computeDailyTransitInfo, type TransitScope } from "../components/DailyTransitBar";
 import {
   extractChartTerms,
   searchDualCitations,
@@ -5,7 +6,7 @@ import {
   type KnowledgeEntry,
 } from "./knowledgeIndex";
 import { loadSkillSystemPrompt } from "./skillLoader";
-import type { ToneMode } from "../types";
+import type { ChatMessage, ToneMode } from "../types";
 
 export type RuleInjectionMode = "matched" | "full";
 
@@ -18,6 +19,8 @@ export interface BuildPromptOptions {
   ruleMode: RuleInjectionMode;
   includeClassics?: boolean;
   includeSkillQuotes?: boolean;
+  transitDate?: string;
+  transitScope?: TransitScope;
 }
 
 export interface BuiltPromptResult {
@@ -165,6 +168,23 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     return lines.join("\n");
   }
 
+  if (skillId === "western-astro" && Array.isArray(c?.natal_planets)) {
+    lines.push("【西洋占星 · 本命与流日行运星盘】");
+    lines.push(`- 出生时间：${c.birth?.solar_date || "-"} ${c.birth?.time_str || "-"}（经度 ${c.birth?.longitude ?? 120}°E）`);
+    lines.push(`- 流日基准日：${c.transit_date || "-"}`);
+    lines.push("- 本命行星落座与宫位：");
+    c.natal_planets.forEach((p: any) => {
+      lines.push(`  · ${p.name}：${p.sign} ${p.degree}°（第 ${p.house} 宫 · ${p.element}象）`);
+    });
+    if (Array.isArray(c.transit_aspects) && c.transit_aspects.length > 0) {
+      lines.push("- 当日主要流日行运相位：");
+      c.transit_aspects.slice(0, 6).forEach((a: any) => {
+        lines.push(`  · 行运${a.p1} ${a.type} 本命${a.p2}（容许度 ${a.orb}°）`);
+      });
+    }
+    return lines.join("\n");
+  }
+
   // Fallback readable Chinese representation
   return JSON.stringify(ctx, null, 2).slice(0, 6000);
 }
@@ -200,15 +220,40 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   }
 
   const discipline = [
-    "【强制分析与反编造纪律】",
-    "1. 请全程使用简体中文输出专业、清晰、易读的结构化解析。",
-    "2. 严禁篡改或重新编造下方确定性排盘/起卦/抽牌数据，所有推论必须严格基于已给盘面。",
-    "3. 每条核心判断后，请按 `[古籍: 书名·卷目]` 或 `[知识库: 文件名 §章节]` 标注出处；**只允许引用下方已提供的原文与原话，严禁凭空捏造未提供的古籍原句**。",
+    "【强制因果推演与反编造纪律】",
+    "1. 请全程使用简体中文输出专业、清晰、逻辑严密的结构化解析。",
+    "2. 严禁篡改或重新编造下方确定性排盘/起卦/抽牌数据，所有推论必须严格基于已给盘面与流日参数。",
+    "3. **必须体现完整因果逻辑（严禁只抛结论不讲过程）**：每条核心论断请按以下 4 步展开：",
+    "   ① **盘面定位**：点明具体哪柱/哪宫/哪星/哪卦/当日流日干支；",
+    "   ② **古籍/知识库依据**：直接引用下方已提供的 `[古籍: 书名·卷目]` 原文或 `[知识库: 文件名 §章节]` 原话（**未提供的典籍严禁凭空捏造古文原句**）；",
+    "   ③ **因果推理**：明确写出 **「因为古籍/规则指出……，结合本盘（与流日）呈现出……，所以推导出……」**；",
+    "   ④ **落地结论**：给出具体、可执行的现实建议或流日注意事项。",
     "4. 保持客观克制，不做医疗、法律或绝对化宿命断言，文末注明仅供传统文化与自我观察参考。",
     getStyleBlock(opts.tone),
   ].join("\n");
 
   const chineseChartText = formatChartDataChinese(opts.skillId, opts.contextJson);
+
+  let transitBlock = "";
+  const tDate = opts.transitDate || new Date().toISOString().slice(0, 10);
+  const tScope = opts.transitScope || "single_day";
+  if (tScope !== "natal_only") {
+    const tInfo = computeDailyTransitInfo(tDate);
+    if (tScope === "next_7_days") {
+      transitBlock = [
+        "【流日推演范围：未来 7 日逐日流日】",
+        `- 起始日：${tInfo.dateStr}（${tInfo.ganZhiYear}年 ${tInfo.ganZhiMonth}月 ${tInfo.ganZhiDay}日 · 农历${tInfo.lunarLabel}）`,
+        `- 未来 7 日干支表：${tInfo.next7Days.map((d) => `${d.date}(${d.ganZhiDay}日)`).join("、")}`,
+        "- 请在分析完原局核心结构后，按这 7 天逐日点出关键冲合应期与每日行动建议。",
+      ].join("\n");
+    } else {
+      transitBlock = [
+        "【流日推演基准：指定当日流日】",
+        `- 流日日期：${tInfo.dateStr}（${tInfo.ganZhiYear}年 ${tInfo.ganZhiMonth}月 ${tInfo.ganZhiDay}日 · 农历${tInfo.lunarLabel}）`,
+        "- 请在核心结构分析后，结合当日流日干支/行运与原盘的生克冲合，给出当日运势要点与注意事项。",
+      ].join("\n");
+    }
+  }
 
   const refSections = [
     classicsBlock ? `【命中的古典书籍原典与解析】\n${classicsBlock}` : "",
@@ -221,14 +266,15 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   const userPrompt = [
     `【测算模块】${opts.skillName}`,
     `【所问事项】${opts.question || "请做全面客观解读"}`,
+    transitBlock ? `\n${transitBlock}` : "",
     "",
     chineseChartText,
     "",
-    "请严格依据以上中文盘面与所附典籍/知识库原话输出深度解读，关键断语后附带 `[古籍: ...]` 或 `[知识库: ...]` 出处标签。",
+    "请严格按「盘面定位 → 古籍原话 → 因为……所以……因果推演 → 落地结论」输出深度中文解读。",
   ].join("\n");
 
   const fullStandalonePrompt = [
-    `你是一位严谨、客观、功底扎实的中文命理与术数分析专家。以下是我用本地确定性排盘工具算出的【${opts.skillName}】完整数据与典籍依据，请直接用纯中文为我深度解读：`,
+    `你是一位严谨、客观、功底扎实的中文命理与术数分析专家。以下是我用本地确定性排盘工具算出的【${opts.skillName}】完整中文数据与古籍依据，请直接用纯中文按「因为古籍怎么说 → 结合本盘 → 所以得出什么结论」的因果链为我深度解读：`,
     "",
     discipline,
     "",
@@ -244,4 +290,50 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     classics,
     matchedEntries: skillQuotes,
   };
+}
+
+/**
+ * 1-click copy package of the report's main content (chart summary + transit + classics + reading + Q&A).
+ */
+export async function buildOneClickSummaryCopy(params: {
+  skillId: string;
+  skillName: string;
+  question: string;
+  contextJson: Record<string, unknown>;
+  readingMarkdown: string;
+  history: ChatMessage[];
+  transitDate: string;
+}): Promise<string> {
+  const tInfo = computeDailyTransitInfo(params.transitDate);
+  const terms = extractChartTerms(params.skillId, params.contextJson);
+  const { classics } = await searchDualCitations(params.skillId, terms);
+  const chartText = formatChartDataChinese(params.skillId, params.contextJson);
+
+  const parts = [
+    `【${params.skillName} · 核心测算与典籍摘要】`,
+    `所问事项：${params.question}`,
+    `流日基准：${tInfo.dateStr}（${tInfo.ganZhiYear}年 ${tInfo.ganZhiMonth}月 ${tInfo.ganZhiDay}日）`,
+    "",
+    chartText,
+    "",
+    classics.length > 0
+      ? [
+          "【参考古典原典依据】",
+          ...classics.map((c) => `- 《${c.book}·${c.chapter}》：「${c.original_text}」 → ${c.explanation}`),
+        ].join("\n")
+      : "",
+    "",
+    "【核心解读结论】",
+    params.readingMarkdown.trim(),
+  ];
+
+  if (params.history.length > 0) {
+    parts.push(
+      "",
+      "【多轮追问记录】",
+      ...params.history.map((m) => `${m.role === "user" ? "问" : "答"}：${m.content.trim()}`)
+    );
+  }
+
+  return parts.filter(Boolean).join("\n");
 }

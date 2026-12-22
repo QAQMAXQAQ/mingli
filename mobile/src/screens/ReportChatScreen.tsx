@@ -4,8 +4,10 @@ import remarkGfm from "remark-gfm";
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Copy,
   Download,
   Loader2,
@@ -15,8 +17,10 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
+import { DailyTransitBar, type TransitScope } from "../components/DailyTransitBar";
 import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
 import { PromptExportSheet } from "../components/PromptExportSheet";
+import { AstroChartView } from "../components/charts/AstroChartView";
 import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
 import { QimenGridView } from "../components/charts/QimenGridView";
@@ -29,6 +33,7 @@ import {
   type KnowledgeEntry,
 } from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
+import { buildOneClickSummaryCopy } from "../services/promptBuilder";
 import type { ChatMessage, ReportSession, ToneMode } from "../types";
 
 interface Props {
@@ -51,6 +56,9 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
   const [showPromptSheet, setShowPromptSheet] = useState(false);
+  const [transitDate, setTransitDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [transitScope, setTransitScope] = useState<TransitScope>("single_day");
+  const [copiedSummary, setCopiedSummary] = useState(false);
   const [citationModal, setCitationModal] = useState<{
     title: string;
     classics: ClassicEntry[];
@@ -102,6 +110,30 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     });
   };
 
+  const handleCopyCoreSummary = async () => {
+    const text = await buildOneClickSummaryCopy({
+      skillId: session.skillId,
+      skillName: session.skillName,
+      question: session.question,
+      contextJson: session.contextJson,
+      readingMarkdown: session.readingMarkdown,
+      history: session.history,
+      transitDate,
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    setCopiedSummary(true);
+    setTimeout(() => setCopiedSummary(false), 2000);
+  };
+
   const handleDownloadImage = (b64: string, idx: number) => {
     const a = document.createElement("a");
     a.href = `data:image/jpeg;base64,${b64}`;
@@ -125,6 +157,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         question: session.question,
         contextJson: session.contextJson,
         tone,
+        transitDate,
+        transitScope,
       });
       onUpdateSession({
         ...session,
@@ -197,6 +231,19 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       </header>
 
       <main className="flex-1 p-4 space-y-4 max-w-2xl w-full mx-auto pb-36">
+        {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
+        <DailyTransitBar
+          dateStr={transitDate}
+          scope={transitScope}
+          onChangeDate={setTransitDate}
+          onChangeScope={setTransitScope}
+        />
+
+        {/* Western Astro Circular Chart (测测风格) */}
+        {session.skillId === "western-astro" && Boolean((session.contextJson as any)?.natal_planets) && (
+          <AstroChartView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
+
         {/* Visual Professional Charts */}
         {(session.skillId === "bazi-ziwei" || session.skillId === "mingyu") &&
           Boolean((session.contextJson as any)?.bazi) &&
@@ -248,22 +295,29 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           <LiuyaoChartView data={session.contextJson} onLookup={handleLookupTerms} />
         )}
 
-        {/* Dual Action Bar: Copy AI Prompt (Zero API Key) + Direct AI Interpret */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* Triple Action Bar: Copy Core Summary + Copy AI Prompt + Direct AI Interpret */}
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            onClick={handleCopyCoreSummary}
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] shadow-sm hover:border-gold"
+          >
+            {copiedSummary ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <ClipboardCheck className="w-3.5 h-3.5 text-gold" />}
+            {copiedSummary ? "已复制核心内容" : "一键复制内容"}
+          </button>
           <button
             onClick={() => setShowPromptSheet(true)}
-            className="flex items-center justify-center gap-1.5 py-3 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-xs shadow-sm"
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-[11px] shadow-sm"
           >
-            <Copy className="w-4 h-4" />
-            一键生成 AI 提示词
+            <Copy className="w-3.5 h-3.5" />
+            生成 AI 提示词
           </button>
           <button
             onClick={handleOneClickAiInterpret}
             disabled={interpreting}
-            className="flex items-center justify-center gap-1.5 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-xs disabled:opacity-60 shadow-sm"
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-[11px] disabled:opacity-60 shadow-sm"
           >
-            {interpreting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {interpreting ? "AI 解读中..." : session.aiInterpreted ? "重新 AI 深度解读" : "一键联网 AI 深解"}
+            {interpreting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {interpreting ? "解读中..." : "AI 深度解读"}
           </button>
         </div>
 
@@ -443,6 +497,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           defaultQuestion={session.question}
           defaultTone={tone}
           contextJson={session.contextJson}
+          transitDate={transitDate}
+          transitScope={transitScope}
           onClose={() => setShowPromptSheet(false)}
         />
       )}

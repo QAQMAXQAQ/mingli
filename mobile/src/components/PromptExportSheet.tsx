@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Check, Copy, Share2, Sparkles, X } from "lucide-react";
+import type { TransitScope } from "./DailyTransitBar";
 import { buildUnifiedPrompt, type RuleInjectionMode } from "../services/promptBuilder";
 import type { ToneMode } from "../types";
 
@@ -9,6 +10,8 @@ interface Props {
   defaultQuestion: string;
   defaultTone: ToneMode;
   contextJson: Record<string, unknown>;
+  transitDate?: string;
+  transitScope?: TransitScope;
   onClose: () => void;
 }
 
@@ -18,10 +21,13 @@ export const PromptExportSheet: React.FC<Props> = ({
   defaultQuestion,
   defaultTone,
   contextJson,
+  transitDate,
+  transitScope = "single_day",
   onClose,
 }) => {
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [ruleMode, setRuleMode] = useState<RuleInjectionMode>("matched");
+  const [tScope, setTScope] = useState<TransitScope>(transitScope);
   const [includeClassics, setIncludeClassics] = useState(true);
   const [includeSkillQuotes, setIncludeSkillQuotes] = useState(true);
   const [question, setQuestion] = useState(defaultQuestion);
@@ -40,6 +46,8 @@ export const PromptExportSheet: React.FC<Props> = ({
       ruleMode,
       includeClassics,
       includeSkillQuotes,
+      transitDate,
+      transitScope: tScope,
     }).then((res) => {
       if (!active) return;
       setPromptText(res.fullStandalonePrompt);
@@ -48,7 +56,7 @@ export const PromptExportSheet: React.FC<Props> = ({
     return () => {
       active = false;
     };
-  }, [skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes]);
+  }, [skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes, transitDate, tScope]);
 
   const handleCopy = async () => {
     try {
@@ -109,6 +117,25 @@ export const PromptExportSheet: React.FC<Props> = ({
               }`}
             >
               {s.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Transit scope selector */}
+        <div className="grid grid-cols-3 gap-1.5">
+          {[
+            { id: "single_day", label: "精细到当日流日" },
+            { id: "next_7_days", label: "未来 7 日逐日" },
+            { id: "natal_only", label: "仅本命/原卦" },
+          ].map((sc) => (
+            <button
+              key={sc.id}
+              onClick={() => setTScope(sc.id as TransitScope)}
+              className={`py-1.5 rounded-lg text-[11px] border ${
+                tScope === sc.id ? "border-gold bg-gold/15 text-gold font-medium" : "bg-obsidian border-line text-inkMuted"
+              }`}
+            >
+              {sc.label}
             </button>
           ))}
         </div>

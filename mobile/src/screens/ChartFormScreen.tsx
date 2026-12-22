@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Upload, Zap } from "lucide-react";
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
+import { calculateWesternAstroOffline } from "../engines/astroEngine";
 import { calculateBaziZiweiOffline } from "../engines/baziZiweiEngine";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { compressImageFile } from "../imageCompress";
@@ -130,6 +131,14 @@ export const ChartFormScreen: React.FC<Props> = ({
         if (isRectifier && lifeEvents.trim()) {
           contextJson.life_events = lifeEvents.trim();
         }
+      } else if (skill.id === "western-astro") {
+        const res = calculateWesternAstroOffline({
+          solar_date: birth.solar_date,
+          time_str: birth.time_str,
+          longitude: birth.longitude,
+        });
+        contextJson = res.contextJson;
+        offlineMd = res.offlineMarkdown;
       } else {
         const res = calculateBaziZiweiOffline({
           solar_date: birth.solar_date,

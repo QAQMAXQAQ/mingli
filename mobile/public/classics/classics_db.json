@@ -164,10 +164,37 @@
   {
     "id": "vedic-c-1",
     "category": "vedic",
-    "book": "Brihat Parashara Hora Shastra（波罗奢罗大占星经）",
+    "book": "Brihat Parashara Hora Shastra（帕拉沙罗大星占书）",
     "chapter": "Lagna 与 Vimshottari Dasha 纲要",
     "original_text": "印度吠陀占星以恒星黄道（Lahiri Ayanamsa）为基准，上升点（Lagna）定人生舞台，月亮星宿（Nakshatra）定心智与 Vimshottari 大运起止，D9 九分盘检验后劲与伴侣契合。",
-    "explanation": "吠陀占星尤为重视大运（Mahadasha）激活对应宫位的时间窗口，结合 D1 本命盘与 D9 婚姻/福德盘综合判断。",
+    "explanation": "吠陀占星尤为重视大运（Mahadasha）与流日过境（Gochara）激活对应宫位的时间窗口，结合 D1 本命盘与 D9 婚姻/福德盘综合判断。",
     "keywords": ["vedic", "上升", "Lagna", "月亮", "Nakshatra", "Dasha", "大运", "D9"]
+  },
+  {
+    "id": "vedic-c-2",
+    "category": "vedic",
+    "book": "Shatpanchasika（五十六颂）· Prashna Marga（提问之道）",
+    "chapter": "印度卜卦（Prashna）成败与应期总诀",
+    "original_text": "卜卦首看提问上升（Prashna Lagna）与月亮（Chandra）是否得吉星照临，主宫主星与事宫主星形成入相接触（Ithasala）则事成，出相背离（Easarapha）则机缘已过。",
+    "explanation": "印度即时提问盘与 KP 1-249 报数卜卦均看月亮力量与主客宫主星相位关系，并由月亮过境关键度数推演未来 7–30 日流日应期。",
+    "keywords": ["vedic-prashna", "Prashna", "卜卦", "月亮", "过境", "流日", "应期"]
+  },
+  {
+    "id": "western-c-1",
+    "category": "western",
+    "book": "托勒密《四书（Tetrabiblos）》",
+    "chapter": "卷一·行星禀性与四元素",
+    "original_text": "火象星座主热与干燥，赋予行动力与开创意志；土象主冷与干燥，赋予稳固与务实沉淀；风象主热与湿润，赋予思维沟通与联结；水象主冷与湿润，赋予共情直觉与深层情绪。",
+    "explanation": "西洋占星以太阳看核心自我、月亮看情绪安全感、上升（ASC）看外在人格与人生入口，结合四元素失衡与补足判断性格底色。",
+    "keywords": ["western-astro", "西洋占星", "太阳", "月亮", "上升", "白羊", "金牛", "双子", "巨蟹", "狮子", "处女", "天秤", "天蝎", "射手", "摩羯", "水瓶", "双鱼"]
+  },
+  {
+    "id": "western-c-2",
+    "category": "western",
+    "book": "William Lilly《基督教占星术（Christian Astrology）》",
+    "chapter": "行星相位与流日行运（Transit）",
+    "original_text": "合相（0°）力最集中，拱相（120°）与六合（60°）主顺畅助力与合作机会，刑相（90°）与冲相（180°）主内在张力、外部摩擦与倒逼突破。",
+    "explanation": "看流日行运先看当日月亮过境本命哪一宫位，再看行运行星与本命日/月/上升形成的精确相位，柔和相位宜推进沟通，紧张相位宜放慢节奏防冲突。",
+    "keywords": ["western-astro", "相位", "合相", "拱相", "六合", "刑相", "冲相", "行运", "流日"]
   }
 ]

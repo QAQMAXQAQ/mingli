@@ -54,6 +54,7 @@ export async function loadClassicsDb(): Promise<ClassicEntry[]> {
 
 function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "bazi-ziwei" || skillId === "mingyu") return ["bazi", "ziwei"];
+  if (skillId === "western-astro") return ["western"];
   if (skillId === "tarot") return ["tarot"];
   if (skillId.startsWith("vedic")) return ["vedic"];
   return ["divination"];
