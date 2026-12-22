@@ -163,90 +163,100 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
   const c = ctx as any;
   const lines: string[] = [];
 
-  if (c?.bazi && c?.ziwei) {
+  if (c?.bazi || c?.ziwei) {
     const tst = c.true_solar_time_info || {};
     const bz = c.bazi;
-    const p = bz.pillars || {};
     const zw = c.ziwei;
-
-    const fourChars = [
-      p.year?.gan, p.year?.zhi,
-      p.month?.gan, p.month?.zhi,
-      p.day?.gan, p.day?.zhi,
-      p.hour?.gan, p.hour?.zhi,
-    ].filter(Boolean);
-    const wxCount: Record<string, number> = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
-    fourChars.forEach((ch: string) => {
-      const wx = WX_MAP[ch];
-      if (wx) wxCount[wx] += 1;
-    });
-    const maxWx = Object.entries(wxCount).sort((a, b) => b[1] - a[1])[0];
-    const missingWx = Object.entries(wxCount).filter(([, v]) => v === 0).map(([k]) => k);
+    const genderLabel = zw?.gender || c.gender || "-";
 
     lines.push("├基本信息");
-    lines.push(`│ ├性别：${zw.gender || "-"}命`);
+    lines.push(`│ ├性别：${genderLabel}命`);
     lines.push(`│ ├地理经度：${tst.longitude ?? 120}°（偏移 ${tst.total_offset_minutes ?? 0} 分钟）`);
     lines.push(`│ ├钟表时间：${tst.clock_datetime || "-"}`);
     lines.push(`│ ├真太阳时：${tst.true_solar_date || ""} ${tst.true_solar_time || ""}`);
-    lines.push(`│ ├农历时间：${bz.lunar_date || "-"}（生肖：${bz.zodiac || "-"}）`);
-    lines.push(
-      `│ ├八字四柱：${p.year?.gan_zhi || "-"}年（${p.year?.shi_shen_gan || "-"}）、${p.month?.gan_zhi || "-"}月（${p.month?.shi_shen_gan || "-"}）、${p.day?.gan_zhi || "-"}日（日主）、${p.hour?.gan_zhi || "-"}时（${p.hour?.shi_shen_gan || "-"}）`
-    );
-    lines.push(
-      `│ ├地支藏干：年(${(p.year?.hide_gan || []).join("")})、月(${(p.month?.hide_gan || []).join("")})、日(${(p.day?.hide_gan || []).join("")})、时(${(p.hour?.hide_gan || []).join("")})`
-    );
-    lines.push(
-      `│ ├星运长生：年坐${p.year?.di_shi || "-"}、月坐${p.month?.di_shi || "-"}、日坐${p.day?.di_shi || "-"}、时坐${p.hour?.di_shi || "-"}`
-    );
-    lines.push(
-      `│ ├纳音五行：年${p.year?.na_yin || "-"}、月${p.month?.na_yin || "-"}、日${p.day?.na_yin || "-"}、时${p.hour?.na_yin || "-"}`
-    );
-    lines.push(`│ ├日元月令：日元${bz.day_master || "-"}${WX_MAP[bz.day_master] || ""}，月令${p.month?.zhi || "-"}月`);
-    lines.push(
-      `│ ├五行分布：木${wxCount.木}、火${wxCount.火}、土${wxCount.土}、金${wxCount.金}、水${wxCount.水}（最旺：${maxWx?.[0] || "-"}${maxWx?.[1] || 0}个；缺失：${missingWx.length > 0 ? missingWx.join("、") : "无"}）`
-    );
-    if (Array.isArray(bz.relations) && bz.relations.length > 0) {
-      lines.push(`│ ├刑冲合害：${bz.relations.join("、")}`);
-    }
-    if (Array.isArray(bz.da_yun) && bz.da_yun.length > 0) {
+
+    if (bz) {
+      const p = bz.pillars || {};
+      const fourChars = [
+        p.year?.gan, p.year?.zhi,
+        p.month?.gan, p.month?.zhi,
+        p.day?.gan, p.day?.zhi,
+        p.hour?.gan, p.hour?.zhi,
+      ].filter(Boolean);
+      const wxCount: Record<string, number> = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
+      fourChars.forEach((ch: string) => {
+        const wx = WX_MAP[ch];
+        if (wx) wxCount[wx] += 1;
+      });
+      const maxWx = Object.entries(wxCount).sort((a, b) => b[1] - a[1])[0];
+      const missingWx = Object.entries(wxCount).filter(([, v]) => v === 0).map(([k]) => k);
+
+      lines.push(`│ ├农历时间：${bz.lunar_date || "-"}（生肖：${bz.zodiac || "-"}）`);
       lines.push(
-        `│ ├大运排布：${bz.da_yun
-          .slice(0, 10)
-          .map((d: any) => `${d.start_year}年${d.start_age}岁${d.gan_zhi}`)
-          .join("、")}`
+        `│ ├八字四柱：${p.year?.gan_zhi || "-"}年（${p.year?.shi_shen_gan || "-"}）、${p.month?.gan_zhi || "-"}月（${p.month?.shi_shen_gan || "-"}）、${p.day?.gan_zhi || "-"}日（日主）、${p.hour?.gan_zhi || "-"}时（${p.hour?.shi_shen_gan || "-"}）`
       );
+      lines.push(
+        `│ ├地支藏干：年(${(p.year?.hide_gan || []).join("")})、月(${(p.month?.hide_gan || []).join("")})、日(${(p.day?.hide_gan || []).join("")})、时(${(p.hour?.hide_gan || []).join("")})`
+      );
+      lines.push(
+        `│ ├星运长生：年坐${p.year?.di_shi || "-"}、月坐${p.month?.di_shi || "-"}、日坐${p.day?.di_shi || "-"}、时坐${p.hour?.di_shi || "-"}`
+      );
+      lines.push(
+        `│ ├纳音五行：年${p.year?.na_yin || "-"}、月${p.month?.na_yin || "-"}、日${p.day?.na_yin || "-"}、时${p.hour?.na_yin || "-"}`
+      );
+      lines.push(`│ ├日元月令：日元${bz.day_master || "-"}${WX_MAP[bz.day_master] || ""}，月令${p.month?.zhi || "-"}月`);
+      lines.push(
+        `│ ├五行分布：木${wxCount.木}、火${wxCount.火}、土${wxCount.土}、金${wxCount.金}、水${wxCount.水}（最旺：${maxWx?.[0] || "-"}${maxWx?.[1] || 0}个；缺失：${missingWx.length > 0 ? missingWx.join("、") : "无"}）`
+      );
+      if (Array.isArray(bz.relations) && bz.relations.length > 0) {
+        lines.push(`│ ├刑冲合害：${bz.relations.join("、")}`);
+      }
+      if (Array.isArray(bz.da_yun) && bz.da_yun.length > 0) {
+        lines.push(
+          `│ ├大运排布：${bz.da_yun
+            .slice(0, 10)
+            .map((d: any) => `${d.start_year}年${d.start_age}岁${d.gan_zhi}`)
+            .join("、")}`
+        );
+      }
+      lines.push(`│ ${zw ? "├" : "└"}胎命身宫：胎元${bz.tai_yuan || "-"}、命宫${bz.ming_gong || "-"}、身宫${bz.shen_gong || "-"}`);
     }
-    lines.push(`│ ├胎命身宫：胎元${bz.tai_yuan || "-"}、命宫${bz.ming_gong || "-"}、身宫${bz.shen_gong || "-"}`);
-    lines.push(`│ ├紫微局数：${zw.five_elements_class || "-"}（命主：${zw.soul_star || "-"}；身主：${zw.body_star || "-"}）`);
-    lines.push(
-      `│ └生年四化：${(zw.birth_mutagens || []).map((m: any) => `${m.star}${m.mutagen}[${m.palace}]`).join("、") || "无"}`
-    );
 
-    lines.push("│");
-    lines.push("├紫微命盘十二宫");
-    const palaces = zw.palaces || [];
-    palaces.forEach((pal: any, idx: number) => {
-      const isLast = idx === palaces.length - 1;
-      const prefix = isLast ? "│ └" : "│ ├";
-      const sub = isLast ? "│   " : "│ │ ";
-      const bodyTag = pal.is_body_palace ? "[身宫]" : "";
-      const maj =
-        (pal.major_stars || [])
-          .map((s: any) => `${s.name}${s.brightness ? `[${s.brightness}]` : ""}${s.mutagen ? `[生年${s.mutagen.replace("化", "")}]` : ""}`)
-          .join("、") || "无";
-      const min =
-        (pal.minor_stars || [])
-          .map((s: any) => `${s.name}${s.mutagen ? `[${s.mutagen}]` : ""}`)
-          .join("、") || "无";
-      const adj = (pal.adjective_stars || []).slice(0, 5).join("、") || "无";
-      const dec = pal.decadal?.range ? `${pal.decadal.range[0]}~${pal.decadal.range[1]}虚岁` : "-";
+    if (zw) {
+      if (!bz) {
+        lines.push(`│ ├农历时间：${zw.lunar_date || "-"}（干支：${zw.chinese_date || "-"}）`);
+      }
+      lines.push(`│ ├紫微局数：${zw.five_elements_class || "-"}（命主：${zw.soul_star || "-"}；身主：${zw.body_star || "-"}）`);
+      lines.push(
+        `│ └生年四化：${(zw.birth_mutagens || []).map((m: any) => `${m.star}${m.mutagen}[${m.palace}]`).join("、") || "无"}`
+      );
 
-      lines.push(`${prefix}${pal.name}[${pal.heavenly_stem}${pal.earthly_branch}]${bodyTag}`);
-      lines.push(`${sub}├主星：${maj}`);
-      lines.push(`${sub}├辅煞：${min}`);
-      lines.push(`${sub}├杂曜：${adj}`);
-      lines.push(`${sub}└大限：${dec}`);
-    });
+      lines.push("│");
+      lines.push("├紫微命盘十二宫");
+      const palaces = zw.palaces || [];
+      palaces.forEach((pal: any, idx: number) => {
+        const isLast = idx === palaces.length - 1;
+        const prefix = isLast ? "│ └" : "│ ├";
+        const sub = isLast ? "│   " : "│ │ ";
+        const bodyTag = pal.is_body_palace ? "[身宫]" : "";
+        const maj =
+          (pal.major_stars || [])
+            .map((s: any) => `${s.name}${s.brightness ? `[${s.brightness}]` : ""}${s.mutagen ? `[生年${s.mutagen.replace("化", "")}]` : ""}`)
+            .join("、") || "无";
+        const min =
+          (pal.minor_stars || [])
+            .map((s: any) => `${s.name}${s.mutagen ? `[${s.mutagen}]` : ""}`)
+            .join("、") || "无";
+        const adj = (pal.adjective_stars || []).slice(0, 5).join("、") || "无";
+        const dec = pal.decadal?.range ? `${pal.decadal.range[0]}~${pal.decadal.range[1]}虚岁` : "-";
+
+        lines.push(`${prefix}${pal.name}[${pal.heavenly_stem}${pal.earthly_branch}]${bodyTag}`);
+        lines.push(`${sub}├主星：${maj}`);
+        lines.push(`${sub}├辅煞：${min}`);
+        lines.push(`${sub}├杂曜：${adj}`);
+        lines.push(`${sub}└大限：${dec}`);
+      });
+    }
     return lines.join("\n");
   }
 

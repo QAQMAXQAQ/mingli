@@ -148,6 +148,37 @@ export const ChartFormScreen: React.FC<Props> = ({
         });
         contextJson = res.contextJson;
         offlineMd = res.offlineMarkdown;
+      } else if (skill.id === "bazi") {
+        const res = calculateBaziZiweiOffline({
+          solar_date: birth.solar_date,
+          time_str: birth.time_str,
+          longitude: birth.longitude,
+          gender,
+          use_true_solar_time: birth.use_true_solar_time,
+        });
+        const p = res.contextJson.bazi.pillars;
+        const fourStr = `${p.year.gan_zhi} ${p.month.gan_zhi} ${p.day.gan_zhi} ${p.hour.gan_zhi}`;
+        contextJson = {
+          school: "bazi",
+          true_solar_time_info: res.contextJson.true_solar_time_info,
+          gender: gender === "male" ? "男" : "女",
+          bazi: res.contextJson.bazi,
+        };
+        offlineMd = `> 已在手机本地离线排出四柱八字（\`${fourStr}\` · 日主 \`${res.contextJson.bazi.day_master}\`）。上方可点选 **大运 → 流年 → 流月 → 流日** 四级时间轴与神煞/刑冲合害查古籍出处；点击上方金色按钮可一键复制纯中文提示词或联网 AI 深度解读。`;
+      } else if (skill.id === "ziwei") {
+        const res = calculateBaziZiweiOffline({
+          solar_date: birth.solar_date,
+          time_str: birth.time_str,
+          longitude: birth.longitude,
+          gender,
+          use_true_solar_time: birth.use_true_solar_time,
+        });
+        contextJson = {
+          school: "ziwei",
+          true_solar_time_info: res.contextJson.true_solar_time_info,
+          ziwei: res.contextJson.ziwei,
+        };
+        offlineMd = `> 已在手机本地离线排出紫微斗数十二宫（\`${res.contextJson.ziwei.five_elements_class}\` · 命宫 \`${res.contextJson.ziwei.ming_palace}\`）。上方可点选任意宫位查看**三方四正动态连线**、切换**飞星盘/四化盘**与**本命/大限/流年/流日**叠宫；点击上方按钮可一键复制提示词或联网 AI 深度解读。`;
       } else {
         const res = calculateBaziZiweiOffline({
           solar_date: birth.solar_date,

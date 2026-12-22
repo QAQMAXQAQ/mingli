@@ -1,14 +1,25 @@
 import type { SkillCategoryGroup, SkillMeta } from "../types";
 
 export const SKILL_CATALOG: SkillMeta[] = [
-  // 1. 命理综合 (2)
+  // 1. 命理综合 (5)
   {
-    id: "bazi-ziwei",
-    name: "八字 + 紫微综合排盘",
+    id: "bazi",
+    name: "四柱八字（问真细盘）",
     category: "chart",
     category_label: "命理综合",
     ui_template: "chart",
-    description: "纯本地离线计算真太阳时四柱八字与紫微斗数十二宫（含三方四正、六吉六煞、生年四化），按需联网 AI 深解。",
+    description: "独立四柱八字引擎（真太阳时 + 8 柱大运/流年/流月/流日四级联动 + 五行神煞），接入 MIT 开源 bazi-skill 典籍规则。",
+    form_fields: ["solar_date", "time_str", "longitude", "gender", "question", "tone"],
+    sub_options: [],
+    ready: true,
+  },
+  {
+    id: "ziwei",
+    name: "紫微斗数（吉真飞星方盘）",
+    category: "chart",
+    category_label: "命理综合",
+    ui_template: "chart",
+    description: "独立紫微斗数 4×4 方盘（三方四正动态画线 + 十干飞星四化 + 本命/大限/流年/流日叠宫），接入 MIT 开源 ziwei-astrology-skills。",
     form_fields: ["solar_date", "time_str", "longitude", "gender", "question", "tone"],
     sub_options: [],
     ready: true,

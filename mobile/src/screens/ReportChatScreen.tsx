@@ -263,7 +263,25 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           <AstroChartView data={session.contextJson} onLookup={handleLookupTerms} />
         )}
 
-        {/* Visual Professional Charts */}
+        {/* Standalone Bazi Chart */}
+        {session.skillId === "bazi" && Boolean((session.contextJson as any)?.bazi) && (
+          <BaziChartView
+            tstInfo={(session.contextJson as any).true_solar_time_info}
+            bazi={(session.contextJson as any).bazi}
+            onLookup={handleLookupTerms}
+          />
+        )}
+
+        {/* Standalone Ziwei 4x4 Chart */}
+        {session.skillId === "ziwei" && Boolean((session.contextJson as any)?.ziwei) && (
+          <ZiweiChartView
+            ziwei={(session.contextJson as any).ziwei}
+            tstInfo={(session.contextJson as any).true_solar_time_info}
+            onLookup={handleLookupTerms}
+          />
+        )}
+
+        {/* Visual Professional Charts (Combined Legacy / Mingyu) */}
         {(session.skillId === "bazi-ziwei" || session.skillId === "mingyu") &&
           Boolean((session.contextJson as any)?.bazi) &&
           Boolean((session.contextJson as any)?.ziwei) && (

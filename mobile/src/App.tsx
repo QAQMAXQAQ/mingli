@@ -48,6 +48,8 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
 };
 
 const SKILL_GLYPHS: Record<string, { glyph: string; tint: string }> = {
+  "bazi": { glyph: "乾", tint: "from-[#b85a3a]/20 to-[#d4b483]/20 text-[#b85a3a] border-[#b85a3a]/30" },
+  "ziwei": { glyph: "紫", tint: "from-[#7a3e9d]/20 to-[#d4b483]/20 text-[#7a3e9d] border-[#7a3e9d]/30" },
   "bazi-ziwei": { glyph: "乾", tint: "from-[#b85a3a]/20 to-[#d4b483]/20 text-[#b85a3a] border-[#b85a3a]/30" },
   "western-astro": { glyph: "☉", tint: "from-[#2665a8]/20 to-[#7a3e9d]/20 text-[#2665a8] border-[#2665a8]/30" },
   "qizheng-siyu": { glyph: "宿", tint: "from-[#c9921a]/20 to-[#b85a3a]/20 text-[#c9921a] border-[#c9921a]/30" },
@@ -309,7 +311,7 @@ export function App() {
               </div>
             </div>
             <span className="text-[11px] px-2.5 py-1 rounded-full bg-gold/15 text-gold font-medium border border-gold/20">
-              22 项离线引擎
+              {SKILL_CATALOG.length} 项离线引擎
             </span>
           </div>
 

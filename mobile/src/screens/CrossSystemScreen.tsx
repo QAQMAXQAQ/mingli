@@ -12,7 +12,8 @@ import { formatChartDataChinese } from "../services/promptBuilder";
 import type { BirthProfile, ReportSession, ToneMode } from "../types";
 
 const SYSTEMS = [
-  { id: "bazi-ziwei", label: "八字 + 紫微", tag: "中式命盘" },
+  { id: "bazi", label: "四柱八字", tag: "问真细盘" },
+  { id: "ziwei", label: "紫微斗数", tag: "吉真飞星" },
   { id: "qizheng-siyu", label: "七政四余", tag: "果老星宗" },
   { id: "western-astro", label: "西洋星座", tag: "行运流日" },
   { id: "vedic-core", label: "印度吠陀", tag: "恒星大运" },
@@ -22,9 +23,9 @@ const SYSTEMS = [
 ];
 
 const PRESETS = [
-  { name: "五维命盘全合参", ids: ["bazi-ziwei", "qizheng-siyu", "western-astro", "vedic-core"] },
-  { name: "今日流日全盘扫描", ids: ["bazi-ziwei", "western-astro", "qizheng-siyu", "vedic-core", "tarot"] },
-  { name: "重大决策占卜合参", ids: ["bazi-ziwei", "qimen-forecast", "liuyao-divination", "tarot"] },
+  { name: "五维命盘全合参", ids: ["bazi", "ziwei", "qizheng-siyu", "western-astro", "vedic-core"] },
+  { name: "今日流日全盘扫描", ids: ["bazi", "ziwei", "western-astro", "qizheng-siyu", "tarot"] },
+  { name: "重大决策占卜合参", ids: ["bazi", "ziwei", "qimen-forecast", "liuyao-divination", "tarot"] },
 ];
 
 interface Props {
@@ -69,7 +70,7 @@ export const CrossSystemScreen: React.FC<Props> = ({
       const evidenceCards: Array<{ system_id: string; system_name: string; summary_zh: string }> = [];
 
       for (const sid of selected) {
-        if (sid === "bazi-ziwei") {
+        if (sid === "bazi" || sid === "ziwei") {
           const r = calculateBaziZiweiOffline({
             solar_date: profile.solar_date,
             time_str: profile.time_str,
@@ -77,10 +78,14 @@ export const CrossSystemScreen: React.FC<Props> = ({
             gender: profile.gender,
             use_true_solar_time: profile.use_true_solar_time !== false,
           });
+          const subCtx =
+            sid === "bazi"
+              ? { true_solar_time_info: r.contextJson.true_solar_time_info, gender: profile.gender === "male" ? "男" : "女", bazi: r.contextJson.bazi }
+              : { true_solar_time_info: r.contextJson.true_solar_time_info, ziwei: r.contextJson.ziwei };
           evidenceCards.push({
             system_id: sid,
-            system_name: "八字 + 紫微斗数",
-            summary_zh: formatChartDataChinese(sid, r.contextJson).slice(0, 1400),
+            system_name: sid === "bazi" ? "四柱八字" : "紫微斗数",
+            summary_zh: formatChartDataChinese(sid, subCtx).slice(0, 1200),
           });
         } else if (sid === "qizheng-siyu") {
           const r = calculateQizhengOffline({
