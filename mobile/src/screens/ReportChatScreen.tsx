@@ -24,7 +24,8 @@ import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import {
   extractChartTerms,
   lookupCitation,
-  searchKnowledge,
+  searchDualCitations,
+  type ClassicEntry,
   type KnowledgeEntry,
 } from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
@@ -36,7 +37,7 @@ interface Props {
   onBack: () => void;
 }
 
-const CITATION_REGEX = /\[出处[:：]\s*([^\]]+)\]/g;
+const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
 
 export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, onBack }) => {
   const [showRaw, setShowRaw] = useState(false);
@@ -50,35 +51,55 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
   const [showPromptSheet, setShowPromptSheet] = useState(false);
-  const [citationModal, setCitationModal] = useState<{ title: string; entries: KnowledgeEntry[] } | null>(null);
+  const [citationModal, setCitationModal] = useState<{
+    title: string;
+    classics: ClassicEntry[];
+    skillQuotes: KnowledgeEntry[];
+    initialTab?: "classics" | "quotes";
+  } | null>(null);
 
-  // Extract unique [出处: ...] tags from AI reading for clickable source pills
+  // Extract unique [古籍: ...] & [知识库: ...] tags from AI reading
   const extractedCitations = useMemo(() => {
-    const found: string[] = [];
+    const found: Array<{ kind: string; label: string }> = [];
+    const seen = new Set<string>();
     const allText = [session.readingMarkdown, ...session.history.map((h) => h.content)].join("\n");
     let m: RegExpExecArray | null;
     CITATION_REGEX.lastIndex = 0;
     while ((m = CITATION_REGEX.exec(allText)) !== null) {
-      const label = m[1].trim();
-      if (label && !found.includes(label)) found.push(label);
+      const kind = m[1].trim();
+      const label = m[2].trim();
+      const key = `${kind}:${label}`;
+      if (label && !seen.has(key)) {
+        seen.add(key);
+        found.push({ kind, label });
+      }
     }
     return found.slice(0, 12);
   }, [session.readingMarkdown, session.history]);
 
   const handleLookupTerms = async (title: string, terms: string[]) => {
-    const entries = await searchKnowledge(session.skillId, terms, 5);
-    setCitationModal({ title, entries });
+    const res = await searchDualCitations(session.skillId, terms);
+    setCitationModal({ title, classics: res.classics, skillQuotes: res.skillQuotes });
   };
 
-  const handleLookupCitationTag = async (tag: string) => {
-    const entries = await lookupCitation(tag, session.skillId);
-    setCitationModal({ title: `原文出处 · ${tag}`, entries });
+  const handleLookupCitationTag = async (kind: string, label: string) => {
+    const res = await lookupCitation(label, session.skillId);
+    setCitationModal({
+      title: `${kind} · ${label}`,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      initialTab: kind === "知识库" ? "quotes" : "classics",
+    });
   };
 
   const handleOpenChartKnowledge = async () => {
     const terms = extractChartTerms(session.skillId, session.contextJson);
-    const entries = await searchKnowledge(session.skillId, terms, 6);
-    setCitationModal({ title: `${session.skillName} · 本地知识库命中断法`, entries });
+    const res = await searchDualCitations(session.skillId, terms);
+    setCitationModal({
+      title: `${session.skillName} · 古籍原典与知识库出处`,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+    });
   };
 
   const handleDownloadImage = (b64: string, idx: number) => {
@@ -283,6 +304,31 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
+        {/* Tarot clickable single-card classics strip */}
+        {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (
+          <div className="rounded-2xl bg-panel border border-line p-3 space-y-2">
+            <div className="text-xs font-medium text-gold">单牌典籍解析（点击任意牌查阅《塔罗图钥》出处）</div>
+            <div className="flex flex-wrap gap-1.5">
+              {((session.contextJson as any).cards as any[]).map((c, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() =>
+                    handleLookupTerms(`单牌典籍 · ${c.name_zh || c.card}（${c.orientation || "正位"}）`, [
+                      c.name_zh || c.card || "",
+                      c.orientation || "",
+                      "塔罗",
+                    ])
+                  }
+                  className="px-2.5 py-1.5 rounded-xl bg-obsidian border border-line text-xs text-ink hover:border-gold transition"
+                >
+                  {idx + 1}. {c.name_zh || c.card}（{c.orientation || "正位"}）
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {session.features && session.features.length > 0 && (
           <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
             <div className="text-xs font-medium text-gold">部位特征定位明细</div>
@@ -316,22 +362,26 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
         </article>
 
-        {/* Clickable [出处: ...] Citation Pills */}
+        {/* Clickable [古籍: ...] & [知识库: ...] Citation Pills */}
         {extractedCitations.length > 0 && (
           <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
             <div className="text-xs font-medium text-gold flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              本文引用出处（点击直接核对本地知识库原文）
+              本文引用出处（点击核对古籍原典与知识库原话）
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {extractedCitations.map((tag) => (
+              {extractedCitations.map((item) => (
                 <button
-                  key={tag}
+                  key={`${item.kind}:${item.label}`}
                   type="button"
-                  onClick={() => handleLookupCitationTag(tag)}
-                  className="px-2.5 py-1 rounded-full bg-panelLight border border-line text-[11px] text-ink hover:border-gold transition"
+                  onClick={() => handleLookupCitationTag(item.kind, item.label)}
+                  className={`px-2.5 py-1 rounded-full border text-[11px] transition ${
+                    item.kind === "古籍"
+                      ? "bg-[#b85a3a]/10 border-[#b85a3a]/40 text-[#b85a3a]"
+                      : "bg-panelLight border-line text-ink hover:border-gold"
+                  }`}
                 >
-                  出处：{tag}
+                  {item.kind}：{item.label}
                 </button>
               ))}
             </div>
@@ -400,7 +450,9 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       {citationModal && (
         <KnowledgeCitationSheet
           title={citationModal.title}
-          entries={citationModal.entries}
+          classics={citationModal.classics}
+          skillQuotes={citationModal.skillQuotes}
+          initialTab={citationModal.initialTab}
           onClose={() => setCitationModal(null)}
         />
       )}

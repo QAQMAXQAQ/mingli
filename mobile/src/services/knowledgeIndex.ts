@@ -8,7 +8,23 @@ export interface KnowledgeEntry {
   content: string;
 }
 
+export interface ClassicEntry {
+  id: string;
+  category: string;
+  book: string;
+  chapter: string;
+  original_text: string;
+  explanation: string;
+  keywords: string[];
+}
+
+export interface DualCitationResult {
+  classics: ClassicEntry[];
+  skillQuotes: KnowledgeEntry[];
+}
+
 let cachedIndex: KnowledgeEntry[] | null = null;
+let cachedClassics: ClassicEntry[] | null = null;
 
 export async function loadKnowledgeIndex(): Promise<KnowledgeEntry[]> {
   if (cachedIndex) return cachedIndex;
@@ -23,24 +39,73 @@ export async function loadKnowledgeIndex(): Promise<KnowledgeEntry[]> {
   }
 }
 
+export async function loadClassicsDb(): Promise<ClassicEntry[]> {
+  if (cachedClassics) return cachedClassics;
+  try {
+    const resp = await fetch("./classics/classics_db.json");
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    cachedClassics = Array.isArray(data) ? data : [];
+    return cachedClassics;
+  } catch {
+    return [];
+  }
+}
+
+function mapSkillToClassicCategories(skillId: string): string[] {
+  if (skillId === "bazi-ziwei" || skillId === "mingyu") return ["bazi", "ziwei"];
+  if (skillId === "tarot") return ["tarot"];
+  if (skillId.startsWith("vedic")) return ["vedic"];
+  return ["divination"];
+}
+
+export async function searchClassics(skillId: string, terms: string[], topK = 4): Promise<ClassicEntry[]> {
+  const db = await loadClassicsDb();
+  const cats = new Set(mapSkillToClassicCategories(skillId));
+  const pool = db.filter((c) => cats.has(c.category));
+  const target = pool.length > 0 ? pool : db;
+  const cleanTerms = terms.map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 1);
+
+  if (cleanTerms.length === 0) return target.slice(0, topK);
+
+  const scored = target.map((entry) => {
+    let score = 0;
+    const hay = `${entry.book} ${entry.chapter} ${entry.original_text} ${entry.explanation}`.toLowerCase();
+    for (const term of cleanTerms) {
+      if (entry.keywords.some((k) => k.toLowerCase().includes(term) || term.includes(k.toLowerCase()))) score += 5;
+      if (hay.includes(term)) score += 2;
+    }
+    return { entry, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  const hits = scored.filter((s) => s.score > 0).slice(0, topK).map((s) => s.entry);
+  return hits.length > 0 ? hits : target.slice(0, Math.min(3, topK));
+}
+
+/** Prefer Chinese-rich skill quotes so copied prompts stay cleanly in Chinese. */
+function chineseRatio(text: string): number {
+  const zh = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  return text.length > 0 ? zh / text.length : 0;
+}
+
 export async function searchKnowledge(
   skillId: string,
   terms: string[],
   topK = 5
 ): Promise<KnowledgeEntry[]> {
   const index = await loadKnowledgeIndex();
-  const cleanTerms = terms
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => t.length >= 2);
-
+  const cleanTerms = terms.map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 2);
   const pool = index.filter((e) => e.skill_id === skillId);
   const targetPool = pool.length > 0 ? pool : index;
 
-  if (cleanTerms.length === 0) {
-    return targetPool.slice(0, topK);
-  }
+  // Prefer entries that actually have Chinese prose
+  const zhPool = targetPool.filter((e) => chineseRatio(e.content) >= 0.18);
+  const activePool = zhPool.length > 0 ? zhPool : targetPool;
 
-  const scored = targetPool.map((entry) => {
+  if (cleanTerms.length === 0) return activePool.slice(0, topK);
+
+  const scored = activePool.map((entry) => {
     let score = 0;
     const titleLow = entry.section_title.toLowerCase();
     const contentLow = entry.content.toLowerCase();
@@ -56,42 +121,30 @@ export async function searchKnowledge(
 
   scored.sort((a, b) => b.score - a.score);
   const hits = scored.filter((s) => s.score > 0).slice(0, topK).map((s) => s.entry);
-  return hits.length > 0 ? hits : targetPool.slice(0, Math.min(3, topK));
+  return hits.length > 0 ? hits : activePool.slice(0, Math.min(3, topK));
+}
+
+export async function searchDualCitations(
+  skillId: string,
+  terms: string[]
+): Promise<DualCitationResult> {
+  const [classics, skillQuotes] = await Promise.all([
+    searchClassics(skillId, terms, 4),
+    searchKnowledge(skillId, terms, 5),
+  ]);
+  return { classics, skillQuotes };
 }
 
 export async function lookupCitation(
   citationRaw: string,
-  fallbackSkillId?: string
-): Promise<KnowledgeEntry[]> {
-  const index = await loadKnowledgeIndex();
-  const cleaned = citationRaw.replace(/^\[?出处[:：]?\s*/i, "").replace(/\]$/, "").trim();
-  const parts = cleaned.split(/[§/]/).map((s) => s.trim()).filter(Boolean);
-  const terms = parts.length > 0 ? parts : [cleaned];
-
-  if (fallbackSkillId) {
-    const localHits = await searchKnowledge(fallbackSkillId, terms, 4);
-    if (localHits.length > 0) return localHits;
-  }
-
-  // Global search fallback
-  const lowTerms = terms.map((t) => t.toLowerCase());
-  const scored = index
-    .map((entry) => {
-      let score = 0;
-      const hay = `${entry.skill_id} ${entry.source_file} ${entry.section_title} ${entry.content}`.toLowerCase();
-      for (const t of lowTerms) {
-        if (entry.section_title.toLowerCase().includes(t)) score += 6;
-        if (entry.source_file.toLowerCase().includes(t)) score += 5;
-        if (hay.includes(t)) score += 2;
-      }
-      return { entry, score };
-    })
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
-    .map((s) => s.entry);
-
-  return scored;
+  fallbackSkillId = "bazi-ziwei"
+): Promise<DualCitationResult> {
+  const cleaned = citationRaw
+    .replace(/^\[?(?:古籍|知识库|出处)[:：]?\s*/i, "")
+    .replace(/\]$/, "")
+    .trim();
+  const terms = cleaned.split(/[§/·\s]+/).map((s) => s.trim()).filter(Boolean);
+  return searchDualCitations(fallbackSkillId, terms.length > 0 ? terms : [cleaned]);
 }
 
 export function extractChartTerms(skillId: string, ctx: Record<string, unknown>): string[] {
@@ -104,9 +157,7 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
       if (p[k]?.shi_shen_gan) terms.push(p[k].shi_shen_gan);
       if (p[k]?.gan_zhi) terms.push(p[k].gan_zhi);
     });
-    if (Array.isArray(anyCtx.bazi.relations)) {
-      terms.push(...anyCtx.bazi.relations.slice(0, 4));
-    }
+    if (Array.isArray(anyCtx.bazi.relations)) terms.push(...anyCtx.bazi.relations.slice(0, 4));
   }
   if (anyCtx?.ziwei) {
     if (anyCtx.ziwei.five_elements_class) terms.push(anyCtx.ziwei.five_elements_class);

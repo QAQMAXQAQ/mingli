@@ -22,9 +22,11 @@ export const PromptExportSheet: React.FC<Props> = ({
 }) => {
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [ruleMode, setRuleMode] = useState<RuleInjectionMode>("matched");
+  const [includeClassics, setIncludeClassics] = useState(true);
+  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(true);
   const [question, setQuestion] = useState(defaultQuestion);
-  const [promptText, setPromptText] = useState("正在离线组装自包含 AI 提示词...");
-  const [hitCount, setHitCount] = useState(0);
+  const [promptText, setPromptText] = useState("正在离线组装纯中文自包含 AI 提示词...");
+  const [counts, setCounts] = useState({ classics: 0, quotes: 0 });
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -36,15 +38,17 @@ export const PromptExportSheet: React.FC<Props> = ({
       contextJson,
       tone,
       ruleMode,
+      includeClassics,
+      includeSkillQuotes,
     }).then((res) => {
       if (!active) return;
       setPromptText(res.fullStandalonePrompt);
-      setHitCount(res.matchedEntries.length);
+      setCounts({ classics: res.classics.length, quotes: res.matchedEntries.length });
     });
     return () => {
       active = false;
     };
-  }, [skillId, skillName, question, contextJson, tone, ruleMode]);
+  }, [skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes]);
 
   const handleCopy = async () => {
     try {
@@ -64,13 +68,10 @@ export const PromptExportSheet: React.FC<Props> = ({
   const handleShare = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: `${skillName} · AI 解盘提示词`,
-          text: promptText,
-        });
+        await navigator.share({ title: `${skillName} · AI 解盘提示词`, text: promptText });
         return;
       } catch {
-        // User cancelled or share unsupported, fall back to copy
+        // fallback to copy
       }
     }
     await handleCopy();
@@ -78,11 +79,11 @@ export const PromptExportSheet: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl space-y-3.5">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-gold" />
-            <h2 className="text-sm font-semibold text-ink">一键生成 AI 提示词（零 API Key 可用）</h2>
+            <h2 className="text-sm font-semibold text-ink">一键生成纯中文 AI 提示词</h2>
           </div>
           <button onClick={onClose} className="p-1 text-inkMuted hover:text-ink">
             <X className="w-5 h-5" />
@@ -90,7 +91,7 @@ export const PromptExportSheet: React.FC<Props> = ({
         </div>
 
         <p className="text-[11px] text-inkMuted">
-          已离线打包确定性盘面数据 + 命中的 {hitCount} 条本地知识库原文与出处。复制后可直接发给 DeepSeek / Gemini / ChatGPT / Claude App！
+          已转为纯中文盘面，自动附带 {counts.classics} 条古籍原典 + {counts.quotes} 条知识库原话（带反编造约束）。直接复制粘贴到 DeepSeek / Gemini / ChatGPT 即可！
         </p>
 
         {/* Style selector */}
@@ -112,23 +113,32 @@ export const PromptExportSheet: React.FC<Props> = ({
           ))}
         </div>
 
-        {/* Knowledge injection level */}
-        <div className="grid grid-cols-2 gap-1.5">
+        {/* Citation inclusion checkboxes */}
+        <div className="flex flex-wrap gap-2 text-xs">
+          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-line cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeClassics}
+              onChange={(e) => setIncludeClassics(e.target.checked)}
+              className="accent-[#b85a3a]"
+            />
+            <span className="text-ink">附带古典书籍原典</span>
+          </label>
+          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-line cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeSkillQuotes}
+              onChange={(e) => setIncludeSkillQuotes(e.target.checked)}
+              className="accent-[#b85a3a]"
+            />
+            <span className="text-ink">附带知识库原话</span>
+          </label>
           <button
-            onClick={() => setRuleMode("matched")}
-            className={`py-1.5 rounded-lg text-xs border ${
-              ruleMode === "matched" ? "border-gold bg-gold/15 text-gold font-medium" : "bg-obsidian border-line text-inkMuted"
-            }`}
+            type="button"
+            onClick={() => setRuleMode(ruleMode === "matched" ? "full" : "matched")}
+            className="px-2.5 py-1.5 rounded-lg bg-obsidian border border-line text-gold text-[11px]"
           >
-            精简命中规则 + 出处（推荐）
-          </button>
-          <button
-            onClick={() => setRuleMode("full")}
-            className={`py-1.5 rounded-lg text-xs border ${
-              ruleMode === "full" ? "border-gold bg-gold/15 text-gold font-medium" : "bg-obsidian border-line text-inkMuted"
-            }`}
-          >
-            完整 Skill 规则
+            {ruleMode === "matched" ? "模式：精准命中（省字数）" : "模式：完整规则"}
           </button>
         </div>
 
@@ -139,17 +149,16 @@ export const PromptExportSheet: React.FC<Props> = ({
           className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-xs text-ink outline-none focus:border-gold"
         />
 
-        {/* Prompt preview */}
         <div>
           <div className="flex items-center justify-between text-[11px] text-inkMuted mb-1">
-            <span>提示词预览</span>
+            <span>纯中文提示词预览</span>
             <span>约 {promptText.length} 字</span>
           </div>
           <textarea
             readOnly
             rows={8}
             value={promptText}
-            className="w-full rounded-xl bg-obsidian border border-line p-2.5 text-[11px] font-mono text-inkMuted leading-relaxed outline-none"
+            className="w-full rounded-xl bg-obsidian border border-line p-2.5 text-[11px] text-ink leading-relaxed outline-none"
           />
         </div>
 
@@ -159,7 +168,7 @@ export const PromptExportSheet: React.FC<Props> = ({
             className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gold text-btnInk font-semibold text-sm"
           >
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            {copied ? "已复制到剪贴板！" : "一键复制提示词"}
+            {copied ? "已复制纯中文提示词！" : "一键复制提示词"}
           </button>
           <button
             onClick={handleShare}

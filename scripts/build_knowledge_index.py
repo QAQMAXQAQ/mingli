@@ -37,6 +37,8 @@ def extract_keywords(title: str, body: str) -> list[str]:
 
 
 def split_markdown_sections(skill_id: str, rel_file: str, md_text: str) -> list[dict]:
+    # Strip YAML frontmatter (--- ... ---) to avoid English metadata noise
+    md_text = re.sub(r"^---\s*\n[\s\S]*?\n---\s*\n", "", md_text.lstrip())
     lines = md_text.splitlines()
     sections: list[tuple[str, list[str]]] = []
     cur_title = "核心规则总览"

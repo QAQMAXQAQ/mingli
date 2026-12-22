@@ -16,7 +16,14 @@ interface Props {
   onComplete: (session: ReportSession) => void;
 }
 
+const TAROT_DECKS = [
+  { id: "rws_1909", name: "莱德·韦特（1909 公版）", desc: "现代通用基准 · 联动《塔罗图钥》" },
+  { id: "marseille", name: "马赛古典体系", desc: "欧洲古典木刻构图与数字牌义" },
+  { id: "visconti", name: "维斯康蒂古典体系", desc: "文艺复兴原型象征与宫廷视角" },
+];
+
 export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComplete }) => {
+  const [deckId, setDeckId] = useState("rws_1909");
   const [spread, setSpread] = useState("three");
   const [drawMode, setDrawMode] = useState<"auto" | "self">("auto");
   const [question, setQuestion] = useState("");
@@ -34,14 +41,16 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     withAi: boolean
   ) => {
     const q = question.trim() || "近期整体指引";
-    const ctx = { seed: res.seed, spread: res.spread_name, cards: res.cards };
+    const activeDeck = TAROT_DECKS.find((d) => d.id === deckId) || TAROT_DECKS[0];
+    const ctx = { deck_id: activeDeck.id, deck_name: activeDeck.name, seed: res.seed, spread: res.spread_name, cards: res.cards };
     let md = [
       `## 离线塔罗抽牌 · ${res.spread_name}`,
       "",
-      `- **防篡改 Seed**：\`${res.seed}\``,
-      ...res.cards.map((c, i) => `- **${i + 1}. ${c.position}**：${c.name_zh}（${c.orientation} · ${c.name_en}）`),
+      `- **所选牌组体系**：${activeDeck.name}`,
+      `- **防篡改随机码**：\`${res.seed}\``,
+      ...res.cards.map((c, i) => `- **${i + 1}. ${c.position}**：${c.name_zh}（${c.orientation}）`),
       "",
-      "> 已在手机本地用 78 张真实韦特原图离线合图，点击下方可一键联网由 AI 结合牌阵做深度解读。",
+      "> 已在手机本地离线合图。下方可点击任意单牌查阅《塔罗图钥》典籍解析，或点击「一键生成 AI 提示词」/「AI 深解」。",
     ].join("\n");
 
     let aiDone = false;
@@ -128,6 +137,25 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
       </header>
 
       <div className="p-4 space-y-4 max-w-xl mx-auto">
+        {/* Multi-deck selector */}
+        <div>
+          <label className="block text-xs text-inkMuted mb-1.5">选择塔罗牌组与解牌体系</label>
+          <div className="grid grid-cols-3 gap-1.5">
+            {TAROT_DECKS.map((d) => (
+              <button
+                key={d.id}
+                onClick={() => setDeckId(d.id)}
+                className={`p-2 rounded-xl text-left text-[11px] border ${
+                  deckId === d.id ? "border-gold bg-gold/15 text-gold font-medium" : "border-line bg-panel text-inkMuted"
+                }`}
+              >
+                <div className="text-ink font-medium truncate">{d.name}</div>
+                <div className="text-[10px] opacity-75 truncate mt-0.5">{d.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => { setDrawMode("auto"); setCommitment(""); }}

@@ -1,21 +1,44 @@
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BookOpen, ChevronDown, ChevronUp, X } from "lucide-react";
-import type { KnowledgeEntry } from "../services/knowledgeIndex";
+import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
+import type { ClassicEntry, KnowledgeEntry } from "../services/knowledgeIndex";
 
 interface Props {
   title: string;
-  entries: KnowledgeEntry[];
+  classics: ClassicEntry[];
+  skillQuotes: KnowledgeEntry[];
+  initialTab?: "classics" | "quotes";
   onClose: () => void;
 }
 
-export const KnowledgeCitationSheet: React.FC<Props> = ({ title, entries, onClose }) => {
-  const [expandedId, setExpandedId] = useState<string>(entries[0]?.id || "");
+export const KnowledgeCitationSheet: React.FC<Props> = ({
+  title,
+  classics,
+  skillQuotes,
+  initialTab,
+  onClose,
+}) => {
+  const [tab, setTab] = useState<"classics" | "quotes">(
+    initialTab || (classics.length > 0 ? "classics" : "quotes")
+  );
+  const [expandedId, setExpandedId] = useState<string>(skillQuotes[0]?.id || "");
+  const [copiedId, setCopiedId] = useState<string>("");
+
+  const copyClassic = async (c: ClassicEntry) => {
+    const text = `[古籍: ${c.book}·${c.chapter}]\n原文：「${c.original_text}」\n解析：${c.explanation}`;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // ignore
+    }
+    setCopiedId(c.id);
+    setTimeout(() => setCopiedId(""), 1500);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl">
+      <div className="w-full max-w-lg max-h-[86vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-4 h-4 text-gold shrink-0" />
@@ -26,17 +49,66 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({ title, entries, onClos
           </button>
         </div>
 
-        <p className="text-[11px] text-inkMuted mb-3">
-          以下内容检索自手机本地内置的 20-Skill 知识库原文（100% 离线可查）。
-        </p>
+        {/* Dual Tabs: 古典原典 / 知识库原话 */}
+        <div className="grid grid-cols-2 gap-1.5 mb-3">
+          <button
+            type="button"
+            onClick={() => setTab("classics")}
+            className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border ${
+              tab === "classics" ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
+            }`}
+          >
+            <BookMarked className="w-3.5 h-3.5" />
+            古典原典 ({classics.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("quotes")}
+            className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border ${
+              tab === "quotes" ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            知识库原话 ({skillQuotes.length})
+          </button>
+        </div>
 
-        {entries.length === 0 ? (
-          <div className="py-10 text-center text-xs text-inkMuted">
-            未在本地知识库中检索到完全匹配的条目。
-          </div>
+        {tab === "classics" ? (
+          classics.length === 0 ? (
+            <div className="py-10 text-center text-xs text-inkMuted">当前词条暂无匹配的古籍原典。</div>
+          ) : (
+            <div className="space-y-3">
+              {classics.map((c) => (
+                <div key={c.id} className="rounded-xl bg-obsidian border border-line p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-gold">
+                      《{c.book}》· {c.chapter}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyClassic(c)}
+                      className="flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
+                    >
+                      {copiedId === c.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
+                      {copiedId === c.id ? "已复制" : "复制"}
+                    </button>
+                  </div>
+                  <blockquote className="border-l-2 border-gold pl-2.5 text-xs text-ink leading-relaxed font-medium">
+                    「{c.original_text}」
+                  </blockquote>
+                  <p className="text-xs text-inkMuted leading-relaxed">
+                    <span className="text-ink font-medium">白话解析：</span>
+                    {c.explanation}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )
+        ) : skillQuotes.length === 0 ? (
+          <div className="py-10 text-center text-xs text-inkMuted">未在本地知识库中检索到完全匹配的条目。</div>
         ) : (
           <div className="space-y-2.5">
-            {entries.map((entry) => {
+            {skillQuotes.map((entry) => {
               const isOpen = expandedId === entry.id;
               return (
                 <div key={entry.id} className="rounded-xl bg-obsidian border border-line overflow-hidden">
