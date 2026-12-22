@@ -153,6 +153,18 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     return lines.join("\n");
   }
 
+  if (skillId === "cross-system" && Array.isArray(c?.evidence_cards)) {
+    lines.push(`【跨术数多盘合参证据包 · 锁定流日 ${c.target_date || "-"}】`);
+    lines.push("【重要输出格式要求：请先置顶输出「一大段连贯、无碎标题、直击本质的汇总总话」，将所有联动术数融会贯通，再用因果链列出（1）跨体系共振点、（2）体系分歧与权重裁决。】");
+    lines.push("");
+    c.evidence_cards.forEach((card: any, idx: number) => {
+      lines.push(`--- 证据卡 ${idx + 1}：${card.system_name} ---`);
+      lines.push(card.summary_zh || "");
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
   if (skillId === "qizheng-siyu" && Array.isArray(c?.eleven_bodies)) {
     lines.push("【七政四余星盘（果老星宗）】");
     lines.push(`- 出生时间：${c.birth?.solar_date || "-"} ${c.birth?.time_str || "-"}`);

@@ -29,6 +29,7 @@ import {
 } from "./storage";
 import { CastScreen } from "./screens/CastScreen";
 import { ChartFormScreen } from "./screens/ChartFormScreen";
+import { CrossSystemScreen } from "./screens/CrossSystemScreen";
 import { KanxiangScreen } from "./screens/KanxiangScreen";
 import { QiuqianScreen } from "./screens/QiuqianScreen";
 import { ReportChatScreen } from "./screens/ReportChatScreen";
@@ -56,6 +57,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<string>("chart");
   const [selectedSkill, setSelectedSkill] = useState<SkillMeta | null>(null);
   const [showQiuqian, setShowQiuqian] = useState(false);
+  const [showCrossSystem, setShowCrossSystem] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -104,6 +106,20 @@ export function App() {
         session={activeReport}
         onUpdateSession={handleUpdateReport}
         onBack={() => setActiveReport(null)}
+      />
+    );
+  }
+
+  if (showCrossSystem) {
+    return (
+      <CrossSystemScreen
+        profile={activeProfile}
+        defaultTone={settings.defaultTone}
+        onBack={() => setShowCrossSystem(false)}
+        onComplete={(sess) => {
+          setShowCrossSystem(false);
+          handleReportReady(sess);
+        }}
       />
     );
   }
@@ -257,6 +273,14 @@ export function App() {
               <span>今日塔罗一牌</span>
             </button>
           </div>
+
+          <button
+            onClick={() => setShowCrossSystem(true)}
+            className="w-full py-3 px-4 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
+          >
+            <span>⚡ 跨术数多盘联动合参（汇总成一大段总话）</span>
+            <ChevronRight className="w-4 h-4 text-gold shrink-0" />
+          </button>
         </div>
 
         {/* Gentle prompt if no API key configured yet (offline still works 100%) */}

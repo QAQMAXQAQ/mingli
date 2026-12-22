@@ -25,6 +25,7 @@ import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
 import { QimenGridView } from "../components/charts/QimenGridView";
 import { QizhengChartView } from "../components/charts/QizhengChartView";
+import { VedicChartView } from "../components/charts/VedicChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import {
   extractChartTerms,
@@ -239,6 +240,11 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           onChangeDate={setTransitDate}
           onChangeScope={setTransitScope}
         />
+
+        {/* Vedic North / South Indian Chart */}
+        {session.skillId.startsWith("vedic") && Boolean((session.contextJson as any)?.chart_a) && (
+          <VedicChartView chart={(session.contextJson as any).chart_a} onLookup={handleLookupTerms} />
+        )}
 
         {/* Qizheng Siyu Concentric Chart (果老星宗) */}
         {session.skillId === "qizheng-siyu" && Boolean((session.contextJson as any)?.eleven_bodies) && (
