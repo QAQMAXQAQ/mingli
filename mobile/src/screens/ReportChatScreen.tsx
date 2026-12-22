@@ -60,7 +60,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
   const [showPromptSheet, setShowPromptSheet] = useState(false);
   const [transitDate, setTransitDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [transitScope, setTransitScope] = useState<TransitScope>("single_day");
+  const [transitScope, setTransitScope] = useState<TransitScope>(() => {
+    const natalSkills = new Set(["bazi", "ziwei", "bazi-ziwei", "western-astro", "qizheng-siyu", "cross-system", "mingyu"]);
+    return natalSkills.has(session.skillId) || session.skillId.startsWith("vedic") ? "single_day" : "natal_only";
+  });
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
   const [citationModal, setCitationModal] = useState<{

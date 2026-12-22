@@ -59,11 +59,20 @@ function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "qizheng-siyu") return ["qizheng"];
   if (skillId === "western-astro") return ["western"];
   if (skillId === "tarot") return ["tarot"];
+  if (skillId === "tenpai-kanxiang") return ["kanxiang"];
+  if (skillId === "qimen-forecast") return ["qimen"];
+  if (skillId === "liuyao-divination") return ["liuyao"];
+  if (skillId === "meihua-yishu") return ["meihua"];
+  if (skillId === "liuren-skill") return ["daliuren"];
+  if (skillId === "xiaoliuren-divination") return ["xiaoliuren"];
+  if (skillId === "taiyi-skill") return ["taiyi"];
+  if (skillId === "dayan-yijing" || skillId === "lianshan-yi") return ["yijing"];
   if (skillId.startsWith("vedic")) return ["vedic"];
-  return ["divination"];
+  if (skillId === "cross-system") return ["bazi", "ziwei", "qizheng", "western", "vedic", "qimen", "liuyao"];
+  return ["yijing"];
 }
 
-export async function searchClassics(skillId: string, terms: string[], topK = 4): Promise<ClassicEntry[]> {
+export async function searchClassics(skillId: string, terms: string[], topK = 6): Promise<ClassicEntry[]> {
   const db = await loadClassicsDb();
   const cats = new Set(mapSkillToClassicCategories(skillId));
   const pool = db.filter((c) => cats.has(c.category));
@@ -133,7 +142,7 @@ export async function searchDualCitations(
   terms: string[]
 ): Promise<DualCitationResult> {
   const [classics, skillQuotes] = await Promise.all([
-    searchClassics(skillId, terms, 4),
+    searchClassics(skillId, terms, 6),
     searchKnowledge(skillId, terms, 5),
   ]);
   return { classics, skillQuotes };

@@ -67,6 +67,10 @@ export const DailyTransitBar: React.FC<Props> = ({
 
   return (
     <div className="rounded-2xl bg-panel border border-line p-2.5 space-y-2 shadow-sm">
+      <div className="flex items-center justify-between text-[10px] text-inkMuted px-0.5">
+        <span>流日 / 应期推演基准（注入下方 AI 提示词与解读）</span>
+        <span className="text-gold">{scope === "natal_only" ? "仅看原盘/原卦" : scope === "next_7_days" ? "已含未来7日" : "已含当日流日"}</span>
+      </div>
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
