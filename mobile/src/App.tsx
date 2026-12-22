@@ -1,13 +1,15 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Camera,
   ChevronRight,
   Compass,
   History,
   KeyRound,
+  Moon,
   Settings,
   Sparkles,
   Stars,
+  Sun,
   Trash2,
   User,
   X,
@@ -55,6 +57,15 @@ export function App() {
   const [showHistory, setShowHistory] = useState(false);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", settings.theme || "paper");
+  }, [settings.theme]);
+
+  const toggleTheme = () => {
+    const nextTheme = settings.theme === "obsidian" ? "paper" : "obsidian";
+    handleSaveSettings({ ...settings, theme: nextTheme });
+  };
 
   const handleSaveSettings = (next: AppSettings) => {
     saveSettings(next);
@@ -140,30 +151,37 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-obsidian text-ink pb-10">
-      <header className="sticky top-0 z-20 bg-obsidian/90 backdrop-blur border-b border-white/10 px-4 py-3">
+      <header className="sticky top-0 z-20 bg-obsidian/90 backdrop-blur border-b border-line px-4 py-3">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
           <div>
             <h1 className="text-base font-bold tracking-wide text-gold">术数口袋</h1>
             <p className="text-[11px] text-inkMuted">零后端纯本地 · 离线排盘 / 联网直连 API</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => setModalTab("profiles")}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-panel border border-gold/30 text-xs text-ink"
             >
               <User className="w-3.5 h-3.5 text-gold" />
-              <span className="max-w-[72px] truncate">{activeProfile.name}</span>
+              <span className="max-w-[68px] truncate">{activeProfile.name}</span>
+            </button>
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-xl bg-panel border border-line text-inkMuted hover:text-ink"
+              title="切换宣纸浅色 / 墨玉深色主题"
+            >
+              {settings.theme === "obsidian" ? <Sun className="w-4 h-4 text-gold" /> : <Moon className="w-4 h-4 text-gold" />}
             </button>
             <button
               onClick={() => setShowHistory(true)}
-              className="p-2 rounded-xl bg-panel border border-white/10 text-inkMuted hover:text-ink"
+              className="p-2 rounded-xl bg-panel border border-line text-inkMuted hover:text-ink"
               title="历史记录"
             >
               <History className="w-4 h-4" />
             </button>
             <button
               onClick={() => setModalTab("settings")}
-              className="p-2 rounded-xl bg-panel border border-white/10 text-inkMuted hover:text-ink"
+              className="p-2 rounded-xl bg-panel border border-line text-inkMuted hover:text-ink"
               title="API 设置"
             >
               <Settings className="w-4 h-4" />
@@ -200,13 +218,13 @@ export function App() {
                 onClick={() => setActiveTab(cat.category)}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap border transition ${
                   active
-                    ? "bg-gold text-obsidian border-gold"
-                    : "bg-panel text-inkMuted border-white/10 hover:text-ink"
+                    ? "bg-gold text-btnInk border-gold"
+                    : "bg-panel text-inkMuted border-line hover:text-ink"
                 }`}
               >
                 {CATEGORY_ICONS[cat.category]}
                 <span>{cat.label}</span>
-                <span className={`text-[10px] ${active ? "text-obsidian/70" : "text-inkMuted"}`}>
+                <span className={`text-[10px] ${active ? "text-btnInk/80" : "text-inkMuted"}`}>
                   ({cat.skills.length})
                 </span>
               </button>
@@ -220,12 +238,12 @@ export function App() {
             <button
               key={skill.id}
               onClick={() => setSelectedSkill(skill)}
-              className="w-full text-left rounded-2xl bg-panel border border-white/10 hover:border-gold/50 p-4 transition flex items-center justify-between gap-3"
+              className="w-full text-left rounded-2xl bg-panel border border-line hover:border-gold/60 p-4 transition flex items-center justify-between gap-3 shadow-sm"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-ink">{skill.name}</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2e7d47]/15 text-[#2e7d47] font-medium">
                     {skill.id === "tenpai-kanxiang" || skill.id === "vedic-reader" ? "联网识图" : "离线可用"}
                   </span>
                 </div>

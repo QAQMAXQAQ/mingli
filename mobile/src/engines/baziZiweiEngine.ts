@@ -12,9 +12,37 @@ function getDayOfYear(year: number, month: number, day: number): number {
   return Math.floor((current - start) / 86400000);
 }
 
+function computeGanZhiRelations(gans: string[], zhis: string[]): string[] {
+  const res: string[] = [];
+  const ganHe: Array<[string, string, string]> = [
+    ["甲", "己", "甲己合土"], ["乙", "庚", "乙庚合金"], ["丙", "辛", "丙辛合水"], ["丁", "壬", "丁壬合木"], ["戊", "癸", "戊癸合火"],
+  ];
+  const zhiLiuHe: Array<[string, string, string]> = [
+    ["子", "丑", "子丑六合"], ["寅", "亥", "寅亥六合"], ["卯", "戌", "卯戌六合"], ["辰", "酉", "辰酉六合"], ["巳", "申", "巳申六合"], ["午", "未", "午未六合"],
+  ];
+  const zhiChong: Array<[string, string, string]> = [
+    ["子", "午", "子午相冲"], ["丑", "未", "丑未相冲"], ["寅", "申", "寅申相冲"], ["卯", "酉", "卯酉相冲"], ["辰", "戌", "辰戌相冲"], ["巳", "亥", "巳亥相冲"],
+  ];
+  const zhiHai: Array<[string, string, string]> = [
+    ["子", "未", "子未相害"], ["丑", "午", "丑午相害"], ["寅", "巳", "寅巳相害"], ["卯", "辰", "卯辰相害"], ["申", "亥", "申亥相害"], ["酉", "戌", "酉戌相害"],
+  ];
+  const zhiSanHe: Array<[string[], string]> = [
+    [["申", "子", "辰"], "申子辰三合水"], [["亥", "卯", "未"], "亥卯未三合木"], [["寅", "午", "戌"], "寅午戌三合火"], [["巳", "酉", "丑"], "巳酉丑三合金"],
+  ];
+
+  const ganSet = new Set(gans);
+  const zhiSet = new Set(zhis);
+  ganHe.forEach(([a, b, label]) => { if (ganSet.has(a) && ganSet.has(b)) res.push(label); });
+  zhiSanHe.forEach(([arr, label]) => { if (arr.every((z) => zhiSet.has(z))) res.push(label); });
+  zhiLiuHe.forEach(([a, b, label]) => { if (zhiSet.has(a) && zhiSet.has(b)) res.push(label); });
+  zhiChong.forEach(([a, b, label]) => { if (zhiSet.has(a) && zhiSet.has(b)) res.push(label); });
+  zhiHai.forEach(([a, b, label]) => { if (zhiSet.has(a) && zhiSet.has(b)) res.push(label); });
+  return res;
+}
+
 export interface BaziZiweiInput {
-  solar_date: string; // YYYY-MM-DD
-  time_str: string; // HH:MM
+  solar_date: string;
+  time_str: string;
   longitude?: number;
   gender: "male" | "female";
   use_true_solar_time?: boolean;
@@ -60,20 +88,57 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
     shichen_index: shichenIndex,
   };
 
-  // 1. Bazi via lunar-javascript
   const solar = Solar.fromYmdHms(tstYear, tstMonth, tstDay, tstHour, tstMinute, tstSecond);
   const lunar = solar.getLunar();
   const ec = lunar.getEightChar();
   const yun = ec.getYun(input.gender === "male" ? 1 : 0);
-  const daYun: Array<{ start_year: number; end_year: number; start_age: number; gan_zhi: string }> = yun
-    .getDaYun()
-    .slice(0, 8)
-    .map((dy: any) => ({
+
+  const daYun = yun.getDaYun().slice(0, 9).map((dy: any) => {
+    const liuNian = (dy.getLiuNian ? dy.getLiuNian() : []).map((ln: any) => ({
+      year: ln.getYear(),
+      age: ln.getAge(),
+      gan_zhi: ln.getGanZhi(),
+    }));
+    return {
       start_year: dy.getStartYear(),
       end_year: dy.getEndYear(),
       start_age: dy.getStartAge(),
       gan_zhi: dy.getGanZhi() || "童限",
-    }));
+      liu_nian: liuNian,
+    };
+  });
+
+  const pillars = {
+    year: {
+      gan_zhi: ec.getYear(), gan: ec.getYearGan(), zhi: ec.getYearZhi(),
+      wu_xing: ec.getYearWuXing(), na_yin: ec.getYearNaYin(),
+      shi_shen_gan: ec.getYearShiShenGan(), shi_shen_zhi: ec.getYearShiShenZhi(),
+      hide_gan: ec.getYearHideGan(), di_shi: ec.getYearDiShi(), xun_kong: ec.getYearXunKong(),
+    },
+    month: {
+      gan_zhi: ec.getMonth(), gan: ec.getMonthGan(), zhi: ec.getMonthZhi(),
+      wu_xing: ec.getMonthWuXing(), na_yin: ec.getMonthNaYin(),
+      shi_shen_gan: ec.getMonthShiShenGan(), shi_shen_zhi: ec.getMonthShiShenZhi(),
+      hide_gan: ec.getMonthHideGan(), di_shi: ec.getMonthDiShi(), xun_kong: ec.getMonthXunKong(),
+    },
+    day: {
+      gan_zhi: ec.getDay(), gan: ec.getDayGan(), zhi: ec.getDayZhi(),
+      wu_xing: ec.getDayWuXing(), na_yin: ec.getDayNaYin(),
+      shi_shen_gan: input.gender === "male" ? "元男" : "元女", shi_shen_zhi: ec.getDayShiShenZhi(),
+      hide_gan: ec.getDayHideGan(), di_shi: ec.getDayDiShi(), xun_kong: ec.getDayXunKong(),
+    },
+    hour: {
+      gan_zhi: ec.getTime(), gan: ec.getTimeGan(), zhi: ec.getTimeZhi(),
+      wu_xing: ec.getTimeWuXing(), na_yin: ec.getTimeNaYin(),
+      shi_shen_gan: ec.getTimeShiShenGan(), shi_shen_zhi: ec.getTimeShiShenZhi(),
+      hide_gan: ec.getTimeHideGan(), di_shi: ec.getTimeDiShi(), xun_kong: ec.getTimeXunKong(),
+    },
+  };
+
+  const relations = computeGanZhiRelations(
+    [pillars.year.gan, pillars.month.gan, pillars.day.gan, pillars.hour.gan],
+    [pillars.year.zhi, pillars.month.zhi, pillars.day.zhi, pillars.hour.zhi]
+  );
 
   const bazi = {
     solar_date_tst: tstInfo.true_solar_date,
@@ -81,22 +146,18 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
     lunar_date: `${lunar.getYearInChinese()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`,
     zodiac: lunar.getYearShengXiao(),
     day_master: ec.getDayGan(),
-    pillars: {
-      year: { gan_zhi: ec.getYear(), wu_xing: ec.getYearWuXing(), na_yin: ec.getYearNaYin(), shi_shen_gan: ec.getYearShiShenGan(), hide_gan: ec.getYearHideGan(), xun_kong: ec.getYearXunKong() },
-      month: { gan_zhi: ec.getMonth(), wu_xing: ec.getMonthWuXing(), na_yin: ec.getMonthNaYin(), shi_shen_gan: ec.getMonthShiShenGan(), hide_gan: ec.getMonthHideGan(), xun_kong: ec.getMonthXunKong() },
-      day: { gan_zhi: ec.getDay(), wu_xing: ec.getDayWuXing(), na_yin: ec.getDayNaYin(), shi_shen_gan: "日主", hide_gan: ec.getDayHideGan(), xun_kong: ec.getDayXunKong() },
-      hour: { gan_zhi: ec.getTime(), wu_xing: ec.getTimeWuXing(), na_yin: ec.getTimeNaYin(), shi_shen_gan: ec.getTimeShiShenGan(), hide_gan: ec.getTimeHideGan(), xun_kong: ec.getTimeXunKong() },
-    },
+    pillars,
+    relations,
     tai_yuan: ec.getTaiYuan(),
     ming_gong: ec.getMingGong(),
     shen_gong: ec.getShenGong(),
     da_yun: daYun,
   };
 
-  // 2. Ziwei via iztro
+  // Ziwei via iztro
   const genderZh = input.gender === "male" ? "男" : "女";
   const astrolabe = astro.bySolar(tstInfo.true_solar_date, shichenIndex, genderZh, true, "zh-CN");
-  const liuJiSet = new Set(["文昌", "文曲", "左辅", "右弼", "天魁", "天钺"]);
+  const liuJiSet = new Set(["文昌", "文曲", "左辅", "右弼", "天魁", "天钺", "禄存", "天马"]);
   const liuShaSet = new Set(["擎羊", "陀罗", "火星", "铃星", "地空", "地劫"]);
   const birthMutagens: Array<{ star: string; mutagen: string; palace: string }> = [];
 
@@ -118,6 +179,8 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
       earthly_branch: p.earthlyBranch,
       major_stars,
       minor_stars,
+      adjective_stars: (p.adjectiveStars || []).slice(0, 4).map((s) => s.name),
+      changsheng12: p.changsheng12 || "",
       decadal: p.decadal ? { range: p.decadal.range, gan_zhi: `${p.decadal.heavenlyStem}${p.decadal.earthlyBranch}` } : null,
     };
   });
@@ -145,22 +208,9 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
     palaces,
   };
 
-  // Human-readable offline summary Markdown
-  const fourPillarsStr = `${bazi.pillars.year.gan_zhi}  ${bazi.pillars.month.gan_zhi}  ${bazi.pillars.day.gan_zhi}  ${bazi.pillars.hour.gan_zhi}`;
+  const fourPillarsStr = `${pillars.year.gan_zhi} ${pillars.month.gan_zhi} ${pillars.day.gan_zhi} ${pillars.hour.gan_zhi}`;
   const offlineMarkdown = [
-    "## 离线确定性排盘结果（本地秒出）",
-    "",
-    `- **真太阳时**：\`${tstInfo.true_solar_date} ${tstInfo.true_solar_time}\`（较时钟偏移 ${tstInfo.total_offset_minutes} 分钟）`,
-    `- **农历**：${bazi.lunar_date}（生肖：${bazi.zodiac}）`,
-    `- **八字四柱**：\`${fourPillarsStr}\`（日主：**${bazi.day_master}**）`,
-    `- **纳音**：${bazi.pillars.year.na_yin} / ${bazi.pillars.month.na_yin} / ${bazi.pillars.day.na_yin} / ${bazi.pillars.hour.na_yin}`,
-    `- **紫微五行局**：${ziwei.five_elements_class}（命主 ${ziwei.soul_star} · 身主 ${ziwei.body_star}）`,
-    `- **紫微命宫**：${ziwei.ming_palace}`,
-    `- **三方四正主星**：${ziwei.san_fang_si_zheng.major_stars.join("、") || "无"}`,
-    `- **生年四化**：${birthMutagens.map((m) => `${m.star}${m.mutagen}(${m.palace})`).join("、")}`,
-    `- **大运排布**：${daYun.slice(1, 7).map((d) => `${d.start_age}岁 ${d.gan_zhi}`).join(" → ")}`,
-    "",
-    "> 已在手机本地离线完成排盘。点击下方 **「一键联网 AI 深度解读」** 可调用 DeepSeek / Gemini 结合完整门派规则做深度分析与多轮追问。",
+    `> 已在手机本地离线排盘（四柱 \`${fourPillarsStr}\` · 紫微 \`${ziwei.five_elements_class}\`）。上方可自由切换 **问真八字细盘** 与 **吉真紫微 4×4 方盘**，点选大运流年或任意宫位查看三方四正连线；点击上方金色按钮可联网由 AI 深度解读。`,
   ].join("\n");
 
   return {

@@ -13,6 +13,10 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
+import { BaziChartView } from "../components/charts/BaziChartView";
+import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
+import { QimenGridView } from "../components/charts/QimenGridView";
+import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import type { ChatMessage, ReportSession, ToneMode } from "../types";
 
@@ -24,6 +28,7 @@ interface Props {
 
 export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, onBack }) => {
   const [showRaw, setShowRaw] = useState(false);
+  const [chartTab, setChartTab] = useState<"bazi" | "ziwei">("bazi");
   const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [tone, setTone] = useState<ToneMode>(session.tone);
@@ -113,6 +118,55 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       </header>
 
       <main className="flex-1 p-4 space-y-4 max-w-2xl w-full mx-auto pb-36">
+        {/* Visual Professional Charts (问真八字 / 吉真紫微 / 奇门九宫 / 六爻竖排表) */}
+        {(session.skillId === "bazi-ziwei" || session.skillId === "mingyu") &&
+          Boolean((session.contextJson as any)?.bazi) &&
+          Boolean((session.contextJson as any)?.ziwei) && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setChartTab("bazi")}
+                  className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                    chartTab === "bazi"
+                      ? "bg-gold text-btnInk border-gold"
+                      : "bg-panel text-inkMuted border-line"
+                  }`}
+                >
+                  问真八字专业细盘
+                </button>
+                <button
+                  onClick={() => setChartTab("ziwei")}
+                  className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                    chartTab === "ziwei"
+                      ? "bg-gold text-btnInk border-gold"
+                      : "bg-panel text-inkMuted border-line"
+                  }`}
+                >
+                  吉真紫微 4×4 方盘
+                </button>
+              </div>
+              {chartTab === "bazi" ? (
+                <BaziChartView
+                  tstInfo={(session.contextJson as any).true_solar_time_info}
+                  bazi={(session.contextJson as any).bazi}
+                />
+              ) : (
+                <ZiweiChartView
+                  ziwei={(session.contextJson as any).ziwei}
+                  tstInfo={(session.contextJson as any).true_solar_time_info}
+                />
+              )}
+            </div>
+          )}
+
+        {session.skillId === "qimen-forecast" && Boolean((session.contextJson as any)?.palaces) && (
+          <QimenGridView data={session.contextJson} />
+        )}
+
+        {session.skillId === "liuyao-divination" && Boolean((session.contextJson as any)?.yao_rows) && (
+          <LiuyaoChartView data={session.contextJson} />
+        )}
+
         {localImages.length > 0 && (
           <div className="space-y-3">
             {localImages.map((b64, idx) => (

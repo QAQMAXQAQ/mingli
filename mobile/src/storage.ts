@@ -53,6 +53,7 @@ export const CITY_PRESETS: Array<{ city: string; lat: number; lon: number; tz: s
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  theme: "paper",
   llmProvider: "openai_compat",
   llmBaseUrl: "https://api.deepseek.com/v1",
   llmApiKey: "",
@@ -74,6 +75,7 @@ export const DEFAULT_PROFILES: BirthProfile[] = [
     latitude: 39.9042,
     longitude: 116.4074,
     timezone: "Asia/Shanghai",
+    use_true_solar_time: true,
   },
 ];
 

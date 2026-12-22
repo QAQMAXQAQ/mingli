@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Upload, Zap } from "lucide-react";
+import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
 import { calculateBaziZiweiOffline } from "../engines/baziZiweiEngine";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { compressImageFile } from "../imageCompress";
@@ -36,6 +37,16 @@ export const ChartFormScreen: React.FC<Props> = ({
   onComplete,
 }) => {
   const [subsystem, setSubsystem] = useState(skill.sub_options[0] || "西洋占星");
+  const [gender, setGender] = useState<"male" | "female">(profile.gender);
+  const [birth, setBirth] = useState<BirthTimeCityValue>({
+    solar_date: profile.solar_date,
+    time_str: profile.time_str,
+    city: profile.city,
+    latitude: profile.latitude,
+    longitude: profile.longitude,
+    timezone: profile.timezone,
+    use_true_solar_time: profile.use_true_solar_time !== false,
+  });
   const [question, setQuestion] = useState("");
   const [lifeEvents, setLifeEvents] = useState("");
   const [partnerId, setPartnerId] = useState(profiles[Math.min(1, profiles.length - 1)]?.id || profile.id);
@@ -94,11 +105,11 @@ export const ChartFormScreen: React.FC<Props> = ({
                 timezone: "UTC",
               }
             : {
-                solar_date: profile.solar_date,
-                time_str: profile.time_str,
-                latitude: profile.latitude,
-                longitude: profile.longitude,
-                timezone: profile.timezone,
+                solar_date: birth.solar_date,
+                time_str: birth.time_str,
+                latitude: birth.latitude,
+                longitude: birth.longitude,
+                timezone: birth.timezone,
               };
         const resA = calculateVedicChartOffline(baseInput);
         contextJson = { chart_a: resA.chart };
@@ -121,10 +132,11 @@ export const ChartFormScreen: React.FC<Props> = ({
         }
       } else {
         const res = calculateBaziZiweiOffline({
-          solar_date: profile.solar_date,
-          time_str: profile.time_str,
-          longitude: profile.longitude,
-          gender: profile.gender,
+          solar_date: birth.solar_date,
+          time_str: birth.time_str,
+          longitude: birth.longitude,
+          gender,
+          use_true_solar_time: birth.use_true_solar_time,
         });
         contextJson = skill.id === "mingyu" ? { subsystem, ...res.contextJson } : res.contextJson;
         offlineMd = res.offlineMarkdown;
@@ -181,14 +193,31 @@ export const ChartFormScreen: React.FC<Props> = ({
         </div>
 
         {!isVedicReader && (
-          <div className="rounded-2xl bg-panel border border-gold/25 p-4">
-            <div className="text-xs text-gold mb-1">当前生辰档案</div>
-            <div className="text-sm font-medium text-ink">
-              {profile.name}（{profile.gender === "male" ? "男" : "女"}）
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-gold">生辰与排盘参数（可临时调整）</span>
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setGender("male")}
+                  className={`px-2.5 py-1 rounded-lg text-xs border ${
+                    gender === "male" ? "bg-gold text-btnInk border-gold font-medium" : "bg-obsidian border-line text-inkMuted"
+                  }`}
+                >
+                  男命
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGender("female")}
+                  className={`px-2.5 py-1 rounded-lg text-xs border ${
+                    gender === "female" ? "bg-gold text-btnInk border-gold font-medium" : "bg-obsidian border-line text-inkMuted"
+                  }`}
+                >
+                  女命
+                </button>
+              </div>
             </div>
-            <div className="text-xs text-inkMuted mt-0.5">
-              公历 {profile.solar_date} {profile.time_str} · {profile.city} ({profile.longitude.toFixed(2)}°E)
-            </div>
+            <DateTimeCityPicker value={birth} onChange={setBirth} />
           </div>
         )}
 

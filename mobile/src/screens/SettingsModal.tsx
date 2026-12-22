@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Wifi, X } from "lucide-react";
+import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
 import { testLlmConnection } from "../services/llmClient";
-import { CITY_PRESETS, LLM_PRESETS } from "../storage";
+import { LLM_PRESETS } from "../storage";
 import type { AppSettings, BirthProfile, ToneMode } from "../types";
 
 interface Props {
@@ -41,11 +42,18 @@ export const SettingsModal: React.FC<Props> = ({
   // Profile editor
   const [newName, setNewName] = useState("");
   const [newGender, setNewGender] = useState<"male" | "female">("male");
-  const [newDate, setNewDate] = useState("1995-08-15");
-  const [newTime, setNewTime] = useState("14:30");
-  const [newCity, setNewCity] = useState("北京");
+  const [newBirth, setNewBirth] = useState<BirthTimeCityValue>({
+    solar_date: "1995-08-15",
+    time_str: "14:30",
+    city: "北京",
+    latitude: 39.9042,
+    longitude: 116.4074,
+    timezone: "Asia/Shanghai",
+    use_true_solar_time: true,
+  });
 
   const buildSettings = (): AppSettings => ({
+    theme: settings.theme || "paper",
     llmProvider,
     llmBaseUrl: llmBaseUrl.trim() || "https://api.deepseek.com/v1",
     llmApiKey: llmApiKey.trim(),
@@ -83,17 +91,17 @@ export const SettingsModal: React.FC<Props> = ({
 
   const handleAddProfile = () => {
     if (!newName.trim()) return;
-    const preset = CITY_PRESETS.find((c) => c.city === newCity) || CITY_PRESETS[0];
     const item: BirthProfile = {
       id: `p_${Date.now()}`,
       name: newName.trim(),
       gender: newGender,
-      solar_date: newDate,
-      time_str: newTime,
-      city: preset.city,
-      latitude: preset.lat,
-      longitude: preset.lon,
-      timezone: preset.tz,
+      solar_date: newBirth.solar_date,
+      time_str: newBirth.time_str,
+      city: newBirth.city,
+      latitude: newBirth.latitude,
+      longitude: newBirth.longitude,
+      timezone: newBirth.timezone,
+      use_true_solar_time: newBirth.use_true_solar_time,
     };
     onSaveProfiles([...profiles, item], item.id);
     setNewName("");
@@ -326,45 +334,21 @@ export const SettingsModal: React.FC<Props> = ({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="姓名或备注（如：朋友A）"
-                  className="rounded-xl bg-obsidian border border-white/10 px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+                  className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
                 />
                 <select
                   value={newGender}
                   onChange={(e) => setNewGender(e.target.value as "male" | "female")}
-                  className="rounded-xl bg-obsidian border border-white/10 px-3 py-2 text-sm text-ink outline-none"
+                  className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none"
                 >
-                  <option value="male">男</option>
-                  <option value="female">女</option>
+                  <option value="male">男命</option>
+                  <option value="female">女命</option>
                 </select>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="date"
-                  value={newDate}
-                  onChange={(e) => setNewDate(e.target.value)}
-                  className="rounded-xl bg-obsidian border border-white/10 px-2.5 py-2 text-xs text-ink"
-                />
-                <input
-                  type="time"
-                  value={newTime}
-                  onChange={(e) => setNewTime(e.target.value)}
-                  className="rounded-xl bg-obsidian border border-white/10 px-2.5 py-2 text-xs text-ink"
-                />
-                <select
-                  value={newCity}
-                  onChange={(e) => setNewCity(e.target.value)}
-                  className="rounded-xl bg-obsidian border border-white/10 px-2.5 py-2 text-xs text-ink"
-                >
-                  {CITY_PRESETS.map((c) => (
-                    <option key={c.city} value={c.city}>
-                      {c.city}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <DateTimeCityPicker value={newBirth} onChange={setNewBirth} />
               <button
                 onClick={handleAddProfile}
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gold text-obsidian font-semibold text-sm"
+                className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gold text-btnInk font-semibold text-sm"
               >
                 <Plus className="w-4 h-4" />
                 添加到本机档案

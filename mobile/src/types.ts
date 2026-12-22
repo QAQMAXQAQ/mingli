@@ -28,9 +28,11 @@ export interface BirthProfile {
   latitude: number;
   longitude: number;
   timezone: string;
+  use_true_solar_time?: boolean;
 }
 
 export interface AppSettings {
+  theme: "paper" | "obsidian";
   // Direct Text LLM (DeepSeek / OpenAI-compatible / Gemini)
   llmProvider: "openai_compat" | "gemini";
   llmBaseUrl: string;

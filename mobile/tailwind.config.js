@@ -3,13 +3,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: "#0c0f16",
-        panel: "#141923",
-        panelLight: "#1c2331",
-        gold: "#d8b467",
-        goldSoft: "#b3914b",
-        ink: "#ece9e0",
-        inkMuted: "#9aa2b6",
+        obsidian: "var(--bg-base)",
+        panel: "var(--bg-card)",
+        panelLight: "var(--bg-card-alt)",
+        line: "var(--border-line)",
+        gold: "var(--accent)",
+        goldSoft: "var(--accent-soft)",
+        ink: "var(--text-main)",
+        inkMuted: "var(--text-muted)",
+        btnInk: "var(--btn-ink)",
       },
     },
   },
