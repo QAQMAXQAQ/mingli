@@ -15,7 +15,7 @@ mobile/android/app/build/
 mobile/android/local.properties
 
 # Large archives & local previews
-shushu_20_skills_bundle.zip
+shushu_20_skills_bundle*.zip
 preview_*.jpg
 *_result.json
 

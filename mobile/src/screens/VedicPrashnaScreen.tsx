@@ -1,0 +1,257 @@
+import React, { useState } from "react";
+import { ArrowLeft, Compass, Dices, Loader2, Sparkles, Zap } from "lucide-react";
+import { calculateVedicChartOffline } from "../engines/vedicEngine";
+import { interpretChartOrCastDirect } from "../services/llmClient";
+import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+
+const KP_SUB_LORDS = [
+  "Ketu (计都)", "Venus (金星)", "Sun (太阳)", "Moon (月亮)",
+  "Mars (火星)", "Rahu (罗睺)", "Jupiter (木星)", "Saturn (土星)", "Mercury (水星)",
+];
+
+const SIGNS_ZH = [
+  "白羊", "金牛", "双子", "巨蟹", "狮子", "处女",
+  "天秤", "天蝎", "射手", "摩羯", "水瓶", "双鱼",
+];
+
+interface Props {
+  skill: SkillMeta;
+  profile: BirthProfile;
+  defaultTone: ToneMode;
+  onBack: () => void;
+  onComplete: (session: ReportSession) => void;
+}
+
+export const VedicPrashnaScreen: React.FC<Props> = ({
+  skill,
+  profile,
+  defaultTone,
+  onBack,
+  onComplete,
+}) => {
+  const [mode, setMode] = useState<"prashna" | "kp249">("prashna");
+  const [question, setQuestion] = useState("");
+  const [kpNum, setKpNum] = useState("108");
+  const [tone, setTone] = useState<ToneMode>(defaultTone);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const randomKp = () => {
+    const r = new Uint32Array(1);
+    crypto.getRandomValues(r);
+    setKpNum(String((r[0] % 249) + 1));
+  };
+
+  const handleCast = async (withAi: boolean) => {
+    setError("");
+    const numVal = Number(kpNum);
+    if (mode === "kp249" && (!Number.isInteger(numVal) || numVal < 1 || numVal > 249)) {
+      setError("KP 报数须为 1 到 249 之间的整数");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const nowDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      const nowTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      const res = calculateVedicChartOffline({
+        solar_date: nowDate,
+        time_str: nowTime,
+        latitude: profile.latitude,
+        longitude: profile.longitude,
+        timezone: profile.timezone,
+      });
+
+      // Deterministic Tajika aspect check between Moon & Lagna/Jupiter
+      const moonLon = res.chart.planets.moon.longitude;
+      const jupLon = res.chart.planets.jupiter.longitude;
+      const sep = Math.abs(moonLon - jupLon);
+      const ang = sep > 180 ? 360 - sep : sep;
+      const tajikaContact =
+        ang < 15 || Math.abs(ang - 60) < 10 || Math.abs(ang - 120) < 10
+          ? "Ithasala（入相吉合 · 成事信号强）"
+          : Math.abs(ang - 90) < 10 || Math.abs(ang - 180) < 10
+          ? "Mutthashila 紧张接触（需克服阻力与延迟）"
+          : "Easarapha（相位分离 · 宜转守或另择时机）";
+
+      // KP 1-249 deterministic Sub-Lord mapping
+      const kpDeg = ((numVal - 1) / 249) * 360;
+      const kpSign = SIGNS_ZH[Math.floor(kpDeg / 30) % 12];
+      const kpSubLord = KP_SUB_LORDS[(numVal - 1) % 9];
+
+      // 7-day Moon Gochara transit window
+      const timing7Days = Array.from({ length: 7 }, (_, i) => {
+        const dt = new Date(now.getTime() + i * 86400000);
+        const dStr = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+        const mSignIdx = Math.floor(((moonLon + i * 13.18) % 360) / 30) % 12;
+        return {
+          date: dStr,
+          moon_sign: SIGNS_ZH[mSignIdx] + "座",
+          hint: i === 0 ? "起问当日" : i === 2 || i === 5 ? "关键推进窗口" : "平稳过渡",
+        };
+      });
+
+      const q = question.trim() || "请分析此事成败与近期流日应期";
+      const ctx: Record<string, unknown> = {
+        school: "vedic-prashna",
+        prashna_mode: mode === "kp249" ? "KP 1-249 报数卜卦" : "古典即时提问盘 (Shatpanchasika + Tajika)",
+        cast_time: `${nowDate} ${nowTime}`,
+        kp_number: mode === "kp249" ? numVal : null,
+        kp_mapping: mode === "kp249" ? { sign: kpSign + "座", sub_lord: kpSubLord, degree: Number(kpDeg.toFixed(2)) } : null,
+        tajika_contact: tajikaContact,
+        chart_a: res.chart,
+        timing_7_days: timing7Days,
+      };
+
+      let md = [
+        `## 离线印度占卜 · ${mode === "kp249" ? `KP 第 ${numVal} 号卜卦` : "Prashna 即时提问盘"}`,
+        "",
+        `- **起盘时刻**：\`${nowDate} ${nowTime}\`（${profile.city} ${profile.longitude.toFixed(1)}°E）`,
+        `- **提问上升（Prashna Lagna）**：**${res.chart.lagna_ascendant.sign}** ${res.chart.lagna_ascendant.degree_in_sign}°（${res.chart.lagna_ascendant.nakshatra}）`,
+        `- **月亮状态（Chandra）**：**${res.chart.planets.moon.sign}** ${res.chart.planets.moon.degree_in_sign}°（${res.chart.planets.moon.nakshatra}）`,
+        mode === "kp249" ? `- **KP 子主星（Sub-Lord）**：第 ${numVal} 号 → **${kpSign}座 · ${kpSubLord}**` : "",
+        `- **Tajika 接触相位**：**${tajikaContact}**`,
+        `- **未来 7 日月亮过境应期**：${timing7Days.map((t) => `${t.date.slice(5)}(${t.moon_sign}·${t.hint})`).join(" → ")}`,
+        "",
+        "> 已在手机本地离线起盘，点击上方「一键生成 AI 提示词」或「AI 深度解读」可按《五十六颂》《提问之道》展开因果推演。",
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      let aiDone = false;
+      if (withAi) {
+        md = await interpretChartOrCastDirect({
+          skillId: "vedic-prashna",
+          skillName: "印度占卜（Prashna / KP）",
+          question: q,
+          contextJson: ctx,
+          tone,
+        });
+        aiDone = true;
+      }
+
+      onComplete({
+        id: `rep_${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        skillId: "vedic-prashna",
+        skillName: mode === "kp249" ? `印度 KP 卜卦 (#${numVal})` : "印度 Prashna 即时提问盘",
+        tone,
+        question: q,
+        contextJson: ctx,
+        readingMarkdown: md,
+        aiInterpreted: aiDone,
+        imagesBase64: [],
+        history: [],
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-obsidian pb-24 animate-fade-up">
+      <header className="sticky top-0 z-10 flex items-center gap-3 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3.5">
+        <button onClick={onBack} className="p-2 rounded-xl bg-panel border border-line text-ink btn-press">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div>
+          <h1 className="text-base font-bold text-ink">{skill.name}</h1>
+          <p className="text-xs text-inkMuted">古典 Prashna 即时提问 + KP 1–249 报数卜卦</p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4 max-w-xl mx-auto">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setMode("prashna")}
+            className={`py-3 rounded-xl text-xs font-semibold border btn-press ${
+              mode === "prashna" ? "bg-gold text-btnInk border-gold" : "bg-panel border-line text-inkMuted"
+            }`}
+          >
+            古典即时提问盘 (Tajika)
+          </button>
+          <button
+            onClick={() => setMode("kp249")}
+            className={`py-3 rounded-xl text-xs font-semibold border btn-press ${
+              mode === "kp249" ? "bg-gold text-btnInk border-gold" : "bg-panel border-line text-inkMuted"
+            }`}
+          >
+            KP 1–249 报数卜卦
+          </button>
+        </div>
+
+        {mode === "kp249" && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-inkMuted">直觉报数（1–249 之间任意整数）</span>
+              <button type="button" onClick={randomKp} className="flex items-center gap-1 text-gold font-medium">
+                <Dices className="w-3.5 h-3.5" />
+                随机取数
+              </button>
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={249}
+              value={kpNum}
+              onChange={(e) => setKpNum(e.target.value)}
+              className="w-full rounded-xl bg-obsidian border border-line px-4 py-3 text-lg font-bold text-center text-gold outline-none focus:border-gold"
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs text-inkMuted mb-1.5">具体想占问的事情</label>
+          <textarea
+            rows={3}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="例如：本周的面试/签约能否顺利通过？什么时候会有明确消息？"
+            className="w-full rounded-2xl bg-panel border border-line p-3.5 text-sm text-ink outline-none focus:border-gold"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => setTone("balanced")}
+            className={`py-2 rounded-xl text-xs border ${tone === "balanced" ? "border-gold bg-gold/15 text-gold" : "border-line bg-panel text-inkMuted"}`}
+          >
+            平衡客观
+          </button>
+          <button
+            onClick={() => setTone("brutal_honest")}
+            className={`py-2 rounded-xl text-xs border ${tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold" : "border-line bg-panel text-inkMuted"}`}
+          >
+            纯挑短板不画饼
+          </button>
+        </div>
+
+        {error && <div className="rounded-xl bg-[#c83e37]/10 border border-[#c83e37]/40 p-3 text-xs text-[#c83e37]">{error}</div>}
+
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            onClick={() => handleCast(false)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press"
+          >
+            <Zap className="w-4 h-4" />
+            仅离线起盘
+          </button>
+          <button
+            onClick={() => handleCast(true)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
+            {loading ? "AI 断盘中..." : "起盘 + AI 深解"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

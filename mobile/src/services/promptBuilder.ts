@@ -153,6 +153,31 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     return lines.join("\n");
   }
 
+  if (skillId === "qizheng-siyu" && Array.isArray(c?.eleven_bodies)) {
+    lines.push("【七政四余星盘（果老星宗）】");
+    lines.push(`- 出生时间：${c.birth?.solar_date || "-"} ${c.birth?.time_str || "-"}`);
+    lines.push(`- 立命宫位：${c.ming_branch}宫（命度：${c.ming_mansion}）`);
+    c.eleven_bodies.forEach((b: any) => {
+      lines.push(`  · ${b.name}：落${b.palace}（${b.branch}宫 · 入${b.mansion} · ${b.longitude}°）`);
+    });
+    return lines.join("\n");
+  }
+
+  if (skillId === "vedic-prashna" && c?.chart_a) {
+    lines.push(`【印度占卜 · ${c.prashna_mode || "Prashna 提问盘"}】`);
+    lines.push(`- 起盘时刻：${c.cast_time || "-"}`);
+    if (c.kp_mapping) {
+      lines.push(`- KP 第 ${c.kp_number} 号子主星：${c.kp_mapping.sign} · ${c.kp_mapping.sub_lord}（${c.kp_mapping.degree}°）`);
+    }
+    lines.push(`- Tajika 接触相位：${c.tajika_contact || "-"}`);
+    lines.push(`- 提问上升（Prashna Lagna）：${c.chart_a.lagna_ascendant?.sign}（${c.chart_a.lagna_ascendant?.nakshatra}）`);
+    lines.push(`- 月亮（Chandra）：${c.chart_a.planets?.moon?.sign}（${c.chart_a.planets?.moon?.nakshatra}）`);
+    if (Array.isArray(c.timing_7_days)) {
+      lines.push(`- 未来 7 日月亮过境应期：${c.timing_7_days.map((t: any) => `${t.date}(${t.moon_sign}·${t.hint})`).join(" → ")}`);
+    }
+    return lines.join("\n");
+  }
+
   if (c?.chart_a) {
     const ch = c.chart_a;
     lines.push("【印度吠陀恒星黄道星盘】");

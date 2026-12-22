@@ -34,6 +34,7 @@ import { QiuqianScreen } from "./screens/QiuqianScreen";
 import { ReportChatScreen } from "./screens/ReportChatScreen";
 import { SettingsModal } from "./screens/SettingsModal";
 import { TarotScreen } from "./screens/TarotScreen";
+import { VedicPrashnaScreen } from "./screens/VedicPrashnaScreen";
 import type { AppSettings, BirthProfile, ReportSession, SkillMeta } from "./types";
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
@@ -121,6 +122,17 @@ export function App() {
   }
 
   if (selectedSkill) {
+    if (selectedSkill.id === "vedic-prashna") {
+      return (
+        <VedicPrashnaScreen
+          skill={selectedSkill}
+          profile={activeProfile}
+          defaultTone={settings.defaultTone}
+          onBack={() => setSelectedSkill(null)}
+          onComplete={handleReportReady}
+        />
+      );
+    }
     if (selectedSkill.ui_template === "chart" || selectedSkill.ui_template === "vedic") {
       return (
         <ChartFormScreen
