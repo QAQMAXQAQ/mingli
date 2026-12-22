@@ -37,6 +37,7 @@ import {
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import { buildOneClickSummaryCopy } from "../services/promptBuilder";
 import type { ChatMessage, ReportSession, ToneMode } from "../types";
+import { useBackHandler } from "../utils/backHandler";
 
 interface Props {
   session: ReportSession;
@@ -68,6 +69,11 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     skillQuotes: KnowledgeEntry[];
     initialTab?: "classics" | "quotes";
   } | null>(null);
+
+  // Android back button closes overlays inside ReportChatScreen before leaving screen
+  useBackHandler(showPromptSheet, () => setShowPromptSheet(false));
+  useBackHandler(Boolean(citationModal), () => setCitationModal(null));
+  useBackHandler(Boolean(zoomImg), () => setZoomImg(null));
 
   // Extract unique [古籍: ...] & [知识库: ...] tags from AI reading
   const extractedCitations = useMemo(() => {

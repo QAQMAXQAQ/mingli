@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Camera,
   ChevronRight,
@@ -37,6 +37,7 @@ import { SettingsModal } from "./screens/SettingsModal";
 import { TarotScreen } from "./screens/TarotScreen";
 import { VedicPrashnaScreen } from "./screens/VedicPrashnaScreen";
 import type { AppSettings, BirthProfile, ReportSession, SkillMeta } from "./types";
+import { exitAndroidApp, initAndroidBackButton, useBackHandler } from "./utils/backHandler";
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   chart: <Stars className="w-4 h-4" />,
@@ -87,6 +88,29 @@ export function App() {
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [exitToast, setExitToast] = useState(false);
+  const lastBackPressRef = useRef<number>(0);
+
+  // Android system / gesture back button stack (LIFO)
+  useBackHandler(Boolean(selectedSkill), () => setSelectedSkill(null));
+  useBackHandler(showQiuqian, () => setShowQiuqian(false));
+  useBackHandler(showCrossSystem, () => setShowCrossSystem(false));
+  useBackHandler(Boolean(activeReport), () => setActiveReport(null));
+  useBackHandler(showHistory, () => setShowHistory(false));
+  useBackHandler(Boolean(modalTab), () => setModalTab(null));
+
+  useEffect(() => {
+    return initAndroidBackButton(() => {
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        exitAndroidApp();
+      } else {
+        lastBackPressRef.current = now;
+        setExitToast(true);
+        window.setTimeout(() => setExitToast(false), 1800);
+      }
+    });
+  }, []);
 
   const launchSkillWithFeedback = (skill: SkillMeta) => {
     setLaunchingId(skill.id);
@@ -464,6 +488,11 @@ export function App() {
               </div>
             )}
           </div>
+        </div>
+      )}
+      {exitToast && (
+        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-ink text-obsidian text-xs font-medium shadow-lg animate-pop-in pointer-events-none">
+          再按一次返回键退出术数口袋
         </div>
       )}
     </div>
