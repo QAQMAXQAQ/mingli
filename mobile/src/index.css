@@ -107,10 +107,67 @@
   color: var(--accent);
 }
 
-/* ===== 交互与仪式感微动效 ===== */
+/* ===== 交互与仪式感微动效系统 ===== */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateX(18px) scale(0.99); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes staggerIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes sheetUp {
+  from { opacity: 0; transform: translateY(36px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes backdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.84); }
+  65% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes colSlideIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes drawLine {
+  from { stroke-dashoffset: 180; opacity: 0.2; }
+  to { stroke-dashoffset: 0; opacity: 0.85; }
+}
+
+@keyframes wheelEnter {
+  from { opacity: 0; transform: rotate(-14deg) scale(0.93); }
+  to { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+
+@keyframes softFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-4px) rotate(4deg); }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.92); opacity: 0.7; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes cardLaunch {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.96); }
+  100% { transform: scale(1.02); opacity: 0.85; }
 }
 
 @keyframes shakeLot {
@@ -140,8 +197,53 @@
   65% { transform: translateX(18px) rotate(8deg); }
 }
 
+@keyframes movingLineGlow {
+  0%, 100% { background-color: color-mix(in srgb, var(--accent) 8%, transparent); }
+  50% { background-color: color-mix(in srgb, var(--accent) 18%, transparent); }
+}
+
 .animate-fade-up {
   animation: fadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-page-enter {
+  animation: pageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-stagger-item {
+  animation: staggerIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--stagger-i, 0) * 42ms);
+}
+.animate-sheet-up {
+  animation: sheetUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-backdrop-in {
+  animation: backdropIn 0.2s ease-out both;
+}
+.animate-pop-in {
+  animation: popIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-col-slide {
+  animation: colSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-draw-line {
+  stroke-dasharray: 180;
+  stroke-dashoffset: 0;
+  animation: drawLine 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-wheel-in {
+  transform-origin: center;
+  animation: wheelEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-soft-float {
+  animation: softFloat 4.2s ease-in-out infinite;
+}
+.animate-pulse-ring {
+  animation: pulseRing 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-card-launch {
+  animation: cardLaunch 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-moving-line {
+  animation: movingLineGlow 2.4s ease-in-out infinite;
 }
 .animate-shake-lot {
   animation: shakeLot 0.55s ease-in-out infinite;
@@ -156,11 +258,67 @@
   animation: tarotFan 0.7s ease-in-out infinite;
 }
 
-/* 按钮按压回弹手感 */
+/* 3D 塔罗翻牌容器 */
+.tarot-3d-scene {
+  perspective: 900px;
+}
+.tarot-3d-card {
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.tarot-3d-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.tarot-3d-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.tarot-3d-back {
+  transform: rotateY(180deg);
+}
+
+/* 按钮与卡片按压回弹手感 */
 .btn-press {
-  transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 .btn-press:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.96);
+}
+
+.module-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+.module-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.module-card:active {
+  transform: scale(0.975);
+}
+
+/* 隐藏横向滚动条但保留滑动 */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* 无障碍：系统减弱动效时自动降级 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 

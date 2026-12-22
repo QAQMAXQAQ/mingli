@@ -194,9 +194,9 @@ export const ChartFormScreen: React.FC<Props> = ({
   };
 
   return (
-    <div className="min-h-screen bg-obsidian pb-24">
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-obsidian/90 backdrop-blur border-b border-white/10 px-4 py-3.5">
-        <button onClick={onBack} className="p-1.5 rounded-lg bg-panel text-ink">
+    <div className="min-h-screen bg-obsidian pb-24 animate-page-enter">
+      <header className="sticky top-0 z-10 flex items-center gap-3 bg-obsidian/90 backdrop-blur border-b border-line px-4 py-3.5">
+        <button onClick={onBack} className="p-1.5 rounded-lg bg-panel border border-line text-ink btn-press">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>

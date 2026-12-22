@@ -46,6 +46,31 @@ const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   kanxiang: <Camera className="w-4 h-4" />,
 };
 
+const SKILL_GLYPHS: Record<string, { glyph: string; tint: string }> = {
+  "bazi-ziwei": { glyph: "乾", tint: "from-[#b85a3a]/20 to-[#d4b483]/20 text-[#b85a3a] border-[#b85a3a]/30" },
+  "western-astro": { glyph: "☉", tint: "from-[#2665a8]/20 to-[#7a3e9d]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "qizheng-siyu": { glyph: "宿", tint: "from-[#c9921a]/20 to-[#b85a3a]/20 text-[#c9921a] border-[#c9921a]/30" },
+  "mingyu": { glyph: "衍", tint: "from-[#2e7d47]/20 to-[#d4b483]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "liuyao-divination": { glyph: "䷀", tint: "from-[#c83e37]/20 to-[#c9921a]/20 text-[#c83e37] border-[#c83e37]/30" },
+  "meihua-yishu": { glyph: "梅", tint: "from-[#b85a3a]/20 to-[#c83e37]/15 text-[#b85a3a] border-[#b85a3a]/30" },
+  "qimen-forecast": { glyph: "遁", tint: "from-[#2665a8]/20 to-[#2e7d47]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "daliuren": { glyph: "壬", tint: "from-[#2665a8]/20 to-[#7a3e9d]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "xiaoliuren": { glyph: "掌", tint: "from-[#2e7d47]/20 to-[#c9921a]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "taiyi-skill": { glyph: "乙", tint: "from-[#7a3e9d]/20 to-[#b85a3a]/20 text-[#7a3e9d] border-[#7a3e9d]/30" },
+  "dayan-yijing": { glyph: "蓍", tint: "from-[#a67532]/20 to-[#d4b483]/20 text-[#a67532] border-[#a67532]/30" },
+  "lianshan-yi": { glyph: "艮", tint: "from-[#2e7d47]/20 to-[#a67532]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "tarot": { glyph: "✦", tint: "from-[#7a3e9d]/20 to-[#d4b483]/25 text-[#7a3e9d] border-[#7a3e9d]/30" },
+  "tenpai-kanxiang": { glyph: "相", tint: "from-[#b85a3a]/20 to-[#a67532]/20 text-[#b85a3a] border-[#b85a3a]/30" },
+};
+
+function getSkillBadge(skill: SkillMeta) {
+  if (SKILL_GLYPHS[skill.id]) return SKILL_GLYPHS[skill.id];
+  if (skill.category === "vedic") {
+    return { glyph: "ॐ", tint: "from-[#7a3e9d]/20 to-[#c9921a]/20 text-[#7a3e9d] border-[#7a3e9d]/30" };
+  }
+  return { glyph: "易", tint: "from-[#b85a3a]/20 to-[#d4b483]/20 text-[#b85a3a] border-[#b85a3a]/30" };
+}
+
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
   const [profiles, setProfiles] = useState<BirthProfile[]>(() => loadProfiles());
@@ -55,12 +80,21 @@ export function App() {
   const [history, setHistory] = useState<ReportSession[]>(() => loadHistory());
 
   const [activeTab, setActiveTab] = useState<string>("chart");
+  const [launchingId, setLaunchingId] = useState<string | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<SkillMeta | null>(null);
   const [showQiuqian, setShowQiuqian] = useState(false);
   const [showCrossSystem, setShowCrossSystem] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+
+  const launchSkillWithFeedback = (skill: SkillMeta) => {
+    setLaunchingId(skill.id);
+    window.setTimeout(() => {
+      setLaunchingId(null);
+      setSelectedSkill(skill);
+    }, 170);
+  };
 
   const todayInfo = computeDailyTransitInfo(new Date().toISOString().slice(0, 10));
 
@@ -237,9 +271,10 @@ export function App() {
       </header>
 
       <main className="max-w-xl mx-auto p-4 space-y-4 animate-fade-up">
-        {/* Today's Hero Ritual Card (该大的大，该小的小) */}
-        <div className="rounded-3xl bg-panel border border-line p-4 shadow-sm space-y-3">
-          <div className="flex items-end justify-between">
+        {/* Today's Hero Ritual Card (该大的大，该小的小 + 呼吸光晕微动效) */}
+        <div className="relative overflow-hidden rounded-3xl bg-panel border border-line p-4 shadow-sm space-y-3">
+          <div className="pointer-events-none absolute -top-8 -right-6 w-28 h-28 rounded-full bg-gold/10 blur-2xl animate-soft-float" />
+          <div className="relative flex items-end justify-between">
             <div>
               <div className="text-[11px] text-inkMuted">今日流日历法</div>
               <div className="text-xl font-bold text-ink tracking-wide mt-0.5">
@@ -249,37 +284,37 @@ export function App() {
                 {todayInfo.dateStr} · {todayInfo.ganZhiYear}年 {todayInfo.ganZhiMonth}月
               </div>
             </div>
-            <span className="text-[11px] px-2.5 py-1 rounded-full bg-gold/15 text-gold font-medium">
+            <span className="text-[11px] px-2.5 py-1 rounded-full bg-gold/15 text-gold font-medium border border-gold/20">
               22 项离线引擎
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <div className="relative grid grid-cols-2 gap-2.5 pt-1">
             <button
               onClick={() => setShowQiuqian(true)}
-              className="py-3.5 px-3 rounded-2xl bg-gold text-btnInk font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 btn-press"
+              className="group py-3.5 px-3 rounded-2xl bg-gold text-btnInk font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 btn-press hover:shadow-md"
             >
-              <span>🎋</span>
+              <span className="inline-block transition-transform duration-200 group-hover:-rotate-12 group-active:rotate-12">🎋</span>
               <span>摇签筒求签</span>
             </button>
             <button
               onClick={() => {
                 const tarotSkill = SKILL_CATALOG.find((s) => s.id === "tarot");
-                if (tarotSkill) setSelectedSkill(tarotSkill);
+                if (tarotSkill) launchSkillWithFeedback(tarotSkill);
               }}
-              className="py-3.5 px-3 rounded-2xl bg-obsidian border border-gold/40 text-gold font-bold text-sm flex items-center justify-center gap-1.5 btn-press"
+              className="group py-3.5 px-3 rounded-2xl bg-obsidian border border-gold/40 text-gold font-bold text-sm flex items-center justify-center gap-1.5 btn-press hover:border-gold"
             >
-              <span>🃏</span>
+              <span className="inline-block transition-transform duration-200 group-hover:scale-110 group-hover:rotate-6">🃏</span>
               <span>今日塔罗一牌</span>
             </button>
           </div>
 
           <button
             onClick={() => setShowCrossSystem(true)}
-            className="w-full py-3 px-4 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
+            className="group relative w-full py-3 px-4 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
           >
             <span>⚡ 跨术数多盘联动合参（汇总成一大段总话）</span>
-            <ChevronRight className="w-4 h-4 text-gold shrink-0" />
+            <ChevronRight className="w-4 h-4 text-gold shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
           </button>
         </div>
 
@@ -301,20 +336,20 @@ export function App() {
         )}
 
         {/* 5 Category Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {SKILL_CATEGORIES.map((cat) => {
             const active = cat.category === activeTab;
             return (
               <button
                 key={cat.category}
                 onClick={() => setActiveTab(cat.category)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap border transition ${
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap border btn-press ${
                   active
-                    ? "bg-gold text-btnInk border-gold"
-                    : "bg-panel text-inkMuted border-line hover:text-ink"
+                    ? "bg-gold text-btnInk border-gold shadow-sm scale-[1.02]"
+                    : "bg-panel text-inkMuted border-line hover:text-ink hover:border-gold/40"
                 }`}
               >
-                {CATEGORY_ICONS[cat.category]}
+                <span className={active ? "animate-pop-in" : ""}>{CATEGORY_ICONS[cat.category]}</span>
                 <span>{cat.label}</span>
                 <span className={`text-[10px] ${active ? "text-btnInk/80" : "text-inkMuted"}`}>
                   ({cat.skills.length})
@@ -324,28 +359,47 @@ export function App() {
           })}
         </div>
 
-        {/* Skill Cards */}
-        <div className="space-y-2.5">
-          {currentGroup.skills.map((skill) => (
-            <button
-              key={skill.id}
-              onClick={() => setSelectedSkill(skill)}
-              className="w-full text-left rounded-2xl bg-panel border border-line hover:border-gold/60 p-4 transition flex items-center justify-between gap-3 shadow-sm"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-ink">{skill.name}</span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2e7d47]/15 text-[#2e7d47] font-medium">
-                    {skill.id === "tenpai-kanxiang" || skill.id === "vedic-reader" ? "联网识图" : "离线可用"}
-                  </span>
+        {/* Skill Cards with staggered entrance & distinct module click animation */}
+        <div key={activeTab} className="space-y-2.5">
+          {currentGroup.skills.map((skill, idx) => {
+            const badge = getSkillBadge(skill);
+            const isLaunching = launchingId === skill.id;
+            return (
+              <button
+                key={skill.id}
+                onClick={() => launchSkillWithFeedback(skill)}
+                style={{ "--stagger-i": idx } as React.CSSProperties}
+                className={`group w-full text-left rounded-2xl bg-panel border p-3.5 flex items-center justify-between gap-3 shadow-sm module-card animate-stagger-item ${
+                  isLaunching
+                    ? "border-gold ring-2 ring-gold/40 animate-card-launch"
+                    : "border-line hover:border-gold/60"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`relative w-11 h-11 rounded-2xl bg-gradient-to-br border flex items-center justify-center text-base font-bold shrink-0 transition-transform duration-200 group-hover:scale-105 group-active:scale-95 ${badge.tint}`}
+                  >
+                    <span>{badge.glyph}</span>
+                    {isLaunching && (
+                      <span className="absolute inset-0 rounded-2xl border-2 border-gold animate-pulse-ring" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-ink">{skill.name}</span>
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#2e7d47]/15 text-[#2e7d47] font-medium shrink-0">
+                        {skill.id === "tenpai-kanxiang" || skill.id === "vedic-reader" ? "联网识图" : "离线可用"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-inkMuted mt-1 line-clamp-2 leading-relaxed">
+                      {skill.description}
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-inkMuted mt-1 line-clamp-2 leading-relaxed">
-                  {skill.description}
-                </p>
-              </div>
-              <ChevronRight className="w-4 h-4 text-inkMuted shrink-0" />
-            </button>
-          ))}
+                <ChevronRight className="w-4 h-4 text-inkMuted shrink-0 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-gold" />
+              </button>
+            );
+          })}
         </div>
       </main>
 
@@ -362,8 +416,14 @@ export function App() {
       )}
 
       {showHistory && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-white/10 p-5">
+        <div
+          onClick={() => setShowHistory(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-backdrop-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 animate-sheet-up"
+          >
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold text-gold">本机历史记录 ({history.length})</h2>
               <button onClick={() => setShowHistory(false)} className="p-1 text-inkMuted">

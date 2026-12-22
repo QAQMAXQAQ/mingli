@@ -37,8 +37,14 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full max-w-lg max-h-[86vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl">
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4 animate-backdrop-in"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-lg max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 shadow-2xl animate-sheet-up"
+      >
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-4 h-4 text-gold shrink-0" />

@@ -61,6 +61,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [transitDate, setTransitDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [transitScope, setTransitScope] = useState<TransitScope>("single_day");
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
   const [citationModal, setCitationModal] = useState<{
     title: string;
     classics: ClassicEntry[];
@@ -212,10 +213,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     tone === "brutal_honest" ? "挑短板模式" : tone === "academic_cited" ? "学术溯源" : "平衡客观";
 
   return (
-    <div className="min-h-screen bg-obsidian flex flex-col">
+    <div className="min-h-screen bg-obsidian flex flex-col animate-page-enter">
       <header className="sticky top-0 z-20 flex items-center justify-between bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
         <div className="flex items-center gap-3 min-w-0">
-          <button onClick={onBack} className="p-1.5 rounded-lg bg-panel border border-line text-ink shrink-0">
+          <button onClick={onBack} className="p-1.5 rounded-lg bg-panel border border-line text-ink shrink-0 btn-press">
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div className="min-w-0">
@@ -264,9 +265,9 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setChartTab("bazi")}
-                  className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                  className={`py-2 rounded-xl text-xs font-semibold border btn-press ${
                     chartTab === "bazi"
-                      ? "bg-gold text-btnInk border-gold"
+                      ? "bg-gold text-btnInk border-gold shadow-sm"
                       : "bg-panel text-inkMuted border-line"
                   }`}
                 >
@@ -274,28 +275,30 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                 </button>
                 <button
                   onClick={() => setChartTab("ziwei")}
-                  className={`py-2 rounded-xl text-xs font-semibold border transition ${
+                  className={`py-2 rounded-xl text-xs font-semibold border btn-press ${
                     chartTab === "ziwei"
-                      ? "bg-gold text-btnInk border-gold"
+                      ? "bg-gold text-btnInk border-gold shadow-sm"
                       : "bg-panel text-inkMuted border-line"
                   }`}
                 >
                   吉真紫微 4×4 方盘
                 </button>
               </div>
-              {chartTab === "bazi" ? (
-                <BaziChartView
-                  tstInfo={(session.contextJson as any).true_solar_time_info}
-                  bazi={(session.contextJson as any).bazi}
-                  onLookup={handleLookupTerms}
-                />
-              ) : (
-                <ZiweiChartView
-                  ziwei={(session.contextJson as any).ziwei}
-                  tstInfo={(session.contextJson as any).true_solar_time_info}
-                  onLookup={handleLookupTerms}
-                />
-              )}
+              <div key={chartTab} className="animate-fade-up">
+                {chartTab === "bazi" ? (
+                  <BaziChartView
+                    tstInfo={(session.contextJson as any).true_solar_time_info}
+                    bazi={(session.contextJson as any).bazi}
+                    onLookup={handleLookupTerms}
+                  />
+                ) : (
+                  <ZiweiChartView
+                    ziwei={(session.contextJson as any).ziwei}
+                    tstInfo={(session.contextJson as any).true_solar_time_info}
+                    onLookup={handleLookupTerms}
+                  />
+                )}
+              </div>
             </div>
           )}
 
@@ -311,14 +314,14 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         <div className="grid grid-cols-3 gap-1.5">
           <button
             onClick={handleCopyCoreSummary}
-            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] shadow-sm hover:border-gold"
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] shadow-sm hover:border-gold btn-press"
           >
             {copiedSummary ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <ClipboardCheck className="w-3.5 h-3.5 text-gold" />}
             {copiedSummary ? "已复制核心内容" : "一键复制内容"}
           </button>
           <button
             onClick={() => setShowPromptSheet(true)}
-            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-[11px] shadow-sm"
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-[11px] shadow-sm btn-press"
           >
             <Copy className="w-3.5 h-3.5" />
             生成 AI 提示词
@@ -326,7 +329,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           <button
             onClick={handleOneClickAiInterpret}
             disabled={interpreting}
-            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-[11px] disabled:opacity-60 shadow-sm"
+            className="flex items-center justify-center gap-1 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-[11px] disabled:opacity-60 shadow-sm btn-press"
           >
             {interpreting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
             {interpreting ? "解读中..." : "AI 深度解读"}
@@ -370,27 +373,48 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        {/* Tarot clickable single-card classics strip */}
+        {/* Tarot interactive 3D flip cards + classics strip */}
         {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (
-          <div className="rounded-2xl bg-panel border border-line p-3 space-y-2">
-            <div className="text-xs font-medium text-gold">单牌典籍解析（点击任意牌查阅《塔罗图钥》出处）</div>
-            <div className="flex flex-wrap gap-1.5">
-              {((session.contextJson as any).cards as any[]).map((c, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() =>
-                    handleLookupTerms(`单牌典籍 · ${c.name_zh || c.card}（${c.orientation || "正位"}）`, [
-                      c.name_zh || c.card || "",
-                      c.orientation || "",
-                      "塔罗",
-                    ])
-                  }
-                  className="px-2.5 py-1.5 rounded-xl bg-obsidian border border-line text-xs text-ink hover:border-gold transition"
-                >
-                  {idx + 1}. {c.name_zh || c.card}（{c.orientation || "正位"}）
-                </button>
-              ))}
+          <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
+            <div className="text-xs font-medium text-gold">单牌 3D 翻面与典籍解析（轻点翻转，再点查《塔罗图钥》）</div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {((session.contextJson as any).cards as any[]).map((c, idx) => {
+                const flipped = Boolean(flippedCards[idx]);
+                return (
+                  <div key={idx} className="tarot-3d-scene h-24">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                        if (flipped) {
+                          handleLookupTerms(`单牌典籍 · ${c.name_zh || c.card}（${c.orientation || "正位"}）`, [
+                            c.name_zh || c.card || "",
+                            c.orientation || "",
+                            "塔罗",
+                          ]);
+                        }
+                      }}
+                      className={`relative w-full h-full tarot-3d-card ${flipped ? "is-flipped" : ""}`}
+                    >
+                      <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2.5 flex flex-col justify-between text-left shadow-sm">
+                        <div className="text-[10px] text-gold font-medium truncate">
+                          {idx + 1}. {c.position || "指引位"}
+                        </div>
+                        <div className="text-xs font-bold text-ink truncate">{c.name_zh || c.card}</div>
+                        <div className="flex items-center justify-between text-[10px] text-inkMuted">
+                          <span>{c.orientation || "正位"}</span>
+                          <span className="text-gold">点翻牌 ↻</span>
+                        </div>
+                      </div>
+                      <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-2.5 flex flex-col items-center justify-center text-center shadow-md">
+                        <span className="text-[#d4b483] text-sm">✦</span>
+                        <span className="text-[11px] font-semibold text-[#ede9e0] mt-1">{c.name_zh || c.card}</span>
+                        <span className="text-[9px] text-[#d4b483] mt-0.5">再点查《塔罗图钥》</span>
+                      </div>
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

@@ -26,7 +26,7 @@ export const QizhengChartView: React.FC<Props> = ({ data, onLookup }) => {
       </div>
 
       <div className="p-3 flex flex-col items-center">
-        <svg viewBox="0 0 330 330" className="w-full max-w-[310px] h-auto">
+        <svg viewBox="0 0 330 330" className="w-full max-w-[310px] h-auto animate-wheel-in">
           {/* Concentric rings: 28 Mansions / 12 Branches / 11 Bodies */}
           <circle cx={cx} cy={cy} r={154} fill="none" stroke="var(--border-line)" strokeWidth="1.5" />
           <circle cx={cx} cy={cy} r={130} fill="none" stroke="var(--border-line)" strokeWidth="1.2" />

@@ -193,13 +193,13 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
         <div className="flex gap-1.5">
           <button
             onClick={() => setSubTab("detail")}
-            className={`px-3 py-1 rounded-lg text-xs font-medium ${subTab === "detail" ? "bg-gold text-btnInk" : "text-inkMuted"}`}
+            className={`px-3 py-1 rounded-lg text-xs font-medium btn-press ${subTab === "detail" ? "bg-gold text-btnInk shadow-sm" : "text-inkMuted"}`}
           >
             专业细盘（8 柱联动）
           </button>
           <button
             onClick={() => setSubTab("info")}
-            className={`px-3 py-1 rounded-lg text-xs font-medium ${subTab === "info" ? "bg-gold text-btnInk" : "text-inkMuted"}`}
+            className={`px-3 py-1 rounded-lg text-xs font-medium btn-press ${subTab === "info" ? "bg-gold text-btnInk shadow-sm" : "text-inkMuted"}`}
           >
             基本信息 · 五行
           </button>
@@ -208,7 +208,7 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
       </div>
 
       {subTab === "detail" ? (
-        <div>
+        <div key="detail" className="animate-fade-up">
           <div className="overflow-x-auto">
             <table className="w-full text-center border-collapse text-xs min-w-[440px]">
               <thead>
@@ -231,13 +231,23 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
                 <tr>
                   <td className="py-1.5 px-1.5 text-[11px] text-inkMuted text-left sticky left-0 bg-panel">天干</td>
                   {cols.map((c) => (
-                    <td key={c.title} className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.gan)}`}>{c.gan}</td>
+                    <td
+                      key={`${c.title}-${c.gan}`}
+                      className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.gan)} ${c.highlight ? "animate-col-slide" : ""}`}
+                    >
+                      {c.gan}
+                    </td>
                   ))}
                 </tr>
                 <tr>
                   <td className="py-1.5 px-1.5 text-[11px] text-inkMuted text-left sticky left-0 bg-panel">地支</td>
                   {cols.map((c) => (
-                    <td key={c.title} className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.zhi)}`}>{c.zhi}</td>
+                    <td
+                      key={`${c.title}-${c.zhi}`}
+                      className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.zhi)} ${c.highlight ? "animate-col-slide" : ""}`}
+                    >
+                      {c.zhi}
+                    </td>
                   ))}
                 </tr>
                 <tr>
@@ -311,13 +321,13 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
           {daYunList.length > 0 && (
             <div className="p-3 border-t border-line space-y-2">
               <div className="text-[11px] text-inkMuted">四级时间轴联动（大运 → 流年 → 流月 → 流日）</div>
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                 {daYunList.map((dy, idx) => (
                   <button
                     key={idx}
                     onClick={() => { setSelectedDyIdx(idx); setSelectedLnIdx(0); }}
-                    className={`px-2.5 py-1 rounded-xl text-center shrink-0 border ${
-                      selectedDyIdx === idx ? "border-gold bg-gold/15 text-gold" : "border-line bg-obsidian text-inkMuted"
+                    className={`px-2.5 py-1 rounded-xl text-center shrink-0 border btn-press ${
+                      selectedDyIdx === idx ? "border-gold bg-gold/15 text-gold shadow-sm" : "border-line bg-obsidian text-inkMuted"
                     }`}
                   >
                     <div className="text-[9px]">{dy.start_year}</div>
@@ -328,13 +338,13 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
               </div>
 
               {selectedDy?.liu_nian && selectedDy.liu_nian.length > 0 && (
-                <div className="flex gap-1 overflow-x-auto">
+                <div className="flex gap-1 overflow-x-auto no-scrollbar">
                   {selectedDy.liu_nian.map((ln, idx) => (
                     <button
                       key={ln.year}
                       onClick={() => setSelectedLnIdx(idx)}
-                      className={`px-2 py-1 rounded-lg text-center shrink-0 border text-[10px] ${
-                        selectedLnIdx === idx ? "border-gold bg-gold text-btnInk font-medium" : "border-line bg-obsidian text-inkMuted"
+                      className={`px-2 py-1 rounded-lg text-center shrink-0 border text-[10px] btn-press ${
+                        selectedLnIdx === idx ? "border-gold bg-gold text-btnInk font-medium shadow-sm" : "border-line bg-obsidian text-inkMuted"
                       }`}
                     >
                       <div>{ln.year}</div>
@@ -345,12 +355,12 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
               )}
 
               {/* 流月 */}
-              <div className="flex gap-1 overflow-x-auto">
+              <div className="flex gap-1 overflow-x-auto no-scrollbar">
                 {liuYueList.map((ly) => (
                   <button
                     key={ly.month}
                     onClick={() => setSelectedMonth(ly.month)}
-                    className={`px-2 py-1 rounded-lg text-center shrink-0 border text-[10px] ${
+                    className={`px-2 py-1 rounded-lg text-center shrink-0 border text-[10px] btn-press ${
                       selectedMonth === ly.month ? "border-gold bg-gold/20 text-gold font-semibold" : "border-line bg-obsidian text-inkMuted"
                     }`}
                   >
@@ -360,12 +370,12 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
               </div>
 
               {/* 流日 */}
-              <div className="flex gap-1 overflow-x-auto">
+              <div className="flex gap-1 overflow-x-auto no-scrollbar">
                 {liuRiList.map((lr) => (
                   <button
                     key={lr.day}
                     onClick={() => setSelectedDay(lr.day)}
-                    className={`px-1.5 py-1 rounded-lg text-center shrink-0 border text-[10px] ${
+                    className={`px-1.5 py-1 rounded-lg text-center shrink-0 border text-[10px] btn-press ${
                       selectedDay === lr.day ? "border-gold bg-gold text-btnInk font-semibold" : "border-line bg-obsidian text-inkMuted"
                     }`}
                   >
@@ -377,7 +387,7 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
           )}
         </div>
       ) : (
-        <div className="p-4 space-y-3 text-xs">
+        <div key="info" className="p-4 space-y-3 text-xs animate-fade-up">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-obsidian p-2.5 border border-line">
               <div className="text-inkMuted text-[11px]">真太阳时</div>

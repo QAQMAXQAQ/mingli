@@ -24,12 +24,13 @@ export const LiuyaoChartView: React.FC<Props> = ({ data, onLookup }) => {
         干支：{data?.sizhu} · 占类：{data?.intent || "通用"}
       </div>
       <div className="divide-y divide-line text-xs">
-        {[...rows].reverse().map((r) => {
+        {[...rows].reverse().map((r, idx) => {
           const isMoving = r.value === 6 || r.value === 9;
           return (
             <div
               key={r.pos}
-              className={`flex items-center justify-between px-4 py-2 ${isMoving ? "bg-gold/10" : ""}`}
+              style={{ "--stagger-i": rows.length - 1 - idx } as React.CSSProperties}
+              className={`flex items-center justify-between px-4 py-2 animate-stagger-item ${isMoving ? "animate-moving-line" : ""}`}
             >
               <span className="w-12 text-inkMuted">第 {r.pos} 爻</span>
               <span className="w-12 font-medium text-[#2665a8]">{r.liushen}</span>

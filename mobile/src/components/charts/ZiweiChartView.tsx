@@ -167,7 +167,7 @@ export const ZiweiChartView: React.FC<Props> = ({ ziwei, tstInfo, onLookup }) =>
         <div className="flex flex-wrap gap-0.5 my-0.5 leading-none">
           {flyTags.length > 0
             ? flyTags.map((ft) => (
-                <span key={ft} className={`text-[8px] px-1 py-0.5 rounded border font-semibold ${FLY_OUTLINE[ft]}`}>
+                <span key={`${selectedIdx}-${ft}`} className={`text-[8px] px-1 py-0.5 rounded border font-semibold animate-pop-in ${FLY_OUTLINE[ft]}`}>
                   {ft}
                 </span>
               ))
@@ -224,11 +224,16 @@ export const ZiweiChartView: React.FC<Props> = ({ ziwei, tstInfo, onLookup }) =>
         {renderPalaceCell("辰")}
 
         <div className="col-span-2 row-span-2 relative border border-line bg-obsidian/80 p-2 flex flex-col justify-between overflow-hidden">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none opacity-45">
-            <line x1={pSelf.x} y1={pSelf.y} x2={pOpp.x} y2={pOpp.y} stroke="#b85a3a" strokeWidth="1.2" />
-            <line x1={pSelf.x} y1={pSelf.y} x2={pTri1.x} y2={pTri1.y} stroke="#d4b483" strokeWidth="0.9" strokeDasharray="3,2" />
-            <line x1={pSelf.x} y1={pSelf.y} x2={pTri2.x} y2={pTri2.y} stroke="#d4b483" strokeWidth="0.9" strokeDasharray="3,2" />
-            <line x1={pTri1.x} y1={pTri1.y} x2={pTri2.x} y2={pTri2.y} stroke="#d4b483" strokeWidth="0.7" strokeDasharray="2,2" />
+          <svg
+            key={`lines-${selectedIdx}-${chartMode}`}
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none opacity-65"
+          >
+            <line x1={pSelf.x} y1={pSelf.y} x2={pOpp.x} y2={pOpp.y} stroke="#b85a3a" strokeWidth="1.35" className="animate-draw-line" />
+            <line x1={pSelf.x} y1={pSelf.y} x2={pTri1.x} y2={pTri1.y} stroke="#d4b483" strokeWidth="1" strokeDasharray="3,2" className="animate-draw-line" />
+            <line x1={pSelf.x} y1={pSelf.y} x2={pTri2.x} y2={pTri2.y} stroke="#d4b483" strokeWidth="1" strokeDasharray="3,2" className="animate-draw-line" />
+            <line x1={pTri1.x} y1={pTri1.y} x2={pTri2.x} y2={pTri2.y} stroke="#d4b483" strokeWidth="0.75" strokeDasharray="2,2" className="animate-draw-line" />
           </svg>
 
           <div className="relative z-10 text-center space-y-0.5">

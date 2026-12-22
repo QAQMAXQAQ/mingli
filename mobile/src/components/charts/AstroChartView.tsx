@@ -33,13 +33,13 @@ export const AstroChartView: React.FC<Props> = ({ data, onLookup }) => {
         <div className="flex gap-1.5">
           <button
             onClick={() => setMode("transit")}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium ${mode === "transit" ? "bg-gold text-btnInk" : "text-inkMuted"}`}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium btn-press ${mode === "transit" ? "bg-gold text-btnInk shadow-sm" : "text-inkMuted"}`}
           >
             行运流日双轮盘
           </button>
           <button
             onClick={() => setMode("natal")}
-            className={`px-2.5 py-1 rounded-lg text-xs font-medium ${mode === "natal" ? "bg-gold text-btnInk" : "text-inkMuted"}`}
+            className={`px-2.5 py-1 rounded-lg text-xs font-medium btn-press ${mode === "natal" ? "bg-gold text-btnInk shadow-sm" : "text-inkMuted"}`}
           >
             本命盘
           </button>
@@ -49,7 +49,7 @@ export const AstroChartView: React.FC<Props> = ({ data, onLookup }) => {
 
       {/* SVG Circular Astro Wheel */}
       <div className="p-3 flex flex-col items-center">
-        <svg viewBox="0 0 320 320" className="w-full max-w-[310px] h-auto">
+        <svg viewBox="0 0 320 320" className="w-full max-w-[310px] h-auto animate-wheel-in">
           <circle cx={cx} cy={cy} r={rOuter} fill="none" stroke="var(--border-line)" strokeWidth="1.5" />
           <circle cx={cx} cy={cy} r={rSign} fill="none" stroke="var(--border-line)" strokeWidth="1.2" />
           <circle cx={cx} cy={cy} r={rInner} fill="none" stroke="var(--border-line)" strokeWidth="1" />
@@ -85,14 +85,15 @@ export const AstroChartView: React.FC<Props> = ({ data, onLookup }) => {
             const p2 = polar(cx, cy, rInner - 2, asp.lon2 - ascLon);
             return (
               <line
-                key={idx}
+                key={`${mode}-${idx}`}
                 x1={p1.x}
                 y1={p1.y}
                 x2={p2.x}
                 y2={p2.y}
                 stroke={asp.color}
-                strokeWidth="1.1"
-                strokeOpacity="0.65"
+                strokeWidth="1.15"
+                strokeOpacity="0.7"
+                className="animate-draw-line"
               />
             );
           })}

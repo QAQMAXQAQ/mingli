@@ -87,7 +87,7 @@ export const QiuqianScreen: React.FC<Props> = ({ defaultTone, onBack, onOpenRepo
   };
 
   return (
-    <div className="min-h-screen bg-obsidian pb-20 animate-fade-up">
+    <div className="min-h-screen bg-obsidian pb-20 animate-page-enter">
       <header className="sticky top-0 z-10 flex items-center gap-3 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3.5">
         <button onClick={onBack} className="p-2 rounded-xl bg-panel border border-line text-ink btn-press">
           <ArrowLeft className="w-5 h-5" />
