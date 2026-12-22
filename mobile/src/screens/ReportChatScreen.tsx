@@ -24,6 +24,7 @@ import { AstroChartView } from "../components/charts/AstroChartView";
 import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
 import { QimenGridView } from "../components/charts/QimenGridView";
+import { QizhengChartView } from "../components/charts/QizhengChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import {
   extractChartTerms,
@@ -238,6 +239,11 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           onChangeDate={setTransitDate}
           onChangeScope={setTransitScope}
         />
+
+        {/* Qizheng Siyu Concentric Chart (果老星宗) */}
+        {session.skillId === "qizheng-siyu" && Boolean((session.contextJson as any)?.eleven_bodies) && (
+          <QizhengChartView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
 
         {/* Western Astro Circular Chart (测测风格) */}
         {session.skillId === "western-astro" && Boolean((session.contextJson as any)?.natal_planets) && (

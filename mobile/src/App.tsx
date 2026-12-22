@@ -14,7 +14,8 @@ import {
   User,
   X,
 } from "lucide-react";
-import { SKILL_CATEGORIES } from "./registry/skillRegistry";
+import { computeDailyTransitInfo } from "./components/DailyTransitBar";
+import { SKILL_CATALOG, SKILL_CATEGORIES } from "./registry/skillRegistry";
 import {
   deleteHistoryItem,
   loadActiveProfileId,
@@ -29,6 +30,7 @@ import {
 import { CastScreen } from "./screens/CastScreen";
 import { ChartFormScreen } from "./screens/ChartFormScreen";
 import { KanxiangScreen } from "./screens/KanxiangScreen";
+import { QiuqianScreen } from "./screens/QiuqianScreen";
 import { ReportChatScreen } from "./screens/ReportChatScreen";
 import { SettingsModal } from "./screens/SettingsModal";
 import { TarotScreen } from "./screens/TarotScreen";
@@ -52,9 +54,12 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<string>("chart");
   const [selectedSkill, setSelectedSkill] = useState<SkillMeta | null>(null);
+  const [showQiuqian, setShowQiuqian] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+
+  const todayInfo = computeDailyTransitInfo(new Date().toISOString().slice(0, 10));
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
 
@@ -98,6 +103,19 @@ export function App() {
         session={activeReport}
         onUpdateSession={handleUpdateReport}
         onBack={() => setActiveReport(null)}
+      />
+    );
+  }
+
+  if (showQiuqian) {
+    return (
+      <QiuqianScreen
+        defaultTone={settings.defaultTone}
+        onBack={() => setShowQiuqian(false)}
+        onOpenReport={(sess) => {
+          setShowQiuqian(false);
+          handleReportReady(sess);
+        }}
       />
     );
   }
@@ -190,7 +208,45 @@ export function App() {
         </div>
       </header>
 
-      <main className="max-w-xl mx-auto p-4 space-y-4">
+      <main className="max-w-xl mx-auto p-4 space-y-4 animate-fade-up">
+        {/* Today's Hero Ritual Card (该大的大，该小的小) */}
+        <div className="rounded-3xl bg-panel border border-line p-4 shadow-sm space-y-3">
+          <div className="flex items-end justify-between">
+            <div>
+              <div className="text-[11px] text-inkMuted">今日流日历法</div>
+              <div className="text-xl font-bold text-ink tracking-wide mt-0.5">
+                {todayInfo.ganZhiDay}日 <span className="text-sm font-normal text-gold">· 农历{todayInfo.lunarLabel}</span>
+              </div>
+              <div className="text-[11px] text-inkMuted mt-0.5">
+                {todayInfo.dateStr} · {todayInfo.ganZhiYear}年 {todayInfo.ganZhiMonth}月
+              </div>
+            </div>
+            <span className="text-[11px] px-2.5 py-1 rounded-full bg-gold/15 text-gold font-medium">
+              22 项离线引擎
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              onClick={() => setShowQiuqian(true)}
+              className="py-3.5 px-3 rounded-2xl bg-gold text-btnInk font-bold text-sm shadow-sm flex items-center justify-center gap-1.5 btn-press"
+            >
+              <span>🎋</span>
+              <span>摇签筒求签</span>
+            </button>
+            <button
+              onClick={() => {
+                const tarotSkill = SKILL_CATALOG.find((s) => s.id === "tarot");
+                if (tarotSkill) setSelectedSkill(tarotSkill);
+              }}
+              className="py-3.5 px-3 rounded-2xl bg-obsidian border border-gold/40 text-gold font-bold text-sm flex items-center justify-center gap-1.5 btn-press"
+            >
+              <span>🃏</span>
+              <span>今日塔罗一牌</span>
+            </button>
+          </div>
+        </div>
+
         {/* Gentle prompt if no API key configured yet (offline still works 100%) */}
         {!settings.llmApiKey && (
           <div className="rounded-2xl bg-panel border border-gold/30 p-3.5 flex items-center justify-between gap-3">

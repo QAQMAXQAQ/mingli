@@ -14,6 +14,17 @@ export const SKILL_CATALOG: SkillMeta[] = [
     ready: true,
   },
   {
+    id: "qizheng-siyu",
+    name: "七政四余（果老星宗）",
+    category: "chart",
+    category_label: "命理综合",
+    ui_template: "chart",
+    description: "离线绘制二十八宿 + 十二宫 + 十一曜同心圆星盘，联动《果老星宗》原典推演恩用仇难与流日过宫。",
+    form_fields: ["solar_date", "time_str", "longitude", "gender", "question", "tone"],
+    sub_options: [],
+    ready: true,
+  },
+  {
     id: "western-astro",
     name: "西洋占星 · 星座星盘（测测风）",
     category: "chart",

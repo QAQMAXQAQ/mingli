@@ -34,6 +34,7 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
   const [picksText, setPicksText] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [shuffling, setShuffling] = useState(false);
   const [error, setError] = useState("");
 
   const finishDraw = async (
@@ -74,15 +75,19 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     });
   };
 
-  const handleAutoDraw = async (withAi: boolean) => {
+  const handleAutoDraw = async (withAi: boolean, overrideSpread?: string) => {
     setError("");
+    setShuffling(true);
     setLoading(true);
     try {
-      const res = await drawTarotOffline(spread);
+      await new Promise((r) => setTimeout(r, 950));
+      const res = await drawTarotOffline(overrideSpread || spread);
+      setShuffling(false);
       await finishDraw(res, withAi);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setShuffling(false);
       setLoading(false);
     }
   };
@@ -136,7 +141,35 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
         </div>
       </header>
 
-      <div className="p-4 space-y-4 max-w-xl mx-auto">
+      <div className="p-4 space-y-4 max-w-xl mx-auto animate-fade-up">
+        {/* Shuffle Animation Stage */}
+        {shuffling && (
+          <div className="rounded-3xl bg-panel border-2 border-gold/40 p-6 flex flex-col items-center justify-center shadow-lg">
+            <div className="relative h-28 w-44 flex items-center justify-center">
+              {[-14, 0, 14].map((deg, idx) => (
+                <div
+                  key={idx}
+                  style={{ transform: `rotate(${deg}deg)` }}
+                  className="absolute w-16 h-24 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border-2 border-[#d4b483] shadow-lg flex items-center justify-center animate-tarot-fan"
+                >
+                  <span className="text-[#d4b483] text-lg">✦</span>
+                </div>
+              ))}
+            </div>
+            <div className="text-xs font-medium text-gold mt-3">正在凝神洗牌并抽取牌阵…</div>
+          </div>
+        )}
+
+        {/* Quick Today's 1-Card Hero CTA */}
+        <button
+          onClick={() => handleAutoDraw(false, "single")}
+          disabled={loading}
+          className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#b85a3a] to-[#c9921a] text-white font-bold text-sm shadow-md flex items-center justify-between btn-press"
+        >
+          <span>✨ 抽一张「今日流日指引牌」</span>
+          <span className="text-xs opacity-90">秒出原图 →</span>
+        </button>
+
         {/* Multi-deck selector */}
         <div>
           <label className="block text-xs text-inkMuted mb-1.5">选择塔罗牌组与解牌体系</label>
@@ -204,11 +237,11 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
         {error && <div className="rounded-xl bg-red-500/15 border border-red-500/40 p-3 text-xs text-red-300">{error}</div>}
 
         {drawMode === "auto" ? (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             <button
               onClick={() => handleAutoDraw(false)}
               disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
             >
               <Zap className="w-4 h-4" />
               离线抽牌出图
@@ -216,10 +249,10 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
             <button
               onClick={() => handleAutoDraw(true)}
               disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? "AI 解牌中..." : "抽牌 + AI 深解"}
+              {loading ? "洗牌解牌中..." : "抽牌 + AI 深解"}
             </button>
           </div>
         ) : !commitment ? (

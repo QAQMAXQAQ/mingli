@@ -17,13 +17,17 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
   const [manualInput, setManualInput] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [tone, setTone] = useState<ToneMode>(defaultTone);
+  const [castingAnim, setCastingAnim] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const handleCast = async (withAi: boolean) => {
     setError("");
+    setCastingAnim(true);
     setLoading(true);
     try {
+      await new Promise((r) => setTimeout(r, 850));
+      setCastingAnim(false);
       const q = question.trim() || "请分析此事当前趋势与建议";
       const offline = castDivinationOffline({
         skill_id: skill.id,
@@ -79,8 +83,25 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         </div>
       </header>
 
-      <div className="p-4 space-y-4 max-w-xl mx-auto">
-        <div className="rounded-2xl bg-panel border border-white/10 p-4 text-xs text-inkMuted leading-relaxed">
+      <div className="p-4 space-y-4 max-w-xl mx-auto animate-fade-up">
+        {castingAnim && (
+          <div className="rounded-3xl bg-panel border-2 border-gold/40 p-6 flex flex-col items-center justify-center shadow-lg">
+            <div className="flex items-center gap-4">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  style={{ animationDelay: `${i * 0.12}s` }}
+                  className="w-12 h-12 rounded-full bg-gradient-to-br from-[#e2c275] to-[#a67532] border-2 border-[#7a521d] shadow-md flex items-center justify-center animate-coin-spin"
+                >
+                  <div className="w-3.5 h-3.5 border-2 border-[#5c3d13] bg-panel" />
+                </div>
+              ))}
+            </div>
+            <div className="text-xs font-medium text-gold mt-3">铜钱摇卦起局中，凝神片刻…</div>
+          </div>
+        )}
+
+        <div className="rounded-2xl bg-panel border border-line p-4 text-xs text-inkMuted leading-relaxed">
           {skill.description}
         </div>
 
@@ -173,11 +194,11 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             onClick={() => handleCast(false)}
             disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
           >
             <Zap className="w-4 h-4" />
             仅离线起卦
@@ -185,10 +206,10 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
           <button
             onClick={() => handleCast(true)}
             disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
-            {loading ? "AI 断卦中..." : "起卦 + AI 深解"}
+            {loading ? "起卦断语中..." : "起卦 + AI 深解"}
           </button>
         </div>
       </div>
