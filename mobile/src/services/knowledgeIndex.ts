@@ -143,49 +143,70 @@ function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "liuren-skill") return ["daliuren"];
   if (skillId === "xiaoliuren-divination") return ["xiaoliuren"];
   if (skillId === "taiyi-skill") return ["taiyi"];
-  if (skillId === "dayan-yijing" || skillId === "lianshan-yi" || skillId === "heluo-lishu") return ["yijing"];
-  if (skillId === "jinkoujue") return ["daliuren"];
-  if (skillId === "xuankong-feixing" || skillId === "zeri-huangli") return ["qimen", "yijing"];
-  if (skillId === "lingqijing") return ["lingqijing", "yijing"];
-  if (skillId === "xiuyao-hehun") return ["qizheng"];
-  if (["lenormand", "runes", "geomancy"].includes(skillId)) return ["tarot"];
-  if (["numerology", "mayan-tzolkin", "human-design"].includes(skillId)) return ["western"];
+  if (skillId === "dayan-yijing" || skillId === "lianshan-yi") return ["yijing"];
+  if (skillId === "jinkoujue") return ["jinkoujue", "daliuren"];
+  if (skillId === "xuankong-feixing") return ["fengshui"];
+  if (skillId === "lingqijing") return ["lingqijing"];
+  if (skillId === "heluo-lishu") return ["heluo", "yijing"];
+  if (skillId === "xiuyao-hehun") return ["xiuyao"];
+  if (skillId === "zeri-huangli") return ["zeri"];
+  if (skillId === "lenormand") return ["lenormand"];
+  if (skillId === "runes") return ["runes"];
+  if (skillId === "geomancy") return ["geomancy"];
+  if (skillId === "numerology") return ["numerology"];
+  if (skillId === "mayan-tzolkin") return ["mayan"];
+  if (skillId === "human-design") return ["humandesign"];
   if (skillId.startsWith("vedic")) return ["vedic"];
   if (skillId === "cross-system") return ["bazi", "ziwei", "qizheng", "western", "vedic", "qimen", "liuyao"];
   return ["yijing"];
 }
 
 function mapSkillToBookIds(skillId: string, catalog: FullBookCatalogItem[]): string[] {
+  // 严格门当户对：无对应中文公版全本的印度/西方/世界体系返回空数组，绝不强行兜底挂《周易》
   const explicit: Record<string, string[]> = {
     bazi: ["ditiansui", "qiongtongbaojian", "sanmingtonghui", "yuanhaiziping", "shenfengtongkao"],
     ziwei: ["ziweiquanshu"],
     "bazi-ziwei": ["ditiansui", "ziweiquanshu", "qiongtongbaojian"],
+    mingyu: ["ditiansui", "ziweiquanshu"],
     "qimen-forecast": ["yanbodiaosou", "qimentongzong"],
-    "xuankong-feixing": ["zangshu", "qimentongzong"],
+    "xuankong-feixing": ["zangshu"],
     "liuyao-divination": ["zengshanbuyi", "zhouyi"],
     "meihua-yishu": ["meihuayishu", "zhouyi"],
     "liuren-skill": ["daliurenzhinan"],
-    jinkoujue: ["daliurenzhinan", "yuxiaji"],
+    jinkoujue: ["daliurenzhinan"],
     "xiaoliuren-divination": ["yuxiaji"],
     "taiyi-skill": ["taiyijinjing"],
     "dayan-yijing": ["zhouyi"],
     "lianshan-yi": ["zhouyi"],
     "heluo-lishu": ["heluolishu", "zhouyi"],
-    lingqijing: ["lingqijing", "zhouyi"],
+    lingqijing: ["lingqijing"],
     "zeri-huangli": ["xiejibianfang", "yuxiaji"],
     "qizheng-siyu": ["guolaoxingzong", "xiuyaojing"],
-    "xiuyao-hehun": ["xiuyaojing", "guolaoxingzong"],
+    "xiuyao-hehun": ["xiuyaojing"],
     "tenpai-kanxiang": ["bingjian"],
+    // 人类图 64 闸门源自《周易》64 卦，可保留《周易》对照
+    "human-design": ["zhouyi"],
+    // 印度吠陀占星、西洋占星、塔罗、雷诺曼、卢恩、地占、灵数、玛雅历：暂无中文全本，只查本门原典精解，绝不乱挂《周易》
+    "western-astro": [],
+    tarot: [],
+    lenormand: [],
+    runes: [],
+    geomancy: [],
+    numerology: [],
+    "mayan-tzolkin": [],
   };
 
+  if (skillId.startsWith("vedic")) return [];
+
   const available = new Set(catalog.map((b) => b.id));
-  if (explicit[skillId]) {
-    const filtered = explicit[skillId].filter((id) => available.has(id));
-    if (filtered.length > 0) return filtered.slice(0, 3);
+  if (skillId in explicit) {
+    return explicit[skillId].filter((id) => available.has(id)).slice(0, 3);
   }
   const cats = new Set(mapSkillToClassicCategories(skillId));
-  const matched = catalog.filter((b) => cats.has(b.category)).map((b) => b.id);
-  return (matched.length > 0 ? matched : ["zhouyi"]).slice(0, 3);
+  return catalog
+    .filter((b) => cats.has(b.category))
+    .map((b) => b.id)
+    .slice(0, 3);
 }
 
 export async function searchFullBooks(

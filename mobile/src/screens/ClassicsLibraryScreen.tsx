@@ -52,16 +52,29 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
   taiyi: { label: "太乙神数", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
   yijing: { label: "周易古易", color: "text-[#a67532] border-[#a67532]/35 bg-[#a67532]/10" },
   lingqijing: { label: "灵棋古占", color: "text-[#b85a3a] border-[#b85a3a]/35 bg-[#b85a3a]/10" },
+  jinkoujue: { label: "金口诀", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
+  fengshui: { label: "玄空风水", color: "text-[#2e7d47] border-[#2e7d47]/35 bg-[#2e7d47]/10" },
+  heluo: { label: "河洛理数", color: "text-[#2665a8] border-[#2665a8]/35 bg-[#2665a8]/10" },
+  xiuyao: { label: "宿曜合婚", color: "text-[#c83e37] border-[#c83e37]/35 bg-[#c83e37]/10" },
+  zeri: { label: "传统择日", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
   qizheng: { label: "七政四余", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
   western: { label: "西洋占星", color: "text-[#2665a8] border-[#2665a8]/35 bg-[#2665a8]/10" },
   vedic: { label: "印度吠陀", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
   tarot: { label: "塔罗典籍", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
+  lenormand: { label: "雷诺曼", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
+  runes: { label: "卢恩符文", color: "text-[#2665a8] border-[#2665a8]/35 bg-[#2665a8]/10" },
+  geomancy: { label: "地占术", color: "text-[#a67532] border-[#a67532]/35 bg-[#a67532]/10" },
+  numerology: { label: "生命灵数", color: "text-[#2e7d47] border-[#2e7d47]/35 bg-[#2e7d47]/10" },
+  mayan: { label: "玛雅历", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
+  humandesign: { label: "人类图", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
   kanxiang: { label: "相学典籍", color: "text-[#b85a3a] border-[#b85a3a]/35 bg-[#b85a3a]/10" },
 };
 
 const CATEGORY_ORDER = [
-  "all", "bazi", "ziwei", "qimen", "liuyao", "meihua", "daliuren",
-  "xiaoliuren", "taiyi", "yijing", "lingqijing", "qizheng", "western", "vedic", "tarot", "kanxiang",
+  "all", "bazi", "ziwei", "qimen", "liuyao", "meihua", "daliuren", "jinkoujue",
+  "xiaoliuren", "taiyi", "yijing", "heluo", "lingqijing", "fengshui", "xiuyao", "zeri",
+  "qizheng", "western", "vedic", "tarot", "lenormand", "runes", "geomancy",
+  "numerology", "mayan", "humandesign", "kanxiang",
 ];
 
 const PAGE_CHAR_LIMIT = 2400;
