@@ -133,5 +133,59 @@
     "description": "唐代官修太乙神数母本，四库全书收录，详论太乙积年与九宫主客。",
     "chapter_count": 10,
     "total_chars": 32244
+  },
+  {
+    "id": "daliurenzhinan",
+    "title": "大六壬指南",
+    "category": "daliuren",
+    "author": "明·陈公献",
+    "description": "大六壬实战经典，以会纂指南与精妙占验著称于世。",
+    "chapter_count": 3,
+    "total_chars": 25089
+  },
+  {
+    "id": "xiuyaojing",
+    "title": "宿曜经",
+    "category": "qizheng",
+    "author": "唐·不空译",
+    "description": "《文殊师利菩萨及诸仙所说吉凶时日善恶宿曜经》，二十七宿本命宿与合婚母本。",
+    "chapter_count": 1,
+    "total_chars": 20288
+  },
+  {
+    "id": "zangshu",
+    "title": "葬书（风水母本）",
+    "category": "qimen",
+    "author": "晋·郭璞",
+    "description": "中国风水堪舆学开山母本，“气乘风则散，界水则止”之源头经典。",
+    "chapter_count": 4,
+    "total_chars": 27439
+  },
+  {
+    "id": "xiejibianfang",
+    "title": "协纪辨方书（择日总汇）",
+    "category": "yijing",
+    "author": "清·允禄等奉敕撰",
+    "description": "清代官修传统择日百科全书，集建除、黄黑道、神煞与吉凶宜忌之大成。",
+    "chapter_count": 20,
+    "total_chars": 37030
+  },
+  {
+    "id": "yuxiaji",
+    "title": "玉匣记",
+    "category": "xiaoliuren",
+    "author": "晋·许逊（传）",
+    "description": "民间择吉与诸家占法通书，涵盖诸神诞辰、择日宜忌与小六壬等杂占。",
+    "chapter_count": 3,
+    "total_chars": 61641
+  },
+  {
+    "id": "heluolishu",
+    "title": "河洛理数",
+    "category": "yijing",
+    "author": "宋·陈抟 / 邵雍（传）",
+    "description": "由生辰八字化天地数起先后天命卦、元堂动爻与流年大运之易数经典。",
+    "chapter_count": 28,
+    "total_chars": 221683
   }
 ]
