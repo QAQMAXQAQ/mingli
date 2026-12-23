@@ -151,11 +151,6 @@ export function App() {
     document.documentElement.setAttribute("data-theme", settings.theme || "paper");
   }, [settings.theme]);
 
-  // Reset scroll to top whenever navigating between full-screen views
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [activeReport?.id, selectedSkill?.id, showClassicsLibrary, showCrossSystem, showQiuqian]);
-
   const toggleTheme = () => {
     const nextTheme = settings.theme === "obsidian" ? "paper" : "obsidian";
     handleSaveSettings({ ...settings, theme: nextTheme });
