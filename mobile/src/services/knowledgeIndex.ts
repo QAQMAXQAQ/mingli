@@ -445,7 +445,19 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
   if (anyCtx?.person_a?.mansion) terms.push(anyCtx.person_a.mansion);
   if (anyCtx?.event_type) terms.push(anyCtx.event_type);
   if (anyCtx?.kin_title) terms.push(anyCtx.kin_title);
-  if (anyCtx?.energy_type) terms.push(anyCtx.energy_type);
+  if (anyCtx?.seal?.name) terms.push(anyCtx.seal.name);
+  if (anyCtx?.energy_type) terms.push(anyCtx.energy_type.split("（")[0]);
+  if (anyCtx?.primary_title) terms.push(anyCtx.primary_title.split(" · ")[0]);
+  if (Array.isArray(anyCtx?.runes)) {
+    anyCtx.runes.slice(0, 5).forEach((r: any) => { if (r.zh) terms.push(r.zh); });
+  }
+  if (anyCtx?.shield?.judge?.zh) terms.push(anyCtx.shield.judge.zh.split("（")[0]);
+  if (anyCtx?.shield?.reconciler?.zh) terms.push(anyCtx.shield.reconciler.zh.split("（")[0]);
+  if (Array.isArray(anyCtx?.four_positions)) {
+    anyCtx.four_positions.forEach((p: any) => {
+      if (p.symbol) terms.push(String(p.symbol).split("（")[0]);
+    });
+  }
 
   if (terms.length === 0) terms.push(skillId);
   return Array.from(new Set(terms.filter(Boolean))).slice(0, 12);
