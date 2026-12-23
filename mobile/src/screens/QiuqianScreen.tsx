@@ -23,6 +23,18 @@ const LOTS: FortuneLot[] = [
   { num: 78, level: "上上签", title: "临潼救驾 · 冰炭相济", poem: ["冷水来浇白雪洋", "不寒不热自温凉", "要行天下无他事", "惟有中藏一艺强"], meaning: "刚柔并济、以专业立身之象，凭借核心硬实力可稳步突围。", advice: "把注意力放在不可替代的核心能力上，顺势合作双赢。", classicSource: "观音灵签·第七十八签" },
   { num: 88, level: "中吉", title: "庞洪畏包公 · 虚惊无碍", poem: ["木为一虎在当门", "须是有威不害人", "分明说是无防事", "忧恼何须自苦心"], meaning: "看似压力重重，实则多为虚惊或纸老虎，稳住阵脚即可化解。", advice: "别被表面噪音吓住，按事实和规则逐项拆解，问题自然迎刃而解。", classicSource: "观音灵签·第八十八签" },
   { num: 99, level: "上吉", title: "陶三春挂帅 · 终成正果", poem: ["等闲骑马着鞭来", "半有忧危半有财", "似火方烧头上屋", "天教一雨荡殃灾"], meaning: "先有波折压力，终得化解与实利，关键在于临危不乱。", advice: "直面眼前的难点，妥善沟通协同，越过此坎便是新阶段。", classicSource: "观音灵签·第九十九签" },
+  { num: 3, level: "中平", title: "董永遇仙 · 劳而有获", poem: ["冲风冒雨去还归", "役役劳心似燕儿", "衔得泥来成垒后", "到头垒坏复成泥"], meaning: "前期奔波辛苦且易反复，需留意成果巩固与边界保护。", advice: "别只顾埋头苦干，及时复盘产出并做好风险兜底，避免白忙。", classicSource: "观音灵签·第三签" },
+  { num: 11, level: "上吉", title: "书荐姜维 · 贵人提携", poem: ["欲求胜事可非常", "争奈亲姻日暂忙", "到头竟必成鹿箭", "贵人指引贵人乡"], meaning: "核心突破口在于人脉引荐与关键贵人点拨，终得良机。", advice: "主动向前辈、同行或关键决策者请教展示，莫闭门造车。", classicSource: "观音灵签·第十一签" },
+  { num: 19, level: "中吉", title: "子仪封王 · 顺水行舟", poem: ["急水滩头放船归", "风波作浪欲何为", "若要安然求稳静", "等待浪静过此危"], meaning: "大方向可行，但当下节奏过急易起波澜，宜稳中求进。", advice: "避开情绪化冲动拍板，等关键信息落地再顺势加速。", classicSource: "观音灵签·第十九签" },
+  { num: 27, level: "中吉", title: "刘基谏主 · 谋定后动", poem: ["一谋一用一番书", "虑后思前不敢为", "时至贵人相助力", "如山墙立可安居"], meaning: "审慎谋划虽显迟疑，但一旦时机成熟并得助力便根基稳固。", advice: "把方案和退路写清楚再出手，宁可慢半拍也不要草率上马。", classicSource: "观音灵签·第二十七签" },
+  { num: 33, level: "中吉", title: "咬金聘仁贵 · 藏器待时", poem: ["内藏无价宝和珍", "得玉何须外界寻", "不如等待高人识", "宽心犹且更宽心"], meaning: "自身已具备解决问题的底气与能力，不必盲目向外焦虑求索。", advice: "深挖自身现有优势与筹码，静候懂行之人与合适场景。", classicSource: "观音灵签·第三十三签" },
+  { num: 42, level: "上上签", title: "目莲救母 · 恩泽广被", poem: ["君垂恩泽润无边", "覆祷祈禳没党偏", "一切有情皆受用", "均沾乐利得周全"], meaning: "人缘与合作运极佳，互利共赢之象，所谋顺遂圆满。", advice: "放宽胸怀共享利益，善用团队协作，容易收获超预期回报。", classicSource: "观音灵签·第四十二签" },
+  { num: 54, level: "下下签", title: "马超追曹 · 谨防陷阱", poem: ["梦中得宝醒来无", "自谓南山只是锄", "若问婚姻并问病", "别寻条路为相扶"], meaning: "表面诱人的机会可能暗藏泡沫或落空风险，切忌轻信画饼。", advice: "核实每一项口头承诺，别把全部筹码押在单一虚幻预期上。", classicSource: "观音灵签·第五十四签" },
+  { num: 61, level: "中吉", title: "苏小妹难夫 · 巧思破局", poem: ["日落吟诗月下歌", "逢场作戏笑呵呵", "相逢会处难藏隐", "喝彩齐声连哩啰"], meaning: "以巧破力、以创意与沟通化解僵局，过程轻松且有收获。", advice: "换个角度看待问题，用灵活策略和幽默沟通打破僵持。", classicSource: "观音灵签·第六十一签" },
+  { num: 72, level: "中平", title: "王莽求贤 · 慎辨真伪", poem: ["弄蜂须要求他蜜", "只怕遭他尾上针", "虽是眼前有异路", "暗里深藏荆棘林"], meaning: "利弊并存，收益背后伴随隐性成本或条款陷阱。", advice: "逐条核查合同、成本与责任边界，确认风险可控再入局。", classicSource: "观音灵签·第七十二签" },
+  { num: 81, level: "上上签", title: "风送滕王阁 · 顺风万里", poem: ["庭前叶落暮秋时", "行客奔程势若飞", "谢得天公轻着力", "顺风船载宝珍归"], meaning: "时势造英雄，借大势东风事半功倍，名利双收之象。", advice: "顺应当前趋势果断发力，重点推进最具杠杆效应的目标。", classicSource: "观音灵签·第八十一签" },
+  { num: 91, level: "中吉", title: "三战吕布 · 破茧突围", poem: ["好展愁眉出众来", "前途改变喜多财", "一条大路如天阔", "凡有施为总称怀"], meaning: "久困之局迎来破冰，格局打开后财路与选择面明显拓宽。", advice: "果断走出舒适区或消耗型关系，拥抱更广阔的新赛道。", classicSource: "观音灵签·第九十一签" },
+  { num: 95, level: "中吉", title: "曹丕称帝 · 勤勉成事", poem: ["志气功业在朝朝", "今将酒色不胜饶", "若见金鸡报君语", "钱财福禄与君招"], meaning: "持之以恒必见实效，谨防安逸懈怠，酉时/秋日或有喜讯。", advice: "保持自律节奏，拒绝分心消耗，按既定里程碑稳步收官。", classicSource: "观音灵签·第九十五签" },
 ];
 
 interface Props {
@@ -39,12 +51,14 @@ export const QiuqianScreen: React.FC<Props> = ({ defaultTone, onBack, onOpenRepo
 
   const handleShake = () => {
     if (shaking) return;
+    const prevNum = lot?.num;
     setLot(null);
     setShaking(true);
     setTimeout(() => {
+      const pool = prevNum ? LOTS.filter((item) => item.num !== prevNum) : LOTS;
       const rand = new Uint32Array(1);
       crypto.getRandomValues(rand);
-      const picked = LOTS[rand[0] % LOTS.length];
+      const picked = pool[rand[0] % pool.length];
       setLot(picked);
       setShaking(false);
     }, 1150);

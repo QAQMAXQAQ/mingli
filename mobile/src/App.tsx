@@ -163,6 +163,7 @@ export function App() {
   if (activeReport) {
     return (
       <ReportChatScreen
+        key={activeReport.id}
         session={activeReport}
         onUpdateSession={handleUpdateReport}
         onBack={() => setActiveReport(null)}

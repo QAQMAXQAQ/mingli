@@ -14,12 +14,15 @@ interface Props {
 export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComplete }) => {
   const [question, setQuestion] = useState("");
   const [subOption, setSubOption] = useState(skill.sub_options[0] || "");
+  const [timingMode, setTimingMode] = useState<"random" | "time">("random");
   const [manualInput, setManualInput] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [castingAnim, setCastingAnim] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const hasTimingModeSwitch = ["qimen-forecast", "xiaoliuren-divination", "liuren-skill"].includes(skill.id);
 
   const handleCast = async (withAi: boolean) => {
     setError("");
@@ -34,7 +37,12 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         question: q,
         intent: skill.id === "liuyao-divination" ? subOption : undefined,
         purpose: skill.id === "qimen-forecast" ? subOption : undefined,
-        cast_mode: skill.id === "meihua-yishu" ? subOption : "auto",
+        cast_mode:
+          skill.id === "meihua-yishu"
+            ? subOption
+            : hasTimingModeSwitch
+            ? timingMode
+            : "auto",
         manual_input: manualInput.trim() || undefined,
         year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
       });
@@ -116,10 +124,40 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
           />
         </div>
 
+        {hasTimingModeSwitch && (
+          <div>
+            <label className="block text-xs text-inkMuted mb-1.5">起局 / 起课方式</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setTimingMode("random")}
+                className={`py-2 px-3 rounded-xl text-xs border btn-press ${
+                  timingMode === "random"
+                    ? "border-gold bg-gold/15 text-gold font-medium"
+                    : "border-white/10 bg-panel text-inkMuted"
+                }`}
+              >
+                随机活时（每次刷新）
+              </button>
+              <button
+                type="button"
+                onClick={() => setTimingMode("time")}
+                className={`py-2 px-3 rounded-xl text-xs border btn-press ${
+                  timingMode === "time"
+                    ? "border-gold bg-gold/15 text-gold font-medium"
+                    : "border-white/10 bg-panel text-inkMuted"
+                }`}
+              >
+                严格按当前时辰
+              </button>
+            </div>
+          </div>
+        )}
+
         {skill.sub_options.length > 0 && (
           <div>
             <label className="block text-xs text-inkMuted mb-1.5">
-              {skill.id === "meihua-yishu" ? "起卦方式（time时间 / num报数 / text测字）" : "占断分类"}
+              {skill.id === "meihua-yishu" ? "起卦方式（random真随机 / time时间 / num报数 / text测字）" : "占断分类"}
             </label>
             <div className="flex flex-wrap gap-2">
               {skill.sub_options.map((opt) => (

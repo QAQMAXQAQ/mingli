@@ -130,13 +130,26 @@ export function loadHistory(): ReportSession[] {
 }
 
 export function saveHistoryItem(session: ReportSession): void {
-  // Privacy red line: never persist face/palm photos into localStorage
-  const sanitized: ReportSession = session.isPrivatePhoto
-    ? { ...session, imagesBase64: [] }
-    : session;
+  // Privacy red line & WebView 5MB quota protection:
+  // Never persist private face/palm photos or large canvas base64 blobs into localStorage.
+  // (Tarot card artwork loads directly from offline ./tarot/*.webp assets.)
+  const sanitized: ReportSession = { ...session, imagesBase64: [] };
   const list = loadHistory().filter((item) => item.id !== sanitized.id);
   const next = [sanitized, ...list].slice(0, 40);
-  localStorage.setItem(KEY_HISTORY, JSON.stringify(next));
+  try {
+    localStorage.setItem(KEY_HISTORY, JSON.stringify(next));
+  } catch {
+    // Fallback: evict older items if localStorage is near quota
+    try {
+      localStorage.setItem(KEY_HISTORY, JSON.stringify(next.slice(0, 12)));
+    } catch {
+      try {
+        localStorage.setItem(KEY_HISTORY, JSON.stringify([sanitized]));
+      } catch {
+        // ignore quota errors so UI navigation never breaks
+      }
+    }
+  }
 }
 
 export function deleteHistoryItem(id: string): ReportSession[] {

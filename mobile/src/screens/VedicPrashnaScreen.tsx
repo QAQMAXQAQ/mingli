@@ -22,6 +22,12 @@ interface Props {
   onComplete: (session: ReportSession) => void;
 }
 
+function randomKpNumber(): string {
+  const r = new Uint32Array(1);
+  crypto.getRandomValues(r);
+  return String((r[0] % 249) + 1);
+}
+
 export const VedicPrashnaScreen: React.FC<Props> = ({
   skill,
   profile,
@@ -31,15 +37,13 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
 }) => {
   const [mode, setMode] = useState<"prashna" | "kp249">("prashna");
   const [question, setQuestion] = useState("");
-  const [kpNum, setKpNum] = useState("108");
+  const [kpNum, setKpNum] = useState<string>(() => randomKpNumber());
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const randomKp = () => {
-    const r = new Uint32Array(1);
-    crypto.getRandomValues(r);
-    setKpNum(String((r[0] % 249) + 1));
+    setKpNum(randomKpNumber());
   };
 
   const handleCast = async (withAi: boolean) => {

@@ -65,15 +65,46 @@ export const SPREAD_CONFIG: Record<string, { name: string; positions: string[] }
   celtic: { name: "十牌凯尔特十字", positions: ["现状", "挑战", "根基", "过去", "目标", "近期未来", "自我态度", "外部环境", "希望与恐惧", "最终结果"] },
 };
 
+function secureRandomInt(maxExclusive: number): number {
+  if (maxExclusive <= 1) return 0;
+  const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+  const arr = new Uint32Array(1);
+  let v = 0;
+  do {
+    crypto.getRandomValues(arr);
+    v = arr[0];
+  } while (v >= limit);
+  return v % maxExclusive;
+}
+
 function secureShuffle<T>(items: T[]): T[] {
   const arr = [...items];
-  const rand = new Uint32Array(arr.length);
-  crypto.getRandomValues(rand);
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = rand[i] % (i + 1);
+    const j = secureRandomInt(i + 1);
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
+}
+
+// Keep a rolling memory of recently drawn card IDs in this session so repeated draws
+// explore all 78 cards instead of feeling repetitive back-to-back.
+const _recentDrawnCardIds: string[] = [];
+
+function drawFreshShuffledCards(count: number): TarotCard[] {
+  const recentSet = new Set(_recentDrawnCardIds);
+  const freshPool = FULL_TAROT_DECK.filter((c) => !recentSet.has(c.id));
+  const usedPool = FULL_TAROT_DECK.filter((c) => recentSet.has(c.id));
+
+  const combined = [...secureShuffle(freshPool), ...secureShuffle(usedPool)];
+  const picked = combined.slice(0, count);
+
+  for (const c of picked) {
+    _recentDrawnCardIds.push(c.id);
+  }
+  while (_recentDrawnCardIds.length > 24) {
+    _recentDrawnCardIds.shift();
+  }
+  return picked;
 }
 
 async function sha256Hex(text: string): Promise<string> {
@@ -119,7 +150,7 @@ export async function prepareSelfDrawOffline(spread: string): Promise<SelfDrawSe
   return session;
 }
 
-export async function revealSelfDrawOffline(commitment: string, picks: number[]) {
+export async function revealSelfDrawOffline(commitment: string, picks: number[], deckName?: string) {
   const sess = _localSelfSessions.get(commitment);
   if (!sess) throw new Error("洗牌会话已失效，请重新洗牌");
   const cfg = SPREAD_CONFIG[sess.spread] || SPREAD_CONFIG.three;
@@ -132,14 +163,14 @@ export async function revealSelfDrawOffline(commitment: string, picks: number[])
       rotation_degrees: item.reversed ? 180 : 0,
     };
   });
-  const imageBase64 = await renderTarotSpreadCanvas(cfg.name, commitment.slice(0, 16), cards);
+  const imageBase64 = await renderTarotSpreadCanvas(cfg.name, commitment.slice(0, 16), cards, deckName);
   _localSelfSessions.delete(commitment);
   return { spread: sess.spread, spread_name: cfg.name, seed: commitment.slice(0, 16), cards, imageBase64 };
 }
 
-export async function drawTarotOffline(spread: string) {
+export async function drawTarotOffline(spread: string, deckName?: string) {
   const cfg = SPREAD_CONFIG[spread] || SPREAD_CONFIG.three;
-  const shuffled = secureShuffle(FULL_TAROT_DECK);
+  const pickedCards = drawFreshShuffledCards(cfg.positions.length);
   const revBytes = new Uint8Array(cfg.positions.length);
   crypto.getRandomValues(revBytes);
   const seed = Array.from(crypto.getRandomValues(new Uint8Array(8)))
@@ -149,14 +180,14 @@ export async function drawTarotOffline(spread: string) {
   const cards: DrawnTarotCard[] = cfg.positions.map((pos, i) => {
     const isRev = (revBytes[i] & 1) === 1;
     return {
-      ...shuffled[i],
+      ...pickedCards[i],
       position: pos,
       orientation: isRev ? "逆位" : "正位",
       rotation_degrees: isRev ? 180 : 0,
     };
   });
 
-  const imageBase64 = await renderTarotSpreadCanvas(cfg.name, seed, cards);
+  const imageBase64 = await renderTarotSpreadCanvas(cfg.name, seed, cards, deckName);
   return {
     spread,
     spread_name: cfg.name,
@@ -170,7 +201,10 @@ export async function drawTarotOffline(spread: string) {
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    // Do NOT set crossOrigin on local relative assets — Capacitor WebView can fail CORS on local files.
+    if (/^https?:\/\//i.test(src)) {
+      img.crossOrigin = "anonymous";
+    }
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = src;
@@ -180,7 +214,8 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
 export async function renderTarotSpreadCanvas(
   spreadName: string,
   seed: string,
-  cards: DrawnTarotCard[]
+  cards: DrawnTarotCard[],
+  deckName?: string
 ): Promise<string> {
   const count = cards.length;
   const cols = Math.min(count, count <= 6 ? 3 : 5);
@@ -211,7 +246,7 @@ export async function renderTarotSpreadCanvas(
   ctx.fillText(`塔罗牌阵 · ${spreadName}`, canvasW / 2, 30);
   ctx.fillStyle = "#929ab4";
   ctx.font = "14px monospace";
-  ctx.fillText(`Seed: ${seed} · 本地真随机抽牌`, canvasW / 2, 56);
+  ctx.fillText(`${deckName ? `${deckName} · ` : ""}随机码 ${seed}`, canvasW / 2, 56);
 
   const loadedImages = await Promise.all(cards.map((c) => loadImage(c.image_url)));
 
@@ -231,18 +266,23 @@ export async function renderTarotSpreadCanvas(
 
     const img = loadedImages[idx];
     ctx.save();
-    if (card.rotation_degrees === 180) {
-      ctx.translate(x + cardW / 2, y + cardH / 2);
-      ctx.rotate(Math.PI);
-      if (img) ctx.drawImage(img, -cardW / 2, -cardH / 2, cardW, cardH);
-    } else if (img) {
-      ctx.drawImage(img, x, y, cardW, cardH);
+    if (img) {
+      if (card.rotation_degrees === 180) {
+        ctx.translate(x + cardW / 2, y + cardH / 2);
+        ctx.rotate(Math.PI);
+        ctx.drawImage(img, -cardW / 2, -cardH / 2, cardW, cardH);
+      } else {
+        ctx.drawImage(img, x, y, cardW, cardH);
+      }
     } else {
       ctx.fillStyle = "#1a2033";
       ctx.fillRect(x, y, cardW, cardH);
       ctx.fillStyle = "#e8cc8c";
       ctx.font = "bold 20px sans-serif";
-      ctx.fillText(card.name_zh, x + cardW / 2, y + cardH / 2);
+      ctx.fillText(card.name_zh, x + cardW / 2, y + cardH / 2 - 12);
+      ctx.fillStyle = "#929ab4";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(`（${card.orientation}）`, x + cardW / 2, y + cardH / 2 + 18);
     }
     ctx.restore();
 
@@ -255,6 +295,10 @@ export async function renderTarotSpreadCanvas(
     ctx.fillText(`${card.name_zh}（${card.orientation}）`, cx, y + cardH + 44);
   });
 
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-  return dataUrl.split(",")[1] || "";
+  try {
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    return dataUrl.split(",")[1] || "";
+  } catch {
+    return "";
+  }
 }

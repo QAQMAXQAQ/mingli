@@ -141,16 +141,23 @@ export function castDivinationOffline(input: CastInput): { contextJson: Record<s
       n2 = chars.slice(half).reduce((acc, c) => acc + c.charCodeAt(0), 0) || n1 + 1;
       n3 = n1 + n2 + now.getHours();
       source = `测字起卦「${input.manual_input.trim()}」`;
-    } else if (input.cast_mode === "num" || nums.length >= 2) {
-      n1 = nums[0] || 1;
-      n2 = nums[1] || 2;
-      n3 = nums[2] || (n1 + n2);
-      source = `报数起卦 (${n1}, ${n2}, ${n3})`;
+    } else if (nums.length >= 2) {
+      n1 = nums[0];
+      n2 = nums[1];
+      n3 = nums[2] ?? (n1 + n2);
+      source = `手动报数起卦 (${n1}, ${n2}, ${n3})`;
+    } else if (input.cast_mode === "time") {
+      // 当前精确时间起卦（纳入秒数以区分连续提问）
+      n1 = lunar.getYear() + lunar.getMonth() + lunar.getDay() + now.getSeconds();
+      n2 = n1 + (Math.floor((now.getHours() + 1) / 2) % 12) + 1 + now.getMinutes();
+      n3 = n2 + now.getSeconds() + 1;
+      source = `时间起卦 (${timeStr}:${String(now.getSeconds()).padStart(2, "0")})`;
     } else {
-      n1 = lunar.getYear() + lunar.getMonth() + lunar.getDay();
-      n2 = n1 + (Math.floor((now.getHours() + 1) / 2) % 12) + 1;
-      n3 = n2 + now.getMinutes();
-      source = `时间起卦 (${timeStr})`;
+      // 默认真随机报数起卦，每次点击必刷新
+      n1 = secureRandomInt(99) + 1;
+      n2 = secureRandomInt(99) + 1;
+      n3 = secureRandomInt(99) + 1;
+      source = `真随机报数起卦 (${n1}, ${n2}, ${n3})`;
     }
     const upper = BAGUA[(n1 - 1 + 80000) % 8];
     const lower = BAGUA[(n2 - 1 + 80000) % 8];
@@ -187,12 +194,24 @@ export function castDivinationOffline(input: CastInput): { contextJson: Record<s
       { name: "空亡", element: "土", nature: "落空", summary: "预期易落空或信息不全，先核实再投入。" },
     ];
     const shichen = ((now.getHours() + 1) >> 1) % 12 + 1;
-    const [n1, n2, n3] = nums.length >= 3 ? [nums[0] || 1, nums[1] || 1, nums[2] || 1] : [Math.abs(lunar.getMonth()), lunar.getDay(), shichen];
+    let n1: number, n2: number, n3: number, modeLabel: string;
+    if (nums.length >= 3) {
+      [n1, n2, n3] = [Math.max(1, nums[0]), Math.max(1, nums[1]), Math.max(1, nums[2])];
+      modeLabel = "手动三数起课";
+    } else if (input.cast_mode === "time") {
+      [n1, n2, n3] = [Math.abs(lunar.getMonth()), lunar.getDay(), shichen];
+      modeLabel = "当前农历月日时起课";
+    } else {
+      n1 = secureRandomInt(12) + 1;
+      n2 = secureRandomInt(30) + 1;
+      n3 = secureRandomInt(12) + 1;
+      modeLabel = "真随机三数起课";
+    }
     const i1 = (n1 - 1) % 6;
     const i2 = (i1 + n2 - 1) % 6;
     const i3 = (i2 + n3 - 1) % 6;
-    const data = { school: "xiaoliuren-divination", time: timeStr, numbers: [n1, n2, n3], steps: [palaces[i1], palaces[i2], palaces[i3]], final: palaces[i3] };
-    const md = `## 离线小六壬速占\n\n- **起课三数**：\`${n1}, ${n2}, ${n3}\`\n- **三传落宫**：${palaces[i1].name} → ${palaces[i2].name} → **${palaces[i3].name}（${palaces[i3].element} · ${palaces[i3].nature}）**\n- **本宫主断**：${palaces[i3].summary}\n\n> 已本地秒出掌诀，点击下方可联网 AI 结合具体场景展开断语。`;
+    const data = { school: "xiaoliuren-divination", mode: modeLabel, time: timeStr, numbers: [n1, n2, n3], steps: [palaces[i1], palaces[i2], palaces[i3]], final: palaces[i3] };
+    const md = `## 离线小六壬速占\n\n- **起课方式**：${modeLabel} · 三数 \`${n1}, ${n2}, ${n3}\`\n- **三传落宫**：${palaces[i1].name} → ${palaces[i2].name} → **${palaces[i3].name}（${palaces[i3].element} · ${palaces[i3].nature}）**\n- **本宫主断**：${palaces[i3].summary}\n\n> 已本地秒出掌诀，点击下方可联网 AI 结合具体场景展开断语。`;
     return { contextJson: data, offlineMarkdown: md };
   }
 
@@ -210,27 +229,67 @@ export function castDivinationOffline(input: CastInput): { contextJson: Record<s
     return { contextJson: data, offlineMarkdown: md };
   }
 
-  // 6. 奇门遁甲 (时家奇门离线排局)
+  // 6. 奇门遁甲 (时家奇门离线排局：支持随机活时起局 / 报数起局 / 当前正时起局，且八门/九星/八神独立旋转)
   if (input.skill_id === "qimen-forecast") {
     const jieQi = lunar.getPrevJieQi(true);
     const jqName = jieQi ? jieQi.getName() : "节气";
     const yangTerms = new Set(["冬至", "小寒", "大寒", "立春", "雨水", "惊蛰", "春分", "清明", "谷雨", "立夏", "小满", "芒种"]);
     const isYang = yangTerms.has(jqName);
-    const juShu = ((lunar.getDay() + now.getHours()) % 9) + 1;
     const baMen = ["休门", "生门", "伤门", "杜门", "景门", "死门", "惊门", "开门"];
     const jiuXing = ["天蓬", "天任", "天冲", "天辅", "天英", "天芮", "天柱", "天心"];
     const baShen = ["值符", "螣蛇", "太阴", "六合", "白虎", "玄武", "九地", "九天"];
-    const offset = now.getHours() % 8;
     const gongNames = ["坎一宫(北)", "艮八宫(东北)", "震三宫(东)", "巽四宫(东南)", "离九宫(南)", "坤二宫(西南)", "兑七宫(西)", "乾六宫(西北)"];
+
+    const isFixedTime = input.cast_mode === "time";
+    let juShu: number;
+    let menShift: number;
+    let xingShift: number;
+    let shenShift: number;
+    let modeLabel: string;
+
+    if (nums.length >= 1) {
+      const seed = nums[0];
+      juShu = ((seed - 1) % 9) + 1;
+      menShift = (seed + (nums[1] ?? now.getHours())) % 8;
+      xingShift = (seed * 3 + (nums[2] ?? now.getMinutes())) % 8;
+      shenShift = (seed * 5 + juShu) % 8;
+      modeLabel = `报数活局（数=${nums.join(",")}）`;
+    } else if (isFixedTime) {
+      const shichenIdx = Math.floor((now.getHours() + 1) / 2) % 12;
+      juShu = ((lunar.getDay() + shichenIdx) % 9) + 1;
+      menShift = (shichenIdx + juShu) % 8;
+      xingShift = (shichenIdx * 2 + lunar.getDay()) % 8;
+      shenShift = (shichenIdx + (isYang ? 1 : 7)) % 8;
+      modeLabel = "当前正时起局";
+    } else {
+      // 默认：真随机活时奇门，每次起局均独立生成局数与天/人/神三盘位移
+      juShu = secureRandomInt(9) + 1;
+      menShift = secureRandomInt(8);
+      xingShift = secureRandomInt(8);
+      shenShift = secureRandomInt(8);
+      modeLabel = "随机活时起局";
+    }
+
+    // 阴遁八神逆排，阳遁八神顺排
     const palaces = gongNames.map((g, idx) => ({
       palace: g,
-      men: baMen[(idx + offset) % 8],
-      xing: jiuXing[(idx + offset) % 8],
-      shen: baShen[(idx + offset) % 8],
+      men: baMen[(idx + menShift) % 8],
+      xing: jiuXing[(idx + xingShift) % 8],
+      shen: isYang ? baShen[(idx + shenShift) % 8] : baShen[(shenShift - idx + 16) % 8],
     }));
-    const data = { school: "qimen-forecast", time: timeStr, sizhu: `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`, jieqi: jqName, dun: isYang ? `阳遁${juShu}局` : `阴遁${juShu}局`, purpose: input.purpose || "综合", palaces };
+
+    const data = {
+      school: "qimen-forecast",
+      mode: modeLabel,
+      time: timeStr,
+      sizhu: `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`,
+      jieqi: jqName,
+      dun: isYang ? `阳遁${juShu}局` : `阴遁${juShu}局`,
+      purpose: input.purpose || "综合",
+      palaces,
+    };
     const table = palaces.map((p) => `| ${p.palace} | ${p.shen} | ${p.xing} | ${p.men} |`).join("\n");
-    const md = `## 离线时家奇门排局\n\n- **起局时间**：\`${timeStr}\`（${ec.getDay()}日 ${ec.getTime()}时）\n- **节气定局**：${jqName} · **${data.dun}**（方向：${input.purpose || "综合"}）\n\n| 宫位 | 八神 | 九星 | 八门 |\n| :--- | :--- | :--- | :--- |\n${table}\n\n> 已本地离线排局，点击下方可联网 AI 结合用神与奇仪格局深度策断。`;
+    const md = `## 离线时家奇门排局\n\n- **起局方式**：${modeLabel} · \`${timeStr}\`（${ec.getDay()}日 ${ec.getTime()}时）\n- **节气定局**：${jqName} · **${data.dun}**（方向：${input.purpose || "综合"}）\n\n| 宫位 | 八神 | 九星 | 八门 |\n| :--- | :--- | :--- | :--- |\n${table}\n\n> 已本地离线排局，上方九宫格可点击任意宫位查看八神/九星/八门详解。`;
     return { contextJson: data, offlineMarkdown: md };
   }
 
@@ -239,14 +298,22 @@ export function castDivinationOffline(input: CastInput): { contextJson: Record<s
     const zhi = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
     const yueJiangMap: Record<number, string> = { 1: "亥", 2: "戌", 3: "酉", 4: "申", 5: "未", 6: "午", 7: "巳", 8: "辰", 9: "卯", 10: "寅", 11: "丑", 12: "子" };
     const yj = yueJiangMap[((Math.abs(lunar.getMonth()) - 1) % 12) + 1] || "亥";
-    const shichenZhi = ec.getTimeZhi();
+    const isFixedTime = input.cast_mode === "time";
+    const scIdx =
+      nums.length >= 1
+        ? (nums[0] - 1 + 1200) % 12
+        : isFixedTime
+        ? zhi.indexOf(ec.getTimeZhi())
+        : secureRandomInt(12);
+    const shichenZhi = zhi[scIdx >= 0 ? scIdx : 0];
+    const modeLabel = nums.length >= 1 ? `报数活时（${shichenZhi}时）` : isFixedTime ? `正时起课（${shichenZhi}时）` : `随机活时起课（${shichenZhi}时）`;
     const yjIdx = zhi.indexOf(yj);
-    const scIdx = zhi.indexOf(shichenZhi);
-    const shift = (yjIdx - scIdx + 12) % 12;
+    const shift = (yjIdx - (scIdx >= 0 ? scIdx : 0) + 12) % 12;
     const tianPan = zhi.map((_, i) => zhi[(i + shift) % 12]);
-    const sanChuan = [tianPan[(zhi.indexOf(dayZhi) + 1) % 12], tianPan[(zhi.indexOf(dayZhi) + 4) % 12], tianPan[(zhi.indexOf(dayZhi) + 7) % 12]];
-    const data = { school: "liuren-skill", time: timeStr, ri_gan_zhi: ec.getDay(), yue_jiang: yj, shi_chen: shichenZhi, san_chuan: sanChuan, tian_pan_sample: tianPan };
-    const md = `## 离线大六壬起课\n\n- **课式**：${ec.getDay()}日 · 月将 **${yj}** 加 **${shichenZhi}** 时\n- **三传**：初传 **${sanChuan[0]}** → 中传 **${sanChuan[1]}** → 末传 **${sanChuan[2]}**\n\n> 已本地离线起课，点击下方可联网 AI 详断四课三传与神煞。`;
+    const baseIdx = isFixedTime ? zhi.indexOf(dayZhi) : (zhi.indexOf(dayZhi) + secureRandomInt(12)) % 12;
+    const sanChuan = [tianPan[(baseIdx + 1) % 12], tianPan[(baseIdx + 4) % 12], tianPan[(baseIdx + 7) % 12]];
+    const data = { school: "liuren-skill", mode: modeLabel, time: timeStr, ri_gan_zhi: ec.getDay(), yue_jiang: yj, shi_chen: shichenZhi, san_chuan: sanChuan, tian_pan_sample: tianPan };
+    const md = `## 离线大六壬起课\n\n- **起课方式**：${modeLabel}\n- **课式**：${ec.getDay()}日 · 月将 **${yj}** 加 **${shichenZhi}** 时\n- **三传**：初传 **${sanChuan[0]}** → 中传 **${sanChuan[1]}** → 末传 **${sanChuan[2]}**\n\n> 已本地离线起课，点击下方可联网 AI 详断四课三传与神煞。`;
     return { contextJson: data, offlineMarkdown: md };
   }
 

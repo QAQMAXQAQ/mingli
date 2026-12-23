@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -57,6 +57,14 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [interpreting, setInterpreting] = useState(false);
   const [err, setErr] = useState("");
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
+
+  useEffect(() => {
+    setLocalImages(session.imagesBase64);
+    setFlippedCards({});
+    setTone(session.tone);
+    setShowRaw(false);
+    setErr("");
+  }, [session.id, session.imagesBase64, session.tone]);
 
   const [showPromptSheet, setShowPromptSheet] = useState(false);
   const [transitDate, setTransitDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
@@ -400,15 +408,24 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        {/* Tarot interactive 3D flip cards + classics strip */}
+        {/* Tarot interactive 3D flip cards + live offline card artwork */}
         {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (
           <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
-            <div className="text-xs font-medium text-gold">单牌 3D 翻面与典籍解析（轻点翻转，再点查《塔罗图钥》）</div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-medium text-gold">单牌原图与 3D 翻面（轻点翻转，再点查《塔罗图钥》）</div>
+              {(session.contextJson as any)?.seed && (
+                <span className="text-[10px] font-mono text-inkMuted">
+                  #{String((session.contextJson as any).seed).slice(0, 6)}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {((session.contextJson as any).cards as any[]).map((c, idx) => {
                 const flipped = Boolean(flippedCards[idx]);
+                const imgSrc = c.image_url || (c.id ? `./tarot/${c.id}.webp` : "");
+                const isReversed = c.rotation_degrees === 180 || c.orientation === "逆位";
                 return (
-                  <div key={idx} className="tarot-3d-scene h-24">
+                  <div key={`${session.id}_${c.id || idx}_${idx}`} className="tarot-3d-scene h-64">
                     <button
                       type="button"
                       onClick={() => {
@@ -423,20 +440,37 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                       }}
                       className={`relative w-full h-full tarot-3d-card ${flipped ? "is-flipped" : ""}`}
                     >
-                      <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2.5 flex flex-col justify-between text-left shadow-sm">
+                      <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2 flex flex-col justify-between text-left shadow-sm overflow-hidden">
                         <div className="text-[10px] text-gold font-medium truncate">
                           {idx + 1}. {c.position || "指引位"}
                         </div>
-                        <div className="text-xs font-bold text-ink truncate">{c.name_zh || c.card}</div>
-                        <div className="flex items-center justify-between text-[10px] text-inkMuted">
-                          <span>{c.orientation || "正位"}</span>
-                          <span className="text-gold">点翻牌 ↻</span>
+                        <div className="relative flex-1 my-1.5 rounded-lg overflow-hidden bg-[#121420] border border-gold/25 flex items-center justify-center">
+                          {imgSrc ? (
+                            <img
+                              src={imgSrc}
+                              alt={c.name_zh || c.card}
+                              className={`w-full h-full object-contain ${isReversed ? "rotate-180" : ""}`}
+                            />
+                          ) : (
+                            <span className="text-xs font-bold text-gold">{c.name_zh || c.card}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="font-bold text-ink truncate">{c.name_zh || c.card}</span>
+                          <span className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}>
+                            {c.orientation || "正位"}
+                          </span>
                         </div>
                       </div>
-                      <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-2.5 flex flex-col items-center justify-center text-center shadow-md">
-                        <span className="text-[#d4b483] text-sm">✦</span>
-                        <span className="text-[11px] font-semibold text-[#ede9e0] mt-1">{c.name_zh || c.card}</span>
-                        <span className="text-[9px] text-[#d4b483] mt-0.5">再点查《塔罗图钥》</span>
+                      <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-3 flex flex-col items-center justify-center text-center shadow-md">
+                        <span className="text-[#d4b483] text-lg">✦</span>
+                        <span className="text-xs font-semibold text-[#ede9e0] mt-1.5">
+                          {c.name_zh || c.card}（{c.orientation || "正位"}）
+                        </span>
+                        <span className="text-[10px] text-[#b4adc8] mt-1">{c.position || "指引位"}</span>
+                        <span className="text-[10px] text-[#d4b483] mt-2 px-2 py-0.5 rounded-full border border-[#d4b483]/40">
+                          再点查《塔罗图钥》
+                        </span>
                       </div>
                     </button>
                   </div>

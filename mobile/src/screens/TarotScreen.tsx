@@ -81,7 +81,8 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     setLoading(true);
     try {
       await new Promise((r) => setTimeout(r, 950));
-      const res = await drawTarotOffline(overrideSpread || spread);
+      const activeDeck = TAROT_DECKS.find((d) => d.id === deckId) || TAROT_DECKS[0];
+      const res = await drawTarotOffline(overrideSpread || spread, activeDeck.name);
       setShuffling(false);
       await finishDraw(res, withAi);
     } catch (e) {
@@ -120,7 +121,8 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
     }
     setLoading(true);
     try {
-      const res = await revealSelfDrawOffline(commitment, picks);
+      const activeDeck = TAROT_DECKS.find((d) => d.id === deckId) || TAROT_DECKS[0];
+      const res = await revealSelfDrawOffline(commitment, picks, activeDeck.name);
       await finishDraw(res, withAi);
     } catch (e) {
       setError((e as Error).message);
