@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  calculateWesternAstroOffline,
   TROPICAL_SIGNS,
   type AstroAspect,
   type AstroHouse,
@@ -8,6 +9,7 @@ import {
 
 interface Props {
   data: any;
+  transitDate?: string;
   onLookup?: (title: string, terms: string[]) => void;
 }
 
@@ -23,15 +25,33 @@ const ELEMENT_COLORS: Record<string, string> = {
   水: "bg-[#2665a8]",
 };
 
-export const AstroChartView: React.FC<Props> = ({ data, onLookup }) => {
+export const AstroChartView: React.FC<Props> = ({ data, transitDate, onLookup }) => {
   const [mode, setMode] = useState<"transit" | "natal">("transit");
   const [detailTab, setDetailTab] = useState<"planets" | "aspects" | "houses">("planets");
 
-  const natalPlanets: AstroPlanet[] = data?.natal_planets || [];
-  const transitPlanets: AstroPlanet[] = data?.transit_planets || [];
-  const natalAspects: AstroAspect[] = data?.natal_aspects || [];
-  const transitAspects: AstroAspect[] = data?.transit_aspects || [];
-  const ascLon: number = data?.asc_longitude || 0;
+  // Recompute outer transit ring & aspects live when user changes DailyTransitBar date
+  const liveData = useMemo(() => {
+    if (
+      transitDate &&
+      transitDate !== data?.transit_date &&
+      data?.birth?.solar_date &&
+      data?.birth?.time_str
+    ) {
+      return calculateWesternAstroOffline({
+        solar_date: data.birth.solar_date,
+        time_str: data.birth.time_str,
+        longitude: data.birth.longitude ?? 120,
+        transit_date: transitDate,
+      }).contextJson;
+    }
+    return data;
+  }, [data, transitDate]);
+
+  const natalPlanets: AstroPlanet[] = liveData?.natal_planets || [];
+  const transitPlanets: AstroPlanet[] = liveData?.transit_planets || [];
+  const natalAspects: AstroAspect[] = liveData?.natal_aspects || [];
+  const transitAspects: AstroAspect[] = liveData?.transit_aspects || [];
+  const ascLon: number = liveData?.asc_longitude || 0;
 
   // Backward compatible fallback if old history record lacks natal_houses or modalities
   const natalHouses: AstroHouse[] = useMemo(() => {
@@ -101,7 +121,7 @@ export const AstroChartView: React.FC<Props> = ({ data, onLookup }) => {
             本命详盘
           </button>
         </div>
-        <span className="text-[11px] text-inkMuted">流日 {data?.transit_date}</span>
+        <span className="text-[11px] text-inkMuted">流日 {liveData?.transit_date || transitDate}</span>
       </div>
 
       {/* Big Three + MC Summary Banner */}

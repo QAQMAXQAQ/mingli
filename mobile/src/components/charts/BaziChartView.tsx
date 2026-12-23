@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Solar } from "lunar-javascript";
 import {
   computeFullShenSha,
@@ -41,10 +41,11 @@ interface DaYunItem {
 interface Props {
   tstInfo: any;
   bazi: any;
+  transitDate?: string;
   onLookup?: (title: string, terms: string[]) => void;
 }
 
-export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
+export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, transitDate, onLookup }) => {
   const [subTab, setSubTab] = useState<"detail" | "info">("detail");
   const daYunList: DaYunItem[] = bazi?.da_yun || [];
 
@@ -70,6 +71,22 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, onLookup }) => {
   const [selectedLnIdx, setSelectedLnIdx] = useState<number>(initialLnIdx);
   const [selectedMonth, setSelectedMonth] = useState<number>(() => now.getMonth() + 1);
   const [selectedDay, setSelectedDay] = useState<number>(() => now.getDate());
+
+  // Sync with top DailyTransitBar whenever transitDate changes
+  useEffect(() => {
+    if (!transitDate) return;
+    const [ty, tm, td] = transitDate.split("-").map(Number);
+    if (!ty || !tm || !td) return;
+    const dyIdx = daYunList.findIndex((dy) => ty >= dy.start_year && ty <= dy.end_year);
+    if (dyIdx >= 0) {
+      setSelectedDyIdx(dyIdx);
+      const lnList = daYunList[dyIdx]?.liu_nian || [];
+      const lnIdx = lnList.findIndex((ln) => ln.year === ty);
+      if (lnIdx >= 0) setSelectedLnIdx(lnIdx);
+    }
+    setSelectedMonth(tm);
+    setSelectedDay(td);
+  }, [transitDate, daYunList]);
 
   // Always guarantee a valid LiuNian list (even for 童限 or legacy saved sessions)
   const effectiveLiuNianList = useMemo(() => {

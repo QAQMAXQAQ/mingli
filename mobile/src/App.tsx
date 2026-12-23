@@ -64,8 +64,8 @@ const SKILL_GLYPHS: Record<string, { glyph: string; tint: string }> = {
   "liuyao-divination": { glyph: "䷀", tint: "from-[#c83e37]/20 to-[#c9921a]/20 text-[#c83e37] border-[#c83e37]/30" },
   "meihua-yishu": { glyph: "梅", tint: "from-[#b85a3a]/20 to-[#c83e37]/15 text-[#b85a3a] border-[#b85a3a]/30" },
   "qimen-forecast": { glyph: "遁", tint: "from-[#2665a8]/20 to-[#2e7d47]/20 text-[#2665a8] border-[#2665a8]/30" },
-  "daliuren": { glyph: "壬", tint: "from-[#2665a8]/20 to-[#7a3e9d]/20 text-[#2665a8] border-[#2665a8]/30" },
-  "xiaoliuren": { glyph: "掌", tint: "from-[#2e7d47]/20 to-[#c9921a]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "liuren-skill": { glyph: "壬", tint: "from-[#2665a8]/20 to-[#7a3e9d]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "xiaoliuren-divination": { glyph: "掌", tint: "from-[#2e7d47]/20 to-[#c9921a]/20 text-[#2e7d47] border-[#2e7d47]/30" },
   "taiyi-skill": { glyph: "乙", tint: "from-[#7a3e9d]/20 to-[#b85a3a]/20 text-[#7a3e9d] border-[#7a3e9d]/30" },
   "dayan-yijing": { glyph: "蓍", tint: "from-[#a67532]/20 to-[#d4b483]/20 text-[#a67532] border-[#a67532]/30" },
   "lianshan-yi": { glyph: "艮", tint: "from-[#2e7d47]/20 to-[#a67532]/20 text-[#2e7d47] border-[#2e7d47]/30" },
@@ -150,6 +150,11 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", settings.theme || "paper");
   }, [settings.theme]);
+
+  // Reset scroll to top whenever navigating between full-screen views
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [activeReport?.id, selectedSkill?.id, showClassicsLibrary, showCrossSystem, showQiuqian]);
 
   const toggleTheme = () => {
     const nextTheme = settings.theme === "obsidian" ? "paper" : "obsidian";

@@ -299,7 +299,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
         {/* Western Astro Circular Chart (测测风格) */}
         {session.skillId === "western-astro" && Boolean((session.contextJson as any)?.natal_planets) && (
-          <AstroChartView data={session.contextJson} onLookup={handleLookupTerms} />
+          <AstroChartView data={session.contextJson} transitDate={transitDate} onLookup={handleLookupTerms} />
         )}
 
         {/* Standalone Bazi Chart */}
@@ -307,6 +307,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           <BaziChartView
             tstInfo={(session.contextJson as any).true_solar_time_info}
             bazi={(session.contextJson as any).bazi}
+            transitDate={transitDate}
             onLookup={handleLookupTerms}
           />
         )}
@@ -352,6 +353,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
                   <BaziChartView
                     tstInfo={(session.contextJson as any).true_solar_time_info}
                     bazi={(session.contextJson as any).bazi}
+                    transitDate={transitDate}
                     onLookup={handleLookupTerms}
                   />
                 ) : (

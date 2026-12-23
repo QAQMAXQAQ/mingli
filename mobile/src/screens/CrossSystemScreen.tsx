@@ -3,10 +3,16 @@ import { ArrowLeft, Check, Layers, Loader2, Sparkles, Zap } from "lucide-react";
 import { computeDailyTransitInfo } from "../components/DailyTransitBar";
 import { calculateWesternAstroOffline } from "../engines/astroEngine";
 import { calculateBaziZiweiOffline } from "../engines/baziZiweiEngine";
+import { calculateHeluoOffline } from "../engines/chinese/heluoEngine";
+import { castJinkoujueOffline } from "../engines/chinese/jinkoujueEngine";
 import { castDivinationOffline } from "../engines/divinationEngine";
 import { calculateQizhengOffline } from "../engines/qizhengEngine";
 import { drawTarotOffline } from "../engines/tarotEngine";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
+import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
+import { drawLenormandOffline } from "../engines/world/lenormandEngine";
+import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
+import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { formatChartDataChinese } from "../services/promptBuilder";
 import type { BirthProfile, ReportSession, ToneMode } from "../types";
@@ -20,6 +26,12 @@ const SYSTEMS = [
   { id: "qimen-forecast", label: "奇门遁甲", tag: "时空策断" },
   { id: "liuyao-divination", label: "六爻纳甲", tag: "即时占断" },
   { id: "tarot", label: "塔罗流日牌", tag: "直觉指引" },
+  { id: "heluo-lishu", label: "河洛理数", tag: "前后天卦" },
+  { id: "jinkoujue", label: "金口诀", tag: "四位速断" },
+  { id: "lenormand", label: "雷诺曼牌", tag: "三牌连读" },
+  { id: "numerology", label: "生命灵数", tag: "九宫流年" },
+  { id: "mayan-tzolkin", label: "玛雅历", tag: "五大神谕" },
+  { id: "human-design", label: "人类图", tag: "类型权威" },
 ];
 
 const PRESETS = [
@@ -140,6 +152,48 @@ export const CrossSystemScreen: React.FC<Props> = ({
               seed: r.seed,
               cards: r.cards,
             }),
+          });
+        } else if (sid === "heluo-lishu") {
+          const r = calculateHeluoOffline({ profile, question: q });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "河洛理数",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
+          });
+        } else if (sid === "jinkoujue") {
+          const r = castJinkoujueOffline({ question: q, cast_mode: "random" });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "大六壬金口诀",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
+          });
+        } else if (sid === "lenormand") {
+          const r = drawLenormandOffline({ question: q, spread: "three" });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "雷诺曼三牌",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
+          });
+        } else if (sid === "numerology") {
+          const r = calculateNumerologyOffline({ profile, question: q });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "生命灵数",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
+          });
+        } else if (sid === "mayan-tzolkin") {
+          const r = calculateMayanTzolkinOffline({ profile, question: q });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "玛雅 13 月亮历",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
+          });
+        } else if (sid === "human-design") {
+          const r = calculateHumanDesignOffline({ profile, question: q });
+          evidenceCards.push({
+            system_id: sid,
+            system_name: "人类图（Human Design）",
+            summary_zh: formatChartDataChinese(sid, r.contextJson),
           });
         }
       }

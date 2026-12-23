@@ -157,22 +157,32 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
         {skill.sub_options.length > 0 && (
           <div>
             <label className="block text-xs text-inkMuted mb-1.5">
-              {skill.id === "meihua-yishu" ? "起卦方式（random真随机 / time时间 / num报数 / text测字）" : "占断分类"}
+              {skill.id === "meihua-yishu" ? "起卦方式" : "占断分类"}
             </label>
             <div className="flex flex-wrap gap-2">
-              {skill.sub_options.map((opt) => (
-                <button
-                  key={opt}
-                  onClick={() => setSubOption(opt)}
-                  className={`px-3 py-1.5 rounded-xl text-xs border ${
-                    subOption === opt
-                      ? "border-gold bg-gold/15 text-gold"
-                      : "border-white/10 bg-panel text-inkMuted"
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
+              {skill.sub_options.map((opt) => {
+                const meihuaLabels: Record<string, string> = {
+                  random: "真随机起卦",
+                  time: "当前时间起卦",
+                  num: "手动报数起卦",
+                  text: "汉字测字起卦",
+                };
+                const label = skill.id === "meihua-yishu" ? meihuaLabels[opt] || opt : opt;
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSubOption(opt)}
+                    className={`px-3 py-1.5 rounded-xl text-xs border ${
+                      subOption === opt
+                        ? "border-gold bg-gold/15 text-gold font-medium"
+                        : "border-white/10 bg-panel text-inkMuted"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
