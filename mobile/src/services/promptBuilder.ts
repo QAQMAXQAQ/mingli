@@ -738,7 +738,18 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   const includeSkillQuotes = Boolean(opts.includeSkillQuotes);
 
   const terms = extractChartTerms(opts.skillId, opts.contextJson);
-  const { classics, skillQuotes } = await searchDualCitations(opts.skillId, terms);
+  const { classics, skillQuotes, fullBookExcerpts } = await searchDualCitations(opts.skillId, terms);
+
+  const fullBookBlock =
+    includeClassics && fullBookExcerpts.length > 0
+      ? fullBookExcerpts
+          .slice(0, 3)
+          .map(
+            (ex, i) =>
+              `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
+          )
+          .join("\n")
+      : "";
 
   const classicsBlock =
     includeClassics && classics.length > 0
@@ -785,7 +796,8 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   }
 
   const refSections = [
-    classicsBlock ? `【参考古籍原典】\n${classicsBlock}` : "",
+    fullBookBlock ? `【参考公版古籍全本原文（可追溯出处）】\n${fullBookBlock}` : "",
+    classicsBlock ? `【参考古籍原典精解】\n${classicsBlock}` : "",
     skillQuotesBlock ? `【参考术数条文】\n${skillQuotesBlock}` : "",
   ]
     .filter(Boolean)

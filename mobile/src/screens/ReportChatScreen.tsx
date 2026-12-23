@@ -33,6 +33,7 @@ import {
   lookupCitation,
   searchDualCitations,
   type ClassicEntry,
+  type FullBookExcerpt,
   type KnowledgeEntry,
 } from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
@@ -79,8 +80,27 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     title: string;
     classics: ClassicEntry[];
     skillQuotes: KnowledgeEntry[];
-    initialTab?: "classics" | "quotes";
+    fullBookExcerpts: FullBookExcerpt[];
+    initialTab?: "fulltext" | "classics" | "quotes";
   } | null>(null);
+  const [liveCitations, setLiveCitations] = useState<{
+    classics: ClassicEntry[];
+    fullBookExcerpts: FullBookExcerpt[];
+    skillQuotes: KnowledgeEntry[];
+  }>({ classics: [], fullBookExcerpts: [], skillQuotes: [] });
+
+  // Real-time live lookup against 21 full-text books + 47 classics whenever the chart/cast updates
+  useEffect(() => {
+    let active = true;
+    const terms = extractChartTerms(session.skillId, session.contextJson);
+    searchDualCitations(session.skillId, terms).then((res) => {
+      if (!active) return;
+      setLiveCitations(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.id, session.skillId, session.contextJson]);
 
   // Android back button closes overlays inside ReportChatScreen before leaving screen
   useBackHandler(showPromptSheet, () => setShowPromptSheet(false));
@@ -108,7 +128,12 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
   const handleLookupTerms = async (title: string, terms: string[]) => {
     const res = await searchDualCitations(session.skillId, terms);
-    setCitationModal({ title, classics: res.classics, skillQuotes: res.skillQuotes });
+    setCitationModal({
+      title,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+    });
   };
 
   const handleLookupCitationTag = async (kind: string, label: string) => {
@@ -117,7 +142,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       title: `${kind} · ${label}`,
       classics: res.classics,
       skillQuotes: res.skillQuotes,
-      initialTab: kind === "知识库" ? "quotes" : "classics",
+      fullBookExcerpts: res.fullBookExcerpts,
+      initialTab: kind === "知识库" ? "quotes" : res.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
     });
   };
 
@@ -125,9 +151,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     const terms = extractChartTerms(session.skillId, session.contextJson);
     const res = await searchDualCitations(session.skillId, terms);
     setCitationModal({
-      title: `${session.skillName} · 古籍原典与知识库出处`,
+      title: `${session.skillName} · 全本古籍与典籍出处`,
       classics: res.classics,
       skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
     });
   };
 
@@ -380,13 +407,66 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </button>
         </div>
 
+        {/* Real-Time Matched Full-Text Classical Sources Card */}
+        {(liveCitations.fullBookExcerpts.length > 0 || liveCitations.classics.length > 0) && (
+          <div className="rounded-2xl bg-panel border border-gold/30 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-gold flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5" />
+                本盘实时古籍出处（已自动检索 21 部全本与 47 部原典）
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenChartKnowledge}
+                className="text-[11px] text-gold underline shrink-0"
+              >
+                查看全部 ({liveCitations.fullBookExcerpts.length + liveCitations.classics.length})
+              </button>
+            </div>
+
+            {liveCitations.fullBookExcerpts.slice(0, 2).map((ex) => (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={handleOpenChartKnowledge}
+                className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-2.5 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-gold truncate">
+                    《{ex.bookTitle}》· {ex.chapterTitle}
+                  </span>
+                  <span className="shrink-0 px-1.5 py-0.5 rounded bg-gold/15 text-gold text-[10px]">
+                    命中 #{ex.matchedTerm}
+                  </span>
+                </div>
+                <p className="text-xs text-ink/90 font-serif line-clamp-2 leading-relaxed">「{ex.excerpt}」</p>
+              </button>
+            ))}
+
+            {liveCitations.fullBookExcerpts.length === 0 &&
+              liveCitations.classics.slice(0, 2).map((cl) => (
+                <button
+                  key={cl.id}
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-2.5 space-y-1"
+                >
+                  <div className="text-[11px] font-semibold text-gold">
+                    《{cl.book}》· {cl.chapter}
+                  </div>
+                  <p className="text-xs text-ink/90 line-clamp-2 leading-relaxed">「{cl.original_text}」</p>
+                </button>
+              ))}
+          </div>
+        )}
+
         {/* Offline Knowledge Base Lookup Entry */}
         <button
           onClick={handleOpenChartKnowledge}
           className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-panelLight/70 border border-line text-xs text-ink hover:border-gold/50"
         >
           <BookOpen className="w-3.5 h-3.5 text-gold" />
-          离线查阅本盘命中的本地知识库规则与典籍出处
+          离线查阅本盘命中的全本古籍原文、原典精解与知识库出处
         </button>
 
         {localImages.length > 0 && (
@@ -614,6 +694,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           title={citationModal.title}
           classics={citationModal.classics}
           skillQuotes={citationModal.skillQuotes}
+          fullBookExcerpts={citationModal.fullBookExcerpts}
           initialTab={citationModal.initialTab}
           onClose={() => setCitationModal(null)}
         />

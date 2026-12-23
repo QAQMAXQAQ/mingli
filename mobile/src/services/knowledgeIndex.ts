@@ -18,13 +18,61 @@ export interface ClassicEntry {
   keywords: string[];
 }
 
+export interface FullBookCatalogItem {
+  id: string;
+  title: string;
+  category: string;
+  author: string;
+  description: string;
+  chapter_count: number;
+  total_chars: number;
+}
+
+export interface FullBookExcerpt {
+  id: string;
+  bookId: string;
+  bookTitle: string;
+  author: string;
+  chapterTitle: string;
+  matchedTerm: string;
+  excerpt: string;
+}
+
 export interface DualCitationResult {
   classics: ClassicEntry[];
   skillQuotes: KnowledgeEntry[];
+  fullBookExcerpts: FullBookExcerpt[];
+}
+
+interface FullBookPayload extends FullBookCatalogItem {
+  chapters: Array<{ title: string; content: string }>;
 }
 
 let cachedIndex: KnowledgeEntry[] | null = null;
 let cachedClassics: ClassicEntry[] | null = null;
+let cachedBookCatalog: FullBookCatalogItem[] | null = null;
+const cachedBooks = new Map<string, FullBookPayload>();
+
+// 常用术数简繁对照表，用于让简体盘面关键词精准命中维基文库繁体古籍原文
+const SIMP_TO_TRAD: Record<string, string> = {
+  贵: "貴", 财: "財", 禄: "祿", 伤: "傷", 阳: "陽", 阴: "陰", 门: "門",
+  离: "離", 宫: "宮", 马: "馬", 驿: "驛", 华: "華", 盖: "蓋", 经: "經",
+  传: "傳", 断: "斷", 灵: "靈", 运: "運", 飞: "飛", 数: "數", 动: "動",
+  变: "變", 冲: "沖", 龙: "龍", 腾: "騰", 将: "將", 书: "書", 历: "曆",
+  择: "擇", 杀: "殺", 煞: "煞", 绝: "絕", 养: "養", 临: "臨", 岁: "歲",
+  时: "時", 节: "節", 气: "氣", 虚: "虛", 实: "實", 荣: "榮", 亲: "親",
+  坏: "壞", 业: "業", 鸾: "鸞", 孤: "孤", 寡: "寡", 败: "敗", 错: "錯",
+  开: "開", 惊: "驚", 伤官: "傷官", 偏财: "偏財", 正财: "正財", 劫财: "劫財",
+  食神: "食神", 偏印: "偏印", 正印: "正印", 七杀: "七殺", 正官: "正官",
+};
+
+function toTraditionalVariant(term: string): string {
+  if (SIMP_TO_TRAD[term]) return SIMP_TO_TRAD[term];
+  return term
+    .split("")
+    .map((ch) => SIMP_TO_TRAD[ch] || ch)
+    .join("");
+}
 
 export async function loadKnowledgeIndex(): Promise<KnowledgeEntry[]> {
   if (cachedIndex) return cachedIndex;
@@ -52,6 +100,35 @@ export async function loadClassicsDb(): Promise<ClassicEntry[]> {
   }
 }
 
+export async function loadFullBookCatalog(): Promise<FullBookCatalogItem[]> {
+  if (cachedBookCatalog) return cachedBookCatalog;
+  try {
+    const resp = await fetch("./books/catalog.json");
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    cachedBookCatalog = Array.isArray(data) ? data : [];
+    return cachedBookCatalog;
+  } catch {
+    return [];
+  }
+}
+
+async function loadSingleBook(bookId: string): Promise<FullBookPayload | null> {
+  if (cachedBooks.has(bookId)) return cachedBooks.get(bookId)!;
+  try {
+    const resp = await fetch(`./books/${bookId}.json`);
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as FullBookPayload;
+    if (data && Array.isArray(data.chapters)) {
+      cachedBooks.set(bookId, data);
+      return data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "bazi") return ["bazi"];
   if (skillId === "ziwei") return ["ziwei"];
@@ -69,13 +146,139 @@ function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "dayan-yijing" || skillId === "lianshan-yi" || skillId === "heluo-lishu") return ["yijing"];
   if (skillId === "jinkoujue") return ["daliuren"];
   if (skillId === "xuankong-feixing" || skillId === "zeri-huangli") return ["qimen", "yijing"];
-  if (skillId === "lingqijing") return ["yijing"];
+  if (skillId === "lingqijing") return ["lingqijing", "yijing"];
   if (skillId === "xiuyao-hehun") return ["qizheng"];
   if (["lenormand", "runes", "geomancy"].includes(skillId)) return ["tarot"];
   if (["numerology", "mayan-tzolkin", "human-design"].includes(skillId)) return ["western"];
   if (skillId.startsWith("vedic")) return ["vedic"];
   if (skillId === "cross-system") return ["bazi", "ziwei", "qizheng", "western", "vedic", "qimen", "liuyao"];
   return ["yijing"];
+}
+
+function mapSkillToBookIds(skillId: string, catalog: FullBookCatalogItem[]): string[] {
+  const explicit: Record<string, string[]> = {
+    bazi: ["ditiansui", "qiongtongbaojian", "sanmingtonghui", "yuanhaiziping", "shenfengtongkao"],
+    ziwei: ["ziweiquanshu"],
+    "bazi-ziwei": ["ditiansui", "ziweiquanshu", "qiongtongbaojian"],
+    "qimen-forecast": ["yanbodiaosou", "qimentongzong"],
+    "xuankong-feixing": ["zangshu", "qimentongzong"],
+    "liuyao-divination": ["zengshanbuyi", "zhouyi"],
+    "meihua-yishu": ["meihuayishu", "zhouyi"],
+    "liuren-skill": ["daliurenzhinan"],
+    jinkoujue: ["daliurenzhinan", "yuxiaji"],
+    "xiaoliuren-divination": ["yuxiaji"],
+    "taiyi-skill": ["taiyijinjing"],
+    "dayan-yijing": ["zhouyi"],
+    "lianshan-yi": ["zhouyi"],
+    "heluo-lishu": ["heluolishu", "zhouyi"],
+    lingqijing: ["lingqijing", "zhouyi"],
+    "zeri-huangli": ["xiejibianfang", "yuxiaji"],
+    "qizheng-siyu": ["guolaoxingzong", "xiuyaojing"],
+    "xiuyao-hehun": ["xiuyaojing", "guolaoxingzong"],
+    "tenpai-kanxiang": ["bingjian"],
+  };
+
+  const available = new Set(catalog.map((b) => b.id));
+  if (explicit[skillId]) {
+    const filtered = explicit[skillId].filter((id) => available.has(id));
+    if (filtered.length > 0) return filtered.slice(0, 3);
+  }
+  const cats = new Set(mapSkillToClassicCategories(skillId));
+  const matched = catalog.filter((b) => cats.has(b.category)).map((b) => b.id);
+  return (matched.length > 0 ? matched : ["zhouyi"]).slice(0, 3);
+}
+
+export async function searchFullBooks(
+  skillId: string,
+  terms: string[],
+  topK = 5
+): Promise<FullBookExcerpt[]> {
+  const catalog = await loadFullBookCatalog();
+  if (catalog.length === 0) return [];
+
+  const targetIds = mapSkillToBookIds(skillId, catalog);
+  const books = (await Promise.all(targetIds.map((id) => loadSingleBook(id)))).filter(
+    (b): b is FullBookPayload => Boolean(b)
+  );
+  if (books.length === 0) return [];
+
+  // Build search term pairs: original + traditional variant
+  const termPairs = Array.from(
+    new Set(
+      terms
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 2 && /[\u4e00-\u9fff]/.test(t))
+    )
+  )
+    .slice(0, 10)
+    .map((orig) => ({
+      orig,
+      variants: Array.from(new Set([orig, toTraditionalVariant(orig)])),
+    }));
+
+  const results: FullBookExcerpt[] = [];
+  const seenKeys = new Set<string>();
+
+  for (const book of books) {
+    let bookHits = 0;
+    for (const ch of book.chapters) {
+      if (results.length >= topK || bookHits >= 2) break;
+      const clean = ch.content.replace(/__TOC__|__NOTOC__/g, "").replace(/\s+/g, " ").trim();
+      if (clean.length < 30) continue;
+
+      for (const tp of termPairs) {
+        let hitIdx = -1;
+        let hitStr = tp.orig;
+        for (const v of tp.variants) {
+          const idx = clean.indexOf(v);
+          if (idx >= 0) {
+            hitIdx = idx;
+            hitStr = v;
+            break;
+          }
+        }
+        if (hitIdx >= 0) {
+          const dedupKey = `${book.id}:${ch.title}:${tp.orig}`;
+          if (seenKeys.has(dedupKey)) continue;
+          seenKeys.add(dedupKey);
+
+          const start = Math.max(0, hitIdx - 45);
+          const end = Math.min(clean.length, hitIdx + hitStr.length + 145);
+          const prefix = start > 0 ? "…" : "";
+          const suffix = end < clean.length ? "…" : "";
+          results.push({
+            id: `${book.id}_${results.length}_${hitIdx}`,
+            bookId: book.id,
+            bookTitle: book.title,
+            author: book.author,
+            chapterTitle: ch.title,
+            matchedTerm: tp.orig,
+            excerpt: `${prefix}${clean.slice(start, end).trim()}${suffix}`,
+          });
+          bookHits += 1;
+          break;
+        }
+      }
+    }
+  }
+
+  // If no exact keyword hit (e.g. Western terms), return opening classical reference from top book
+  if (results.length === 0 && books[0]?.chapters[0]) {
+    const b = books[0];
+    const ch = b.chapters[0];
+    const clean = ch.content.replace(/__TOC__|__NOTOC__/g, "").replace(/\s+/g, " ").trim();
+    results.push({
+      id: `${b.id}_lead`,
+      bookId: b.id,
+      bookTitle: b.title,
+      author: b.author,
+      chapterTitle: ch.title,
+      matchedTerm: "本门母本原典",
+      excerpt: `${clean.slice(0, 200).trim()}…`,
+    });
+  }
+
+  return results.slice(0, topK);
 }
 
 export async function searchClassics(skillId: string, terms: string[], topK = 6): Promise<ClassicEntry[]> {
@@ -102,7 +305,6 @@ export async function searchClassics(skillId: string, terms: string[], topK = 6)
   return hits.length > 0 ? hits : target.slice(0, Math.min(3, topK));
 }
 
-/** Prefer Chinese-rich skill quotes so copied prompts stay cleanly in Chinese. */
 function chineseRatio(text: string): number {
   const zh = (text.match(/[\u4e00-\u9fff]/g) || []).length;
   return text.length > 0 ? zh / text.length : 0;
@@ -118,7 +320,6 @@ export async function searchKnowledge(
   const pool = index.filter((e) => e.skill_id === skillId);
   const targetPool = pool.length > 0 ? pool : index;
 
-  // Prefer entries that actually have Chinese prose
   const zhPool = targetPool.filter((e) => chineseRatio(e.content) >= 0.18);
   const activePool = zhPool.length > 0 ? zhPool : targetPool;
 
@@ -147,11 +348,12 @@ export async function searchDualCitations(
   skillId: string,
   terms: string[]
 ): Promise<DualCitationResult> {
-  const [classics, skillQuotes] = await Promise.all([
+  const [classics, skillQuotes, fullBookExcerpts] = await Promise.all([
     searchClassics(skillId, terms, 6),
     searchKnowledge(skillId, terms, 5),
+    searchFullBooks(skillId, terms, 5),
   ]);
-  return { classics, skillQuotes };
+  return { classics, skillQuotes, fullBookExcerpts };
 }
 
 export async function lookupCitation(
@@ -159,7 +361,7 @@ export async function lookupCitation(
   fallbackSkillId = "bazi-ziwei"
 ): Promise<DualCitationResult> {
   const cleaned = citationRaw
-    .replace(/^\[?(?:古籍|知识库|出处)[:：]?\s*/i, "")
+    .replace(/^\[?(?:古籍|知识库|出处|古籍原文)[:：]?\s*/i, "")
     .replace(/\]$/, "")
     .trim();
   const terms = cleaned.split(/[§/·\s]+/).map((s) => s.trim()).filter(Boolean);
@@ -172,8 +374,11 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
 
   if (anyCtx?.bazi) {
     const p = anyCtx.bazi.pillars || {};
+    if (anyCtx.bazi.day_master) terms.push(`${anyCtx.bazi.day_master}木`, `${anyCtx.bazi.day_master}火`, anyCtx.bazi.day_master);
     ["year", "month", "day", "hour"].forEach((k) => {
-      if (p[k]?.shi_shen_gan) terms.push(p[k].shi_shen_gan);
+      if (p[k]?.shi_shen_gan && p[k].shi_shen_gan !== "元男" && p[k].shi_shen_gan !== "元女") {
+        terms.push(p[k].shi_shen_gan);
+      }
       if (p[k]?.gan_zhi) terms.push(p[k].gan_zhi);
     });
     if (Array.isArray(anyCtx.bazi.relations)) terms.push(...anyCtx.bazi.relations.slice(0, 4));
@@ -185,26 +390,42 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
       if (m.mutagen) terms.push(m.mutagen);
     });
   }
-  if (anyCtx?.original_hexagram) terms.push(anyCtx.original_hexagram);
-  if (anyCtx?.changed_hexagram) terms.push(anyCtx.changed_hexagram);
+  if (Array.isArray(anyCtx?.natal_planets)) {
+    anyCtx.natal_planets.slice(0, 5).forEach((pl: any) => {
+      if (pl.name) terms.push(pl.name);
+      if (pl.sign) terms.push(pl.sign);
+    });
+  }
+  if (Array.isArray(anyCtx?.palaces) && skillId === "qimen-forecast") {
+    anyCtx.palaces.slice(0, 4).forEach((pal: any) => {
+      if (pal.men) terms.push(pal.men);
+      if (pal.xing) terms.push(pal.xing);
+      if (pal.shen) terms.push(pal.shen);
+    });
+  }
+  if (anyCtx?.original_hexagram) terms.push(anyCtx.original_hexagram.replace(/卦$/, ""), anyCtx.original_hexagram);
+  if (anyCtx?.changed_hexagram) terms.push(anyCtx.changed_hexagram.replace(/卦$/, ""));
   if (anyCtx?.original) terms.push(anyCtx.original);
   if (anyCtx?.dun) terms.push(anyCtx.dun);
   if (anyCtx?.final?.name) terms.push(anyCtx.final.name);
   if (Array.isArray(anyCtx?.cards)) {
     anyCtx.cards.slice(0, 5).forEach((c: any) => {
       if (c.name_zh) terms.push(c.name_zh);
+      if (c.name) terms.push(c.name);
       if (c.card) terms.push(c.card);
     });
   }
   if (anyCtx?.chart_a?.lagna_ascendant?.sign) terms.push(anyCtx.chart_a.lagna_ascendant.sign);
   if (anyCtx?.chart_a?.planets?.moon?.nakshatra) terms.push(anyCtx.chart_a.planets.moon.nakshatra);
-  if (anyCtx?.hex_name) terms.push(anyCtx.hex_name);
-  if (anyCtx?.pre_hex?.name) terms.push(anyCtx.pre_hex.name);
-  if (anyCtx?.pattern) terms.push(anyCtx.pattern);
-  if (anyCtx?.relation?.type) terms.push(anyCtx.relation.type);
+  if (anyCtx?.hex_name) terms.push(anyCtx.hex_name.replace(/卦$/, ""), anyCtx.hex_name);
+  if (anyCtx?.pre_hex?.name) terms.push(anyCtx.pre_hex.name.slice(0, 2), anyCtx.pre_hex.name);
+  if (anyCtx?.pattern) terms.push(anyCtx.pattern.split("（")[0]);
+  if (anyCtx?.relation?.type) terms.push(anyCtx.relation.type.slice(0, 2));
+  if (anyCtx?.person_a?.mansion) terms.push(anyCtx.person_a.mansion);
+  if (anyCtx?.event_type) terms.push(anyCtx.event_type);
   if (anyCtx?.kin_title) terms.push(anyCtx.kin_title);
   if (anyCtx?.energy_type) terms.push(anyCtx.energy_type);
 
   if (terms.length === 0) terms.push(skillId);
-  return Array.from(new Set(terms)).slice(0, 12);
+  return Array.from(new Set(terms.filter(Boolean))).slice(0, 12);
 }

@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
-import type { ClassicEntry, KnowledgeEntry } from "../services/knowledgeIndex";
+import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, ScrollText, X } from "lucide-react";
+import type { ClassicEntry, FullBookExcerpt, KnowledgeEntry } from "../services/knowledgeIndex";
 
 interface Props {
   title: string;
   classics: ClassicEntry[];
   skillQuotes: KnowledgeEntry[];
-  initialTab?: "classics" | "quotes";
+  fullBookExcerpts?: FullBookExcerpt[];
+  initialTab?: "fulltext" | "classics" | "quotes";
   onClose: () => void;
 }
 
@@ -16,23 +17,23 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   title,
   classics,
   skillQuotes,
+  fullBookExcerpts = [],
   initialTab,
   onClose,
 }) => {
-  const [tab, setTab] = useState<"classics" | "quotes">(
-    initialTab || (classics.length > 0 ? "classics" : "quotes")
+  const [tab, setTab] = useState<"fulltext" | "classics" | "quotes">(
+    initialTab || (fullBookExcerpts.length > 0 ? "fulltext" : classics.length > 0 ? "classics" : "quotes")
   );
   const [expandedId, setExpandedId] = useState<string>(skillQuotes[0]?.id || "");
   const [copiedId, setCopiedId] = useState<string>("");
 
-  const copyClassic = async (c: ClassicEntry) => {
-    const text = `[古籍: ${c.book}·${c.chapter}]\n原文：「${c.original_text}」\n解析：${c.explanation}`;
+  const copyRaw = async (text: string, id: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
       // ignore
     }
-    setCopiedId(c.id);
+    setCopiedId(id);
     setTimeout(() => setCopiedId(""), 1500);
   };
 
@@ -55,33 +56,77 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Dual Tabs: 古典原典 / 知识库原话 */}
-        <div className="grid grid-cols-2 gap-1.5 mb-3">
+        {/* Triple Tabs: 全本古籍原文 / 古典原典精解 / 知识库原话 */}
+        <div className="grid grid-cols-3 gap-1.5 mb-3">
+          <button
+            type="button"
+            onClick={() => setTab("fulltext")}
+            className={`py-2 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 border ${
+              tab === "fulltext" ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
+            }`}
+          >
+            <ScrollText className="w-3.5 h-3.5 shrink-0" />
+            全本原文 ({fullBookExcerpts.length})
+          </button>
           <button
             type="button"
             onClick={() => setTab("classics")}
-            className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border ${
+            className={`py-2 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 border ${
               tab === "classics" ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
             }`}
           >
-            <BookMarked className="w-3.5 h-3.5" />
-            古典原典 ({classics.length})
+            <BookMarked className="w-3.5 h-3.5 shrink-0" />
+            原典精解 ({classics.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("quotes")}
-            className={`py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 border ${
+            className={`py-2 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1 border ${
               tab === "quotes" ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            知识库原话 ({skillQuotes.length})
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            知识库 ({skillQuotes.length})
           </button>
         </div>
 
-        {tab === "classics" ? (
+        {tab === "fulltext" ? (
+          fullBookExcerpts.length === 0 ? (
+            <div className="py-10 text-center text-xs text-inkMuted">当前词条在 21 部公版全本古籍中暂无直接命中段落。</div>
+          ) : (
+            <div className="space-y-3">
+              {fullBookExcerpts.map((ex) => (
+                <div key={ex.id} className="rounded-xl bg-obsidian border border-line p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-gold truncate">
+                        《{ex.bookTitle}》· {ex.chapterTitle}
+                      </div>
+                      <div className="text-[10px] text-inkMuted mt-0.5">
+                        {ex.author} · 命中词：<span className="text-gold font-medium">#{ex.matchedTerm}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyRaw(`[古籍原文出处: 《${ex.bookTitle}》· ${ex.chapterTitle}]\n「${ex.excerpt}」`, ex.id)
+                      }
+                      className="shrink-0 flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
+                    >
+                      {copiedId === ex.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
+                      {copiedId === ex.id ? "已复制" : "复制"}
+                    </button>
+                  </div>
+                  <blockquote className="border-l-2 border-gold pl-2.5 text-xs text-ink leading-relaxed font-serif">
+                    「{ex.excerpt}」
+                  </blockquote>
+                </div>
+              ))}
+            </div>
+          )
+        ) : tab === "classics" ? (
           classics.length === 0 ? (
-            <div className="py-10 text-center text-xs text-inkMuted">当前词条暂无匹配的古籍原典。</div>
+            <div className="py-10 text-center text-xs text-inkMuted">当前词条暂无匹配的古籍原典精解。</div>
           ) : (
             <div className="space-y-3">
               {classics.map((c) => (
@@ -92,7 +137,9 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => copyClassic(c)}
+                      onClick={() =>
+                        copyRaw(`[古籍: ${c.book}·${c.chapter}]\n原文：「${c.original_text}」\n解析：${c.explanation}`, c.id)
+                      }
                       className="flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
                     >
                       {copiedId === c.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
