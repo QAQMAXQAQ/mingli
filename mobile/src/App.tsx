@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   Camera,
   ChevronRight,
   Compass,
@@ -29,6 +30,7 @@ import {
 } from "./storage";
 import { CastScreen } from "./screens/CastScreen";
 import { ChartFormScreen } from "./screens/ChartFormScreen";
+import { ClassicsLibraryScreen } from "./screens/ClassicsLibraryScreen";
 import { CrossSystemScreen } from "./screens/CrossSystemScreen";
 import { KanxiangScreen } from "./screens/KanxiangScreen";
 import { QiuqianScreen } from "./screens/QiuqianScreen";
@@ -87,6 +89,7 @@ export function App() {
   const [selectedSkill, setSelectedSkill] = useState<SkillMeta | null>(null);
   const [showQiuqian, setShowQiuqian] = useState(false);
   const [showCrossSystem, setShowCrossSystem] = useState(false);
+  const [showClassicsLibrary, setShowClassicsLibrary] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -97,6 +100,7 @@ export function App() {
   useBackHandler(Boolean(selectedSkill), () => setSelectedSkill(null));
   useBackHandler(showQiuqian, () => setShowQiuqian(false));
   useBackHandler(showCrossSystem, () => setShowCrossSystem(false));
+  useBackHandler(showClassicsLibrary, () => setShowClassicsLibrary(false));
   useBackHandler(Boolean(activeReport), () => setActiveReport(null));
   useBackHandler(showHistory, () => setShowHistory(false));
   useBackHandler(Boolean(modalTab), () => setModalTab(null));
@@ -169,6 +173,10 @@ export function App() {
         onBack={() => setActiveReport(null)}
       />
     );
+  }
+
+  if (showClassicsLibrary) {
+    return <ClassicsLibraryScreen onBack={() => setShowClassicsLibrary(false)} />;
   }
 
   if (showCrossSystem) {
@@ -336,13 +344,25 @@ export function App() {
             </button>
           </div>
 
-          <button
-            onClick={() => setShowCrossSystem(true)}
-            className="group relative w-full py-3 px-4 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
-          >
-            <span>⚡ 跨术数多盘联动合参（汇总成一大段总话）</span>
-            <ChevronRight className="w-4 h-4 text-gold shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              onClick={() => setShowCrossSystem(true)}
+              className="group relative w-full py-3 px-3 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
+            >
+              <span className="truncate">⚡ 多盘联动合参</span>
+              <ChevronRight className="w-4 h-4 text-gold shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
+            </button>
+            <button
+              onClick={() => setShowClassicsLibrary(true)}
+              className="group relative w-full py-3 px-3 rounded-2xl bg-panelLight border border-gold/40 text-ink font-semibold text-xs flex items-center justify-between btn-press hover:border-gold"
+            >
+              <span className="flex items-center gap-1.5 truncate">
+                <BookOpen className="w-3.5 h-3.5 text-gold shrink-0" />
+                古籍藏书阁
+              </span>
+              <ChevronRight className="w-4 h-4 text-gold shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
+            </button>
+          </div>
         </div>
 
         {/* Gentle prompt if no API key configured yet (offline still works 100%) */}
