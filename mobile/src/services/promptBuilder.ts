@@ -207,6 +207,102 @@ const SKILL_ROLE_CONFIG: Record<string, { role: string; format: string[] }> = {
       "3. 性格倾向、事业人际适配与养护建议",
     ],
   },
+  jinkoujue: {
+    role: "你是精通大六壬金口诀的资深策断分析师，熟读《大六壬金口诀》，专精人元、贵神、将神、地分四位生克、用爻取象与应期速断。",
+    format: [
+      "1. 四位课体总断与用爻定性",
+      "2. 人元/贵神/将神/地分五行生克与主客关系拆解",
+      "3. 应期节点与务实行动建议",
+    ],
+  },
+  "xuankong-feixing": {
+    role: "你是精通玄空飞星风水的资深堪舆分析师，熟读《沈氏玄空学》《玄空秘旨》，专精二十四山坐向、三盘飞星（运/山/向）格局与流年飞星吉凶调理。",
+    format: [
+      "1. 宅运坐向与飞星大格局定性（旺山旺向 / 双星会向 / 上山下水等）",
+      "2. 重点宫位拆解（财位、文昌位、门房灶及流年五黄/二黑方位）",
+      "3. 可落地的居家/办公空间布局与化煞建议",
+    ],
+  },
+  lingqijing: {
+    role: "你是精通东方朔《灵棋经》的资深古占分析师，专精十二灵棋上中下三才卦象、吉凶等级与古韵签诗义理推演。",
+    format: [
+      "1. 灵棋卦象与签诗核心总断",
+      "2. 天时（上棋）、人和（中棋）、地利（下棋）三层势能解析",
+      "3. 所问事项进退策略与时机提示",
+    ],
+  },
+  "heluo-lishu": {
+    role: "你是精通陈抟、邵雍《河洛理数》的资深易数命理师，专精天地数成卦、先天命卦、元堂动爻、后天命卦与流年卦爻辞推演。",
+    format: [
+      "1. 先天命卦与元堂动爻格局总论",
+      "2. 后天命卦转型趋势与人生分阶段走势",
+      "3. 当年流年卦解析与现实行动指引",
+    ],
+  },
+  "xiuyao-hehun": {
+    role: "你是精通《文殊师利菩萨及诸仙所说吉凶时日善恶宿曜经》的资深合婚分析师，专精二十七宿本命宿性格、荣亲/友衰/安坏/危成/业胎/命之星与近中远距离互动规律。",
+    format: [
+      "1. 双方本命宿特质与核心需求剖析",
+      "2. 宿曜关系（距离与主客角色）深度互动解读",
+      "3. 感情/合作中的核心雷区与长久相处锦囊",
+    ],
+  },
+  "zeri-huangli": {
+    role: "你是精通传统择吉通书（董公择日、建除十二神、黄黑道与二十八宿）的资深择日师，擅长结合所办事项筛选最稳妥的黄道吉日与吉时。",
+    format: [
+      "1. 首选与备选吉日深度对比（说明何日最契合所办事项）",
+      "2. 冲煞生肖、煞方与当日禁忌提醒",
+      "3. 推荐吉时与仪式落地注意事项",
+    ],
+  },
+  lenormand: {
+    role: "你是精通 36 张古典雷诺曼牌（Lenormand）的资深解牌师，擅长「相邻牌串联成句」、中心牌定调与现实事件精准推演。",
+    format: [
+      "1. 牌阵整体吉凶基调与中心核心主题",
+      "2. 相邻牌串联成句解读（事件脉络与人物动向）",
+      "3. 近期现实应对策略与关键提醒",
+    ],
+  },
+  runes: {
+    role: "你是精通北欧 24 古弗萨克卢恩符文（Elder Futhark）的资深神谕分析师，熟知三大符文家族能量与正逆位象征。",
+    format: [
+      "1. 符阵整体能量流向与家族主题",
+      "2. 逐枚符文正逆位深度解析",
+      "3. 当下破局行动指引与内在觉察建议",
+    ],
+  },
+  geomancy: {
+    role: "你是精通中世纪欧洲古典地占术（Geomancy）的资深占卜师，专精 16 符象元素行星属性与 15 位盾牌盘（四母、两证人、法官、调解人）严密逻辑推演。",
+    format: [
+      "1. 法官与调解人核心终断（成败定性与转机）",
+      "2. 右证人（问卜方）与左证人（所问事）态势拆解",
+      "3. 四母根源与现实行动建议",
+    ],
+  },
+  numerology: {
+    role: "你是精通毕达哥拉斯生命灵数的资深分析师，专精主命数、大师数（11/22/33）、天赋数、3×3 九宫格连线、空缺数补能与九年流年周期。",
+    format: [
+      "1. 主命数与天赋数核心人格蓝图",
+      "2. 九宫格连线优势与空缺数字成长课题",
+      "3. 当年个人流年数走势与行动节奏建议",
+    ],
+  },
+  "mayan-tzolkin": {
+    role: "你是精通玛雅 13 月亮历（Tzolk'in 260 Kin）的资深星系印记解读师，专精太阳图腾、银河调性、生命波符与五大神谕十字能量整合。",
+    format: [
+      "1. 主印记与银河调性核心天赋解读",
+      "2. 五大神谕（指引/支持/挑战/隐藏推动）能量联动",
+      "3. 生命波符使命与现实落地建议",
+    ],
+  },
+  "human-design": {
+    role: "你是精通人类图（Human Design）的资深分析师，专精五大能量类型、人生策略、内在权威、人生角色、太阳/地球闸门与九大能量中心去制约指南。",
+    format: [
+      "1. 能量类型、策略与内在权威决策指南",
+      "2. 人生角色与四大核心太阳/地球闸门天赋解析",
+      "3. 已定义中心优势与开放中心防消耗（去制约）建议",
+    ],
+  },
 };
 
 function buildRoleAndFormatHeader(skillId: string, skillName: string, tone: ToneMode): string {
@@ -510,6 +606,123 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
           .join("；")}`
       );
     }
+    return lines.join("\n");
+  }
+
+  if (skillId === "jinkoujue" && Array.isArray(c?.four_positions)) {
+    lines.push("├大六壬金口诀立课");
+    lines.push(`│ ├起课信息：${c.time || "-"}（四柱：${c.sizhu || "-"} · ${c.source || "-"}）`);
+    lines.push(`│ ├月将贵人：${c.yue_jiang || "-"} · ${c.gui_ren_mode || "-"}`);
+    lines.push(`│ ├课体用爻：${c.yong_yao || "-"}`);
+    c.four_positions.forEach((p: any) => {
+      lines.push(`│ ├${p.position}：${p.symbol}（${p.element} · ${p.role}）`);
+    });
+    if (Array.isArray(c.relations)) {
+      lines.push(`│ └四位生克：${c.relations.join("；")}`);
+    }
+    return lines.join("\n");
+  }
+
+  if (skillId === "xuankong-feixing" && Array.isArray(c?.palaces)) {
+    lines.push("├玄空飞星九宫排盘");
+    lines.push(`│ ├宅运坐向：${c.chart_title || "-"}（${c.sitting_mountain || ""} / ${c.facing_mountain || ""}）`);
+    lines.push(`│ ├飞星格局：${c.pattern || "-"}（${c.year || ""}流年：${c.annual_center || ""}）`);
+    c.palaces.forEach((p: any, idx: number) => {
+      const mark = idx === c.palaces.length - 1 ? "│ └" : "│ ├";
+      lines.push(`${mark}${p.palace}(${p.direction})：山星${p.mountain_star} / 向星${p.facing_star} / 运星${p.base_star} / 流年${p.annual_name}`);
+    });
+    return lines.join("\n");
+  }
+
+  if (skillId === "lingqijing" && c?.hex_name) {
+    lines.push("├东方朔《灵棋经》投棋结果");
+    lines.push(`│ ├所获卦象：第 ${c.hex_index} 象 · ${c.hex_name}（${c.grade} · ${c.code}）`);
+    lines.push(`│ ├古韵签诗：${c.verse || "-"}`);
+    lines.push(`│ └象意简断：${c.meaning || "-"}`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "heluo-lishu" && c?.pre_hex) {
+    lines.push("├河洛理数命卦");
+    lines.push(`│ ├命主四柱：${c.profile_name}（${c.gender} · ${c.sizhu}）`);
+    lines.push(`│ ├天地之数：天数 ${c.tian_sum} ｜ 地数 ${c.di_sum}`);
+    lines.push(`│ ├先天命卦：${c.pre_hex.name}（管运 ${c.pre_hex.total_years} 岁 · 元堂：${c.yuan_tang_yao}）`);
+    lines.push(`│ ├后天命卦：${c.post_hex.name}`);
+    lines.push(`│ └${c.target_year}流年卦：${c.annual_hex.name}（虚岁 ${c.nominal_age} · ${c.active_stage}）`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "xiuyao-hehun" && c?.relation) {
+    lines.push("├二十八宿宿曜合婚");
+    lines.push(`│ ├甲方：${c.person_a.name}（农历${c.person_a.lunar_date} · ${c.person_a.mansion}）`);
+    lines.push(`│ ├乙方：${c.person_b.name}（农历${c.person_b.lunar_date} · ${c.person_b.mansion}）`);
+    lines.push(`│ ├宿曜关系：${c.relation.type}（${c.relation.distance} · 契合度 ${c.relation.score}/100）`);
+    lines.push(`│ └关系总断：${c.relation.summary}`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "zeri-huangli" && Array.isArray(c?.top_days)) {
+    lines.push(`├传统择日（${c.event_type} · ${c.date_range}）`);
+    c.top_days.forEach((d: any, idx: number) => {
+      const mark = idx === c.top_days.length - 1 ? "│ └" : "│ ├";
+      lines.push(`${mark}${d.date}(${d.weekday} · 农历${d.lunar})：${d.zhixing} · ${d.tianshen}(${d.tianshen_type}) · ${d.xiu} · ${d.chong_sha} · 评分${d.score}`);
+    });
+    return lines.join("\n");
+  }
+
+  if (skillId === "lenormand" && Array.isArray(c?.cards)) {
+    lines.push(`├雷诺曼牌（${c.spread}）`);
+    lines.push(`│ ├整体基调：${c.overall_mood}`);
+    c.cards.forEach((card: any, idx: number) => {
+      const mark = idx === c.cards.length - 1 ? "│ └" : "│ ├";
+      lines.push(`${mark}${card.position}：${card.num}.${card.name}（${card.polarity} · ${card.keywords}）`);
+    });
+    return lines.join("\n");
+  }
+
+  if (skillId === "runes" && Array.isArray(c?.runes)) {
+    lines.push(`├北欧卢恩符文（${c.spread}）`);
+    c.runes.forEach((r: any, idx: number) => {
+      const mark = idx === c.runes.length - 1 ? "│ └" : "│ ├";
+      lines.push(`${mark}${r.position}：${r.glyph} ${r.zh}（${r.orientation} · ${r.meaning}）`);
+    });
+    return lines.join("\n");
+  }
+
+  if (skillId === "geomancy" && c?.shield) {
+    const s = c.shield;
+    lines.push("├中世纪地占术（15 位盾牌盘）");
+    lines.push(`│ ├右证人：${s.right_witness.zh}（${s.right_witness.polarity} · ${s.right_witness.meaning}）`);
+    lines.push(`│ ├左证人：${s.left_witness.zh}（${s.left_witness.polarity} · ${s.left_witness.meaning}）`);
+    lines.push(`│ ├法官终断：${s.judge.zh}（${s.judge.polarity} · ${s.judge.meaning}）`);
+    lines.push(`│ └调解人：${s.reconciler.zh}（${s.reconciler.polarity} · ${s.reconciler.meaning}）`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "numerology" && c?.primary_title) {
+    lines.push("├生命灵数（毕达哥拉斯九宫格）");
+    lines.push(`│ ├主命数：${c.primary_title}（天赋数：${c.talent_numbers}）`);
+    lines.push(`│ ├九宫连线：${(c.active_lines || []).map((l: any) => l.name).join("、") || "无完整连线"}`);
+    lines.push(`│ ├空缺数字：${(c.missing_numbers || []).join("、") || "无"}`);
+    lines.push(`│ └${c.target_year}流年：${c.personal_year_theme}`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "mayan-tzolkin" && c?.oracle) {
+    const o = c.oracle;
+    lines.push("├玛雅 13 月亮历（260 Kin）");
+    lines.push(`│ ├星系印记：${c.kin_title}（${c.wavespell}）`);
+    lines.push(`│ ├指引/支持：${o.guide.label} / ${o.support.label}`);
+    lines.push(`│ └挑战/隐藏：${o.challenge.label} / ${o.hidden.label}`);
+    return lines.join("\n");
+  }
+
+  if (skillId === "human-design" && c?.gates) {
+    lines.push("├人类图（Human Design）");
+    lines.push(`│ ├类型与策略：${c.energy_type} · ${c.strategy} · ${c.authority}`);
+    lines.push(`│ ├人生角色：${c.life_profile} · ${c.incarnation_cross}`);
+    lines.push(`│ ├四大核心闸门：意识太阳${c.gates.personality_sun.code} / 意识地球${c.gates.personality_earth.code} / 设计太阳${c.gates.design_sun.code} / 设计地球${c.gates.design_earth.code}`);
+    lines.push(`│ └已定义中心：${(c.defined_centers || []).join("、") || "全部开放"}`);
     return lines.join("\n");
   }
 

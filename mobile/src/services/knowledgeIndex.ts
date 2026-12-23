@@ -66,7 +66,13 @@ function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "liuren-skill") return ["daliuren"];
   if (skillId === "xiaoliuren-divination") return ["xiaoliuren"];
   if (skillId === "taiyi-skill") return ["taiyi"];
-  if (skillId === "dayan-yijing" || skillId === "lianshan-yi") return ["yijing"];
+  if (skillId === "dayan-yijing" || skillId === "lianshan-yi" || skillId === "heluo-lishu") return ["yijing"];
+  if (skillId === "jinkoujue") return ["daliuren"];
+  if (skillId === "xuankong-feixing" || skillId === "zeri-huangli") return ["qimen", "yijing"];
+  if (skillId === "lingqijing") return ["yijing"];
+  if (skillId === "xiuyao-hehun") return ["qizheng"];
+  if (["lenormand", "runes", "geomancy"].includes(skillId)) return ["tarot"];
+  if (["numerology", "mayan-tzolkin", "human-design"].includes(skillId)) return ["western"];
   if (skillId.startsWith("vedic")) return ["vedic"];
   if (skillId === "cross-system") return ["bazi", "ziwei", "qizheng", "western", "vedic", "qimen", "liuyao"];
   return ["yijing"];
@@ -192,6 +198,12 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
   }
   if (anyCtx?.chart_a?.lagna_ascendant?.sign) terms.push(anyCtx.chart_a.lagna_ascendant.sign);
   if (anyCtx?.chart_a?.planets?.moon?.nakshatra) terms.push(anyCtx.chart_a.planets.moon.nakshatra);
+  if (anyCtx?.hex_name) terms.push(anyCtx.hex_name);
+  if (anyCtx?.pre_hex?.name) terms.push(anyCtx.pre_hex.name);
+  if (anyCtx?.pattern) terms.push(anyCtx.pattern);
+  if (anyCtx?.relation?.type) terms.push(anyCtx.relation.type);
+  if (anyCtx?.kin_title) terms.push(anyCtx.kin_title);
+  if (anyCtx?.energy_type) terms.push(anyCtx.energy_type);
 
   if (terms.length === 0) terms.push(skillId);
   return Array.from(new Set(terms)).slice(0, 12);

@@ -3,9 +3,9 @@ export type ToneMode = "balanced" | "brutal_honest" | "academic_cited";
 export interface SkillMeta {
   id: string;
   name: string;
-  category: "chart" | "divination" | "vedic" | "tarot" | "kanxiang";
+  category: "chart" | "divination" | "eastern_new" | "world_oracle" | "vedic" | "tarot" | "kanxiang";
   category_label: string;
-  ui_template: "chart" | "divination" | "vedic" | "tarot" | "kanxiang";
+  ui_template: "chart" | "divination" | "new_system" | "vedic" | "tarot" | "kanxiang";
   description: string;
   form_fields: string[];
   sub_options: string[];

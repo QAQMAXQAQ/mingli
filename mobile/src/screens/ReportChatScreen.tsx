@@ -23,6 +23,7 @@ import { PromptExportSheet } from "../components/PromptExportSheet";
 import { AstroChartView } from "../components/charts/AstroChartView";
 import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
+import { NEW_SYSTEM_IDS, NewSystemChartView } from "../components/charts/NewSystemChartView";
 import { QimenGridView } from "../components/charts/QimenGridView";
 import { QizhengChartView } from "../components/charts/QizhengChartView";
 import { VedicChartView } from "../components/charts/VedicChartView";
@@ -343,6 +344,14 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
         {session.skillId === "liuyao-divination" && Boolean((session.contextJson as any)?.yao_rows) && (
           <LiuyaoChartView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
+
+        {NEW_SYSTEM_IDS.has(session.skillId) && (
+          <NewSystemChartView
+            skillId={session.skillId}
+            data={session.contextJson}
+            onLookup={handleLookupTerms}
+          />
         )}
 
         {/* Triple Action Bar: Copy Core Summary + Copy AI Prompt + Direct AI Interpret */}

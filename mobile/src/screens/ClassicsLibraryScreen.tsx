@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   BookOpen,
   Check,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Eye,
   EyeOff,
+  Loader2,
   Search,
   Type,
   X,
@@ -16,6 +18,26 @@ import { useBackHandler } from "../utils/backHandler";
 
 interface Props {
   onBack: () => void;
+}
+
+interface FullBookMeta {
+  id: string;
+  title: string;
+  category: string;
+  author: string;
+  description: string;
+  chapter_count: number;
+  total_chars: number;
+}
+
+interface FullBookChapter {
+  title: string;
+  content: string;
+}
+
+interface FullBookData extends FullBookMeta {
+  source?: string;
+  chapters: FullBookChapter[];
 }
 
 const CATEGORY_META: Record<string, { label: string; color: string }> = {
@@ -29,6 +51,7 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
   xiaoliuren: { label: "小六壬", color: "text-[#2e7d47] border-[#2e7d47]/35 bg-[#2e7d47]/10" },
   taiyi: { label: "太乙神数", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
   yijing: { label: "周易古易", color: "text-[#a67532] border-[#a67532]/35 bg-[#a67532]/10" },
+  lingqijing: { label: "灵棋古占", color: "text-[#b85a3a] border-[#b85a3a]/35 bg-[#b85a3a]/10" },
   qizheng: { label: "七政四余", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
   western: { label: "西洋占星", color: "text-[#2665a8] border-[#2665a8]/35 bg-[#2665a8]/10" },
   vedic: { label: "印度吠陀", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
@@ -38,8 +61,42 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
 
 const CATEGORY_ORDER = [
   "all", "bazi", "ziwei", "qimen", "liuyao", "meihua", "daliuren",
-  "xiaoliuren", "taiyi", "yijing", "qizheng", "western", "vedic", "tarot", "kanxiang",
+  "xiaoliuren", "taiyi", "yijing", "lingqijing", "qizheng", "western", "vedic", "tarot", "kanxiang",
 ];
+
+const PAGE_CHAR_LIMIT = 2400;
+
+function cleanBookText(raw: string): string {
+  return raw
+    .replace(/__TOC__/g, "")
+    .replace(/__NOTOC__/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function paginateText(text: string, limit = PAGE_CHAR_LIMIT): string[] {
+  const cleaned = cleanBookText(text);
+  if (cleaned.length <= limit) return [cleaned];
+
+  const paragraphs = cleaned.split(/\n+/);
+  const pages: string[] = [];
+  let buf = "";
+
+  for (const para of paragraphs) {
+    if (buf.length + para.length + 2 > limit && buf.length > 0) {
+      pages.push(buf.trim());
+      buf = para;
+    } else {
+      buf = buf ? `${buf}\n\n${para}` : para;
+    }
+    while (buf.length > limit + 400) {
+      pages.push(buf.slice(0, limit).trim());
+      buf = buf.slice(limit).trim();
+    }
+  }
+  if (buf.trim()) pages.push(buf.trim());
+  return pages.length > 0 ? pages : [cleaned];
+}
 
 interface BookGroup {
   book: string;
@@ -48,47 +105,102 @@ interface BookGroup {
 }
 
 export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
+  const [libraryTab, setLibraryTab] = useState<"fulltext" | "digest">("fulltext");
+
+  // Full-text books state
+  const [fullCatalog, setFullCatalog] = useState<FullBookMeta[]>([]);
+  const [loadingFull, setLoadingFull] = useState(true);
+  const [activeFullBook, setActiveFullBook] = useState<FullBookData | null>(null);
+  const [loadingBookId, setLoadingBookId] = useState<string | null>(null);
+  const [chapterIdx, setChapterIdx] = useState(0);
+  const [pageIdx, setPageIdx] = useState(0);
+
+  // Digest (47 books / 129 entries) state
   const [entries, setEntries] = useState<ClassicEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingDigest, setLoadingDigest] = useState(true);
   const [category, setCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [selectedBook, setSelectedBook] = useState<BookGroup | null>(null);
+  const [selectedDigestBook, setSelectedDigestBook] = useState<BookGroup | null>(null);
   const [fontSize, setFontSize] = useState<"sm" | "md" | "lg">("md");
   const [showExplanation, setShowExplanation] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    fetch("./books/catalog.json")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (!active) return;
+        setFullCatalog(Array.isArray(list) ? list : []);
+        setLoadingFull(false);
+      })
+      .catch(() => {
+        if (active) setLoadingFull(false);
+      });
+
     loadClassicsDb().then((list) => {
       if (!active) return;
       setEntries(list);
-      setLoading(false);
+      setLoadingDigest(false);
     });
     return () => {
       active = false;
     };
   }, []);
 
-  // Android back button closes book reader before leaving bookshelf
-  useBackHandler(Boolean(selectedBook), () => setSelectedBook(null));
+  useBackHandler(Boolean(activeFullBook), () => setActiveFullBook(null));
+  useBackHandler(Boolean(selectedDigestBook), () => setSelectedDigestBook(null));
 
-  const allBooks = useMemo<BookGroup[]>(() => {
+  const openFullBook = async (meta: FullBookMeta) => {
+    setLoadingBookId(meta.id);
+    try {
+      const resp = await fetch(`./books/${meta.id}.json`);
+      if (!resp.ok) throw new Error("加载古籍失败");
+      const data = (await resp.json()) as FullBookData;
+      setActiveFullBook(data);
+      setChapterIdx(0);
+      setPageIdx(0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch {
+      // ignore
+    } finally {
+      setLoadingBookId(null);
+    }
+  };
+
+  const fullBookPages = useMemo(() => {
+    if (!activeFullBook) return [];
+    const ch = activeFullBook.chapters[chapterIdx];
+    return ch ? paginateText(ch.content) : [];
+  }, [activeFullBook, chapterIdx]);
+
+  const filteredFullBooks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return fullCatalog.filter((b) => {
+      if (category !== "all" && b.category !== category) return false;
+      if (!q) return true;
+      return (
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q) ||
+        b.description.toLowerCase().includes(q)
+      );
+    });
+  }, [fullCatalog, category, search]);
+
+  const allDigestBooks = useMemo<BookGroup[]>(() => {
     const map = new Map<string, BookGroup>();
     for (const item of entries) {
       const key = `${item.category}::${item.book}`;
       const existing = map.get(key);
-      if (existing) {
-        existing.entries.push(item);
-      } else {
-        map.set(key, { book: item.book, category: item.category, entries: [item] });
-      }
+      if (existing) existing.entries.push(item);
+      else map.set(key, { book: item.book, category: item.category, entries: [item] });
     }
     return Array.from(map.values()).sort((a, b) => b.entries.length - a.entries.length);
   }, [entries]);
 
-  const filteredBooks = useMemo(() => {
+  const filteredDigestBooks = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return allBooks.filter((group) => {
+    return allDigestBooks.filter((group) => {
       if (category !== "all" && group.category !== category) return false;
       if (!q) return true;
       if (group.book.toLowerCase().includes(q)) return true;
@@ -100,10 +212,9 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
           e.keywords.some((k) => k.toLowerCase().includes(q))
       );
     });
-  }, [allBooks, category, search]);
+  }, [allDigestBooks, category, search]);
 
-  const handleCopyEntry = async (entry: ClassicEntry) => {
-    const text = `《${entry.book}·${entry.chapter}》\n【原文】${entry.original_text}\n【白话】${entry.explanation}`;
+  const copyText = async (text: string, id: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -114,8 +225,8 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
       document.execCommand("copy");
       document.body.removeChild(ta);
     }
-    setCopiedId(entry.id);
-    setTimeout(() => setCopiedId((prev) => (prev === entry.id ? null : prev)), 1800);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
   };
 
   const cycleFontSize = () => {
@@ -124,28 +235,41 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
 
   const textSizeClass =
     fontSize === "lg" ? "text-base leading-8" : fontSize === "sm" ? "text-xs leading-6" : "text-sm leading-7";
-
   const expSizeClass =
     fontSize === "lg" ? "text-sm leading-7" : fontSize === "sm" ? "text-[11px] leading-5" : "text-xs leading-6";
 
-  // Dedicated Book Reader View
-  if (selectedBook) {
-    const catInfo = CATEGORY_META[selectedBook.category] || CATEGORY_META.all;
+  // 1. Full-Text Paginated Book Reader View
+  if (activeFullBook) {
+    const ch = activeFullBook.chapters[chapterIdx];
+    const currentPageText = fullBookPages[pageIdx] || "";
+    const totalPages = fullBookPages.length;
+
+    const goPage = (nextPage: number) => {
+      setPageIdx(nextPage);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const goChapter = (nextCh: number) => {
+      setChapterIdx(nextCh);
+      setPageIdx(0);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
     return (
-      <div className="min-h-screen bg-obsidian text-ink pb-14 animate-page-enter">
+      <div className="min-h-screen bg-obsidian text-ink pb-20 animate-page-enter">
         <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
-                onClick={() => setSelectedBook(null)}
+                onClick={() => setActiveFullBook(null)}
                 className="p-1.5 rounded-lg bg-panel border border-line text-ink shrink-0 btn-press"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
               <div className="min-w-0">
-                <h1 className="text-sm font-bold text-ink truncate">《{selectedBook.book}》</h1>
-                <p className="text-[11px] text-inkMuted">
-                  {catInfo.label} · 共收录 {selectedBook.entries.length} 篇核心原典
+                <h1 className="text-sm font-bold text-ink truncate">《{activeFullBook.title}》</h1>
+                <p className="text-[11px] text-inkMuted truncate">
+                  {activeFullBook.author} · 共 {activeFullBook.total_chars.toLocaleString()} 字
                 </p>
               </div>
             </div>
@@ -154,7 +278,110 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
                 type="button"
                 onClick={cycleFontSize}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-[11px] text-ink btn-press"
-                title="切换字号"
+              >
+                <Type className="w-3.5 h-3.5 text-gold" />
+                {fontSize === "sm" ? "小" : fontSize === "lg" ? "大" : "中"}
+              </button>
+              <button
+                type="button"
+                onClick={() => copyText(`《${activeFullBook.title} · ${ch?.title || ""}》\n${currentPageText}`, "full_page")}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-[11px] text-gold btn-press"
+              >
+                {copiedId === "full_page" ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedId === "full_page" ? "已复制" : "复制本页"}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="max-w-2xl mx-auto p-4 space-y-4">
+          {activeFullBook.chapters.length > 1 && (
+            <div className="rounded-2xl bg-panel border border-line p-3 flex items-center justify-between gap-2">
+              <span className="text-xs text-gold font-medium shrink-0">选择章节</span>
+              <select
+                value={chapterIdx}
+                onChange={(e) => goChapter(Number(e.target.value))}
+                className="flex-1 rounded-xl bg-obsidian border border-line px-3 py-1.5 text-xs text-ink outline-none focus:border-gold"
+              >
+                {activeFullBook.chapters.map((c, idx) => (
+                  <option key={idx} value={idx}>
+                    第 {idx + 1} 卷/章：{c.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <article className="rounded-2xl bg-panel border border-line p-4 sm:p-6 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-line pb-2.5">
+              <h2 className="text-sm font-bold text-gold">{ch?.title || activeFullBook.title}</h2>
+              <span className="text-[11px] text-inkMuted">
+                第 {pageIdx + 1} / {totalPages} 页
+              </span>
+            </div>
+            <div className={`${textSizeClass} font-serif text-ink whitespace-pre-wrap tracking-wide`}>
+              {currentPageText}
+            </div>
+          </article>
+
+          {/* Pagination Footer */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={pageIdx === 0 && chapterIdx === 0}
+              onClick={() => {
+                if (pageIdx > 0) goPage(pageIdx - 1);
+                else if (chapterIdx > 0) goChapter(chapterIdx - 1);
+              }}
+              className="flex-1 py-3 rounded-2xl bg-panel border border-line text-xs font-semibold text-ink flex items-center justify-center gap-1 disabled:opacity-40 btn-press"
+            >
+              <ChevronLeft className="w-4 h-4 text-gold" />
+              {pageIdx > 0 ? "上一页" : "上一章"}
+            </button>
+            <button
+              type="button"
+              disabled={pageIdx >= totalPages - 1 && chapterIdx >= activeFullBook.chapters.length - 1}
+              onClick={() => {
+                if (pageIdx < totalPages - 1) goPage(pageIdx + 1);
+                else if (chapterIdx < activeFullBook.chapters.length - 1) goChapter(chapterIdx + 1);
+              }}
+              className="flex-1 py-3 rounded-2xl bg-gold text-btnInk text-xs font-bold flex items-center justify-center gap-1 disabled:opacity-40 btn-press"
+            >
+              {pageIdx < totalPages - 1 ? "下一页" : "下一章"}
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // 2. Digest Book Reader View (47 books / 129 entries)
+  if (selectedDigestBook) {
+    const catInfo = CATEGORY_META[selectedDigestBook.category] || CATEGORY_META.all;
+    return (
+      <div className="min-h-screen bg-obsidian text-ink pb-14 animate-page-enter">
+        <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                onClick={() => setSelectedDigestBook(null)}
+                className="p-1.5 rounded-lg bg-panel border border-line text-ink shrink-0 btn-press"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-sm font-bold text-ink truncate">《{selectedDigestBook.book}》</h1>
+                <p className="text-[11px] text-inkMuted">
+                  {catInfo.label} · 共收录 {selectedDigestBook.entries.length} 篇核心原典
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={cycleFontSize}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-[11px] text-ink btn-press"
               >
                 <Type className="w-3.5 h-3.5 text-gold" />
                 {fontSize === "sm" ? "小字" : fontSize === "lg" ? "大字" : "中字"}
@@ -163,9 +390,7 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
                 type="button"
                 onClick={() => setShowExplanation((v) => !v)}
                 className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] btn-press ${
-                  showExplanation
-                    ? "bg-gold/15 border-gold/40 text-gold font-medium"
-                    : "bg-panel border-line text-inkMuted"
+                  showExplanation ? "bg-gold/15 border-gold/40 text-gold font-medium" : "bg-panel border-line text-inkMuted"
                 }`}
               >
                 {showExplanation ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -176,31 +401,8 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
         </header>
 
         <main className="max-w-2xl mx-auto p-4 space-y-4">
-          {/* Chapter quick jump bar */}
-          {selectedBook.entries.length > 1 && (
-            <div className="rounded-2xl bg-panel border border-line p-3 space-y-2">
-              <div className="text-[11px] font-medium text-gold">目录速览</div>
-              <div className="flex flex-wrap gap-1.5">
-                {selectedBook.entries.map((entry, idx) => (
-                  <a
-                    key={entry.id}
-                    href={`#chapter-${entry.id}`}
-                    className="px-2.5 py-1 rounded-lg bg-obsidian border border-line text-[11px] text-ink hover:border-gold/50"
-                  >
-                    {idx + 1}. {entry.chapter}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Reading chapters */}
-          {selectedBook.entries.map((entry, idx) => (
-            <article
-              key={entry.id}
-              id={`chapter-${entry.id}`}
-              className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3 shadow-sm scroll-mt-20"
-            >
+          {selectedDigestBook.entries.map((entry, idx) => (
+            <article key={entry.id} className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3 shadow-sm">
               <div className="flex items-start justify-between gap-2 border-b border-line/70 pb-2.5">
                 <div>
                   <span className="text-[10px] font-mono text-gold">第 {idx + 1} 篇</span>
@@ -208,49 +410,22 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleCopyEntry(entry)}
-                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-obsidian border border-line text-[11px] text-inkMuted hover:text-gold hover:border-gold/40 btn-press"
+                  onClick={() =>
+                    copyText(`《${entry.book}·${entry.chapter}》\n【原文】${entry.original_text}\n【白话】${entry.explanation}`, entry.id)
+                  }
+                  className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-obsidian border border-line text-[11px] text-inkMuted hover:text-gold btn-press"
                 >
-                  {copiedId === entry.id ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[#2e7d47]" />
-                      <span className="text-[#2e7d47]">已复制</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-gold" />
-                      <span>复制</span>
-                    </>
-                  )}
+                  {copiedId === entry.id ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <Copy className="w-3.5 h-3.5 text-gold" />}
+                  {copiedId === entry.id ? "已复制" : "复制"}
                 </button>
               </div>
-
-              {/* Classical Quote Block */}
               <div className="rounded-xl bg-obsidian/80 border-l-4 border-gold px-3.5 py-3">
-                <p className={`${textSizeClass} font-serif text-ink tracking-wide`}>
-                  「{entry.original_text}」
-                </p>
+                <p className={`${textSizeClass} font-serif text-ink tracking-wide`}>「{entry.original_text}」</p>
               </div>
-
-              {/* Plain Chinese Explanation */}
               {showExplanation && (
                 <div className="space-y-1">
                   <div className="text-[11px] font-semibold text-gold">白话精解</div>
                   <p className={`${expSizeClass} text-inkMuted`}>{entry.explanation}</p>
-                </div>
-              )}
-
-              {/* Keywords */}
-              {entry.keywords.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {entry.keywords.map((kw) => (
-                    <span
-                      key={kw}
-                      className="px-2 py-0.5 rounded-md bg-panelLight border border-line text-[10px] text-inkMuted"
-                    >
-                      #{kw}
-                    </span>
-                  ))}
                 </div>
               )}
             </article>
@@ -260,7 +435,9 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
     );
   }
 
-  // Bookshelf View
+  const totalFullChars = fullCatalog.reduce((acc, b) => acc + b.total_chars, 0);
+
+  // 3. Bookshelf View with Two Tabs
   return (
     <div className="min-h-screen bg-obsidian text-ink pb-14 animate-page-enter">
       <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
@@ -275,7 +452,7 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
                 古籍藏书阁
               </h1>
               <p className="text-[11px] text-inkMuted">
-                离线典籍库 · 共 {allBooks.length} 部经典 · {entries.length} 篇原典精解
+                公版全本 {fullCatalog.length} 部（{(totalFullChars / 10000).toFixed(1)} 万字）· 精解 {allDigestBooks.length} 部
               </p>
             </div>
           </div>
@@ -283,13 +460,35 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
       </header>
 
       <main className="max-w-2xl mx-auto p-4 space-y-4">
+        {/* Top Segmented Switch */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => { setLibraryTab("fulltext"); setCategory("all"); }}
+            className={`py-2.5 rounded-2xl text-xs font-bold border btn-press ${
+              libraryTab === "fulltext" ? "bg-gold text-btnInk border-gold shadow-sm" : "bg-panel text-inkMuted border-line"
+            }`}
+          >
+            公版古籍全本 ({fullCatalog.length}部)
+          </button>
+          <button
+            type="button"
+            onClick={() => { setLibraryTab("digest"); setCategory("all"); }}
+            className={`py-2.5 rounded-2xl text-xs font-bold border btn-press ${
+              libraryTab === "digest" ? "bg-gold text-btnInk border-gold shadow-sm" : "bg-panel text-inkMuted border-line"
+            }`}
+          >
+            原典精解 ({allDigestBooks.length}部)
+          </button>
+        </div>
+
         {/* Search Input */}
         <div className="relative">
           <Search className="w-4 h-4 text-inkMuted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索书名、篇目、原典句或关键词（如：病药、冰鉴、烟波、用神）"
+            placeholder="搜索书名、作者、篇目或原典关键词（如：滴天髓、周易、灵棋、果老）"
             className="w-full rounded-2xl bg-panel border border-line pl-10 pr-9 py-3 text-sm text-ink outline-none focus:border-gold shadow-sm"
           />
           {search && (
@@ -309,18 +508,21 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
             const meta = CATEGORY_META[catKey];
             const active = category === catKey;
             const count =
-              catKey === "all"
-                ? allBooks.length
-                : allBooks.filter((b) => b.category === catKey).length;
+              libraryTab === "fulltext"
+                ? catKey === "all"
+                  ? fullCatalog.length
+                  : fullCatalog.filter((b) => b.category === catKey).length
+                : catKey === "all"
+                ? allDigestBooks.length
+                : allDigestBooks.filter((b) => b.category === catKey).length;
+            if (catKey !== "all" && count === 0) return null;
             return (
               <button
                 key={catKey}
                 type="button"
                 onClick={() => setCategory(catKey)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border btn-press ${
-                  active
-                    ? "bg-gold text-btnInk border-gold shadow-sm"
-                    : "bg-panel text-inkMuted border-line hover:border-gold/40"
+                  active ? "bg-gold text-btnInk border-gold shadow-sm" : "bg-panel text-inkMuted border-line hover:border-gold/40"
                 }`}
               >
                 {meta.label} ({count})
@@ -329,23 +531,71 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
           })}
         </div>
 
-        {/* Books Grid */}
-        {loading ? (
-          <div className="text-center py-16 text-xs text-inkMuted">正在加载离线藏书…</div>
-        ) : filteredBooks.length === 0 ? (
+        {/* Full-Text Bookshelf */}
+        {libraryTab === "fulltext" ? (
+          loadingFull ? (
+            <div className="text-center py-16 text-xs text-inkMuted">正在加载离线全本古籍目录…</div>
+          ) : filteredFullBooks.length === 0 ? (
+            <div className="rounded-2xl bg-panel border border-line p-8 text-center text-xs text-inkMuted">
+              未找到匹配的公版全本古籍。
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {filteredFullBooks.map((book) => {
+                const catInfo = CATEGORY_META[book.category] || CATEGORY_META.all;
+                const isOpening = loadingBookId === book.id;
+                return (
+                  <button
+                    key={book.id}
+                    type="button"
+                    disabled={isOpening}
+                    onClick={() => openFullBook(book)}
+                    className="group text-left rounded-2xl bg-panel border border-line hover:border-gold/60 p-4 shadow-sm flex flex-col justify-between gap-2.5 transition btn-press relative overflow-hidden"
+                  >
+                    <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-gold via-gold/40 to-transparent" />
+                    <div className="pl-1.5 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${catInfo.color}`}>
+                          {catInfo.label}
+                        </span>
+                        <span className="text-[11px] text-gold font-medium">
+                          {(book.total_chars / 10000).toFixed(1)} 万字
+                        </span>
+                      </div>
+                      <h2 className="text-base font-bold text-ink group-hover:text-gold transition">
+                        《{book.title}》
+                      </h2>
+                      <div className="text-[11px] text-inkMuted">{book.author}</div>
+                      <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">{book.description}</p>
+                    </div>
+                    <div className="pl-1.5 flex items-center justify-between text-[11px] text-gold pt-1 border-t border-line/60">
+                      <span>共 {book.chapter_count} 卷/章 · 全文离线</span>
+                      <span className="flex items-center gap-1 font-medium">
+                        {isOpening ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "开卷阅读"}
+                        {!isOpening && <ChevronRight className="w-3.5 h-3.5" />}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        ) : loadingDigest ? (
+          <div className="text-center py-16 text-xs text-inkMuted">正在加载离线原典精解…</div>
+        ) : filteredDigestBooks.length === 0 ? (
           <div className="rounded-2xl bg-panel border border-line p-8 text-center text-xs text-inkMuted">
-            未找到匹配的典籍或原典词条，换个关键词试试。
+            未找到匹配的典籍或原典词条。
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {filteredBooks.map((group) => {
+            {filteredDigestBooks.map((group) => {
               const catInfo = CATEGORY_META[group.category] || CATEGORY_META.all;
               const preview = group.entries[0]?.original_text || "";
               return (
                 <button
                   key={`${group.category}::${group.book}`}
                   type="button"
-                  onClick={() => setSelectedBook(group)}
+                  onClick={() => setSelectedDigestBook(group)}
                   className="group text-left rounded-2xl bg-panel border border-line hover:border-gold/60 p-4 shadow-sm flex flex-col justify-between gap-2.5 transition btn-press relative overflow-hidden"
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-gold/80 via-gold/40 to-transparent" />
@@ -359,14 +609,10 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
                     <h2 className="text-base font-bold text-ink group-hover:text-gold transition">
                       《{group.book}》
                     </h2>
-                    <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">
-                      「{preview}」
-                    </p>
+                    <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">「{preview}」</p>
                   </div>
                   <div className="pl-1.5 flex items-center justify-between text-[11px] text-gold pt-1 border-t border-line/60">
-                    <span className="truncate">
-                      含：{group.entries.slice(0, 2).map((e) => e.chapter).join(" / ")}
-                    </span>
+                    <span className="truncate">含：{group.entries.slice(0, 2).map((e) => e.chapter).join(" / ")}</span>
                     <span className="flex items-center gap-0.5 shrink-0 font-medium">
                       阅读 <ChevronRight className="w-3.5 h-3.5" />
                     </span>

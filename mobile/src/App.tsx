@@ -4,6 +4,8 @@ import {
   Camera,
   ChevronRight,
   Compass,
+  Flame,
+  Globe,
   History,
   KeyRound,
   Moon,
@@ -33,6 +35,7 @@ import { ChartFormScreen } from "./screens/ChartFormScreen";
 import { ClassicsLibraryScreen } from "./screens/ClassicsLibraryScreen";
 import { CrossSystemScreen } from "./screens/CrossSystemScreen";
 import { KanxiangScreen } from "./screens/KanxiangScreen";
+import { NewSystemsScreen } from "./screens/NewSystemsScreen";
 import { QiuqianScreen } from "./screens/QiuqianScreen";
 import { ReportChatScreen } from "./screens/ReportChatScreen";
 import { SettingsModal } from "./screens/SettingsModal";
@@ -44,6 +47,8 @@ import { exitAndroidApp, initAndroidBackButton, useBackHandler } from "./utils/b
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   chart: <Stars className="w-4 h-4" />,
   divination: <Compass className="w-4 h-4" />,
+  eastern_new: <Flame className="w-4 h-4" />,
+  world_oracle: <Globe className="w-4 h-4" />,
   vedic: <Sparkles className="w-4 h-4" />,
   tarot: <Sparkles className="w-4 h-4" />,
   kanxiang: <Camera className="w-4 h-4" />,
@@ -66,6 +71,18 @@ const SKILL_GLYPHS: Record<string, { glyph: string; tint: string }> = {
   "lianshan-yi": { glyph: "艮", tint: "from-[#2e7d47]/20 to-[#a67532]/20 text-[#2e7d47] border-[#2e7d47]/30" },
   "tarot": { glyph: "✦", tint: "from-[#7a3e9d]/20 to-[#d4b483]/25 text-[#7a3e9d] border-[#7a3e9d]/30" },
   "tenpai-kanxiang": { glyph: "相", tint: "from-[#b85a3a]/20 to-[#a67532]/20 text-[#b85a3a] border-[#b85a3a]/30" },
+  "jinkoujue": { glyph: "金", tint: "from-[#c9921a]/20 to-[#b85a3a]/20 text-[#c9921a] border-[#c9921a]/30" },
+  "xuankong-feixing": { glyph: "玄", tint: "from-[#2e7d47]/20 to-[#2665a8]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "lingqijing": { glyph: "棋", tint: "from-[#b85a3a]/20 to-[#d4b483]/20 text-[#b85a3a] border-[#b85a3a]/30" },
+  "heluo-lishu": { glyph: "洛", tint: "from-[#2665a8]/20 to-[#d4b483]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "xiuyao-hehun": { glyph: "宿", tint: "from-[#c83e37]/20 to-[#7a3e9d]/20 text-[#c83e37] border-[#c83e37]/30" },
+  "zeri-huangli": { glyph: "吉", tint: "from-[#c9921a]/20 to-[#c83e37]/20 text-[#c9921a] border-[#c9921a]/30" },
+  "lenormand": { glyph: "♣", tint: "from-[#7a3e9d]/20 to-[#2665a8]/20 text-[#7a3e9d] border-[#7a3e9d]/30" },
+  "runes": { glyph: "ᚠ", tint: "from-[#2665a8]/20 to-[#a67532]/20 text-[#2665a8] border-[#2665a8]/30" },
+  "geomancy": { glyph: "⛨", tint: "from-[#a67532]/20 to-[#b85a3a]/20 text-[#a67532] border-[#a67532]/30" },
+  "numerology": { glyph: "⑨", tint: "from-[#2e7d47]/20 to-[#7a3e9d]/20 text-[#2e7d47] border-[#2e7d47]/30" },
+  "mayan-tzolkin": { glyph: "☀", tint: "from-[#c9921a]/20 to-[#2e7d47]/20 text-[#c9921a] border-[#c9921a]/30" },
+  "human-design": { glyph: "◈", tint: "from-[#7a3e9d]/20 to-[#b85a3a]/20 text-[#7a3e9d] border-[#7a3e9d]/30" },
 };
 
 function getSkillBadge(skill: SkillMeta) {
@@ -244,6 +261,18 @@ export function App() {
       return (
         <TarotScreen
           skill={selectedSkill}
+          defaultTone={settings.defaultTone}
+          onBack={() => setSelectedSkill(null)}
+          onComplete={handleReportReady}
+        />
+      );
+    }
+    if (selectedSkill.ui_template === "new_system") {
+      return (
+        <NewSystemsScreen
+          skill={selectedSkill}
+          profile={activeProfile}
+          profiles={profiles}
           defaultTone={settings.defaultTone}
           onBack={() => setSelectedSkill(null)}
           onComplete={handleReportReady}
