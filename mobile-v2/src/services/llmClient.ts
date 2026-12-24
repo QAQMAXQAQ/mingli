@@ -163,7 +163,11 @@ export async function sendFollowupDirect(params: {
   tone: ToneMode;
 }): Promise<string> {
   const s = loadSettings();
-  const sysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
+  const baseSysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
+  const sysPrompt =
+    s.language === "zh-TW"
+      ? `${baseSysPrompt}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫回覆。`
+      : baseSysPrompt;
   const histText = params.history
     .slice(-10)
     .map((m) => `${m.role === "user" ? "用户" : "命理师"}：${m.content}`)
@@ -208,7 +212,11 @@ export async function analyzeKanxiangDirect(params: {
       ? "kanxiang-tixiang"
       : "kanxiang-palm";
 
-  const sysPrompt = await loadSkillSystemPrompt("tenpai-kanxiang", params.tone, refKey);
+  const baseSysPrompt = await loadSkillSystemPrompt("tenpai-kanxiang", params.tone, refKey);
+  const sysPrompt =
+    s.language === "zh-TW"
+      ? `${baseSysPrompt}\n\n【輸出語言要求】JSON 中的 label、detail、retake_advice、report_markdown 全部使用規範繁體中文撰寫。`
+      : baseSysPrompt;
   const instruction = [
     `分析类型：${params.type}`,
     `图片数量：${params.imagesBase64.length}`,
@@ -261,7 +269,11 @@ export async function analyzeVedicImageDirect(params: {
   tone: ToneMode;
 }): Promise<string> {
   const s = loadSettings();
-  const sysPrompt = await loadSkillSystemPrompt("vedic-reader", params.tone);
+  const baseSysPrompt = await loadSkillSystemPrompt("vedic-reader", params.tone);
+  const sysPrompt =
+    s.language === "zh-TW"
+      ? `${baseSysPrompt}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫完整解讀。`
+      : baseSysPrompt;
   const text = `用户需求：${params.question}\n请提取该吠陀星盘截图中的上升、行星落座、星宿、D1/D9 与大运信息并给出结构化中文解读。`;
 
   if (s.visionApiKey.trim() && s.visionBaseUrl.trim() && s.visionModel.trim()) {

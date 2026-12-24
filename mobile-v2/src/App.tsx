@@ -43,6 +43,7 @@ import { TarotScreen } from "./screens/TarotScreen";
 import { VedicPrashnaScreen } from "./screens/VedicPrashnaScreen";
 import type { AppSettings, BirthProfile, ReportSession, SkillMeta } from "./types";
 import { exitAndroidApp, initAndroidBackButton, useBackHandler } from "./utils/backHandler";
+import { applyDocumentScript } from "./utils/i18nScript";
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   chart: <Stars className="w-4 h-4" />,
@@ -157,9 +158,18 @@ export function App() {
     document.documentElement.setAttribute("data-theme", settings.theme || "paper");
   }, [settings.theme]);
 
+  useEffect(() => {
+    applyDocumentScript(settings.language || "zh-CN");
+  }, [settings.language]);
+
   const toggleTheme = () => {
     const nextTheme = settings.theme === "obsidian" ? "paper" : "obsidian";
     handleSaveSettings({ ...settings, theme: nextTheme });
+  };
+
+  const toggleLanguage = () => {
+    const nextLang = settings.language === "zh-TW" ? "zh-CN" : "zh-TW";
+    handleSaveSettings({ ...settings, language: nextLang });
   };
 
   const handleSaveSettings = (next: AppSettings) => {
@@ -328,6 +338,16 @@ export function App() {
             >
               <User className="w-3.5 h-3.5 text-gold shrink-0" />
               <span className="hidden min-[360px]:inline max-w-[56px] sm:max-w-[76px] truncate">{activeProfile.name}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              data-no-i18n="true"
+              aria-label="切换简体中文或繁體中文"
+              className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-xs font-cn-serif font-bold text-gold hover:border-gold btn-press"
+              title={settings.language === "zh-TW" ? "切換為簡體中文" : "切换为繁體中文"}
+            >
+              {settings.language === "zh-TW" ? "简" : "繁"}
             </button>
             <button
               type="button"

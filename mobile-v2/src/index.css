@@ -61,6 +61,17 @@
   font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
 }
 
+/* 繁体中文（海外/港台）优先正体字形栈 */
+[data-locale="zh-TW"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Hiragino Sans CNS", "PingFang SC", sans-serif;
+}
+[data-locale="zh-TW"] .font-cn-serif,
+[data-locale="zh-TW"] .markdown-body h1,
+[data-locale="zh-TW"] .markdown-body h2,
+[data-locale="zh-TW"] .markdown-body h3 {
+  font-family: "Songti TC", "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "Songti SC", Georgia, serif;
+}
+
 /* 移动端安全区适配 */
 .safe-top {
   padding-top: max(0.75rem, env(safe-area-inset-top));

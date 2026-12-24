@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Wifi, X } from "luc
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
 import { testLlmConnection } from "../services/llmClient";
 import { LLM_PRESETS } from "../storage";
-import type { AppSettings, BirthProfile, ToneMode } from "../types";
+import type { AppSettings, BirthProfile, ScriptLocale, ToneMode } from "../types";
 
 interface Props {
   initialTab?: "settings" | "profiles";
@@ -36,6 +36,7 @@ export const SettingsModal: React.FC<Props> = ({
   const [visionModel, setVisionModel] = useState(settings.visionModel);
 
   const [defaultTone, setDefaultTone] = useState<ToneMode>(settings.defaultTone);
+  const [language, setLanguage] = useState<ScriptLocale>(settings.language || "zh-CN");
   const [statusMsg, setStatusMsg] = useState("");
   const [testing, setTesting] = useState(false);
 
@@ -52,8 +53,9 @@ export const SettingsModal: React.FC<Props> = ({
     use_true_solar_time: true,
   });
 
-  const buildSettings = (): AppSettings => ({
+  const buildSettings = (overrideLang?: ScriptLocale): AppSettings => ({
     theme: settings.theme || "paper",
+    language: overrideLang ?? language,
     llmProvider,
     llmBaseUrl: llmBaseUrl.trim() || "https://api.deepseek.com/v1",
     llmApiKey: llmApiKey.trim(),
@@ -258,6 +260,40 @@ export const SettingsModal: React.FC<Props> = ({
                   </div>
                 </div>
               )}
+            </div>
+
+            <div>
+              <label className="block text-xs text-inkMuted mb-1.5">界面与解读语言（支持海外/港台繁体）</label>
+              <div className="grid grid-cols-2 gap-2" data-no-i18n="true">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLanguage("zh-CN");
+                    onSaveSettings(buildSettings("zh-CN"));
+                  }}
+                  className={`min-h-[40px] py-2 rounded-xl text-xs border btn-press ${
+                    language === "zh-CN"
+                      ? "border-gold bg-gold/15 text-gold font-semibold"
+                      : "border-line bg-obsidian text-inkMuted hover:text-ink"
+                  }`}
+                >
+                  简体中文
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLanguage("zh-TW");
+                    onSaveSettings(buildSettings("zh-TW"));
+                  }}
+                  className={`min-h-[40px] py-2 rounded-xl text-xs border btn-press ${
+                    language === "zh-TW"
+                      ? "border-gold bg-gold/15 text-gold font-semibold"
+                      : "border-line bg-obsidian text-inkMuted hover:text-ink"
+                  }`}
+                >
+                  繁體中文（海外/港台）
+                </button>
+              </div>
             </div>
 
             <div>

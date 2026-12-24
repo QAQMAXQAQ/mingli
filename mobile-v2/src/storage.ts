@@ -1,4 +1,5 @@
 import type { AppSettings, BirthProfile, ReportSession } from "./types";
+import { detectDefaultLocale } from "./utils/i18nScript";
 
 const KEY_SETTINGS = "shushu_direct_settings_v2";
 const KEY_PROFILES = "shushu_profiles_v1";
@@ -54,6 +55,7 @@ export const CITY_PRESETS: Array<{ city: string; lat: number; lon: number; tz: s
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "paper",
+  language: detectDefaultLocale(),
   llmProvider: "openai_compat",
   llmBaseUrl: "https://api.deepseek.com/v1",
   llmApiKey: "",

@@ -1,4 +1,5 @@
 export type ToneMode = "balanced" | "brutal_honest" | "academic_cited";
+export type ScriptLocale = "zh-CN" | "zh-TW";
 
 export interface SkillMeta {
   id: string;
@@ -33,6 +34,7 @@ export interface BirthProfile {
 
 export interface AppSettings {
   theme: "paper" | "obsidian";
+  language?: ScriptLocale;
   // Direct Text LLM (DeepSeek / OpenAI-compatible / Gemini)
   llmProvider: "openai_compat" | "gemini";
   llmBaseUrl: string;

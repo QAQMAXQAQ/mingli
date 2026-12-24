@@ -6,7 +6,9 @@ import {
   type KnowledgeEntry,
 } from "./knowledgeIndex";
 import { loadSkillSystemPrompt } from "./skillLoader";
+import { loadSettings } from "../storage";
 import type { ChatMessage, ToneMode } from "../types";
+import { formatByLocale } from "../utils/i18nScript";
 
 export type RuleInjectionMode = "matched" | "full";
 
@@ -803,27 +805,42 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     .filter(Boolean)
     .join("\n\n");
 
-  const systemPrompt = `${headerBlock}${refSections ? `\n\n${refSections}` : ""}`;
-  const userPrompt = [
-    `所问事项：${opts.question || "请做全面专业解析"}`,
-    transitBlock,
-    "",
-    chineseChartText,
-  ]
-    .filter((x) => x !== undefined)
-    .join("\n");
+  const locale = loadSettings().language || "zh-CN";
+  const langInstruction =
+    locale === "zh-TW"
+      ? "\n- 輸出語言：請全程使用規範繁體中文（港台海外通用正體中文）撰寫所有標題、術語、古籍引述與正文內容。"
+      : "";
 
-  const fullStandalonePrompt = [
-    `你是一位资深中文命理与术数分析师，现在请你根据以下固定盘面数据，对我作出专业的【${opts.skillName}】分析。`,
-    "",
-    headerBlock,
-    "",
-    "---",
-    userPrompt,
-    refSections ? `\n---\n${refSections}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const systemPrompt = formatByLocale(
+    `${headerBlock}${langInstruction}${refSections ? `\n\n${refSections}` : ""}`,
+    locale
+  );
+  const userPrompt = formatByLocale(
+    [
+      `所问事项：${opts.question || "请做全面专业解析"}`,
+      transitBlock,
+      "",
+      chineseChartText,
+    ]
+      .filter((x) => x !== undefined)
+      .join("\n"),
+    locale
+  );
+
+  const fullStandalonePrompt = formatByLocale(
+    [
+      `你是一位资深中文命理与术数分析师，现在请你根据以下固定盘面数据，对我作出专业的【${opts.skillName}】分析。`,
+      "",
+      `${headerBlock}${langInstruction}`,
+      "",
+      "---",
+      userPrompt,
+      refSections ? `\n---\n${refSections}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    locale
+  );
 
   return {
     systemPrompt,
@@ -877,5 +894,6 @@ export async function buildOneClickSummaryCopy(params: {
     );
   }
 
-  return parts.filter(Boolean).join("\n");
+  const locale = loadSettings().language || "zh-CN";
+  return formatByLocale(parts.filter(Boolean).join("\n"), locale);
 }
