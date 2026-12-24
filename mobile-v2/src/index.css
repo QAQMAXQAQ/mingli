@@ -40,9 +40,11 @@
   body {
     background-color: var(--bg-base);
     color: var(--text-main);
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-feature-settings: "kern" 1;
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     overflow-x: clip;
   }
@@ -56,20 +58,33 @@
   }
 }
 
-/* 新中式衬线字体栈（题名、干支、印章、古籍原文） */
+/* 新中式书卷衬线字体栈（题名、干支、印章、古籍原文） */
 .font-cn-serif {
-  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  font-family: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "FangSong", "Kaiti SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", serif;
+  font-optical-sizing: auto;
+  font-feature-settings: "kern" 1;
+}
+
+/* 古籍正文舒适阅读排版（齐行、舒朗行距、防挤字） */
+.classic-prose {
+  font-family: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "PingFang SC", "HarmonyOS Sans SC", serif;
+  text-align: justify;
+  text-justify: inter-ideograph;
+  letter-spacing: 0.045em;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* 繁体中文（海外/港台）优先正体字形栈 */
 [data-locale="zh-TW"] body {
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Hiragino Sans CNS", "PingFang SC", sans-serif;
+  font-family: "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC", "Microsoft JhengHei", "Hiragino Sans CNS", "PingFang SC", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 [data-locale="zh-TW"] .font-cn-serif,
+[data-locale="zh-TW"] .classic-prose,
 [data-locale="zh-TW"] .markdown-body h1,
 [data-locale="zh-TW"] .markdown-body h2,
 [data-locale="zh-TW"] .markdown-body h3 {
-  font-family: "Songti TC", "Noto Serif TC", "Source Han Serif TC", "PMingLiU", "Songti SC", Georgia, serif;
+  font-family: "Songti TC", "Noto Serif CJK TC", "Noto Serif TC", "Source Han Serif TC", "BiauKai", "PingFang TC", "Microsoft JhengHei", serif;
 }
 
 /* 移动端安全区适配 */
