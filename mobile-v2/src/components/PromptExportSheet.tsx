@@ -1,8 +1,34 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Check, Copy, RotateCcw, Share2 } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Maximize2, MessageSquarePlus, RotateCcw, Share2, Sparkles, X } from "lucide-react";
 import type { TransitScope } from "./DailyTransitBar";
-import { buildUnifiedPrompt, type RuleInjectionMode } from "../services/promptBuilder";
-import type { ToneMode } from "../types";
+import { ExternalFollowupModal } from "./ExternalFollowupModal";
+import { PromptFullscreenEditor } from "./PromptFullscreenEditor";
+import { PromptOptionsPanel } from "./PromptOptionsPanel";
+import { getSkillPromptSpec } from "../registry/promptSpecs";
+import {
+  buildUnifiedPrompt,
+  type CrossSystemPromptSegment,
+  type RuleInjectionMode,
+} from "../services/promptBuilder";
+import { estimatePromptStats, mapToneToDefaults } from "../services/promptWorkspaceUtils";
+import {
+  deleteUserPromptTemplate,
+  loadModuleDirections,
+  loadSettings,
+  loadUserPromptTemplates,
+  saveModuleDirections,
+  saveUserPromptTemplate,
+} from "../storage";
+import type {
+  ClassicCitationMode,
+  CrossSystemMode,
+  PromptAttachedItem,
+  PromptDepth,
+  PromptExpression,
+  PromptStance,
+  ToneMode,
+  UserPromptTemplate,
+} from "../types";
 
 export interface PromptDraftState {
   tone: ToneMode;
@@ -11,7 +37,21 @@ export interface PromptDraftState {
   includeClassics: boolean;
   includeSkillQuotes: boolean;
   question: string;
+  crossSystemMode?: CrossSystemMode;
+  stance?: PromptStance;
+  expression?: PromptExpression;
+  depth?: PromptDepth;
+  citationMode?: ClassicCitationMode;
+  selectedDirections?: string[];
+  editedPrompt?: string | null;
 }
+
+const CROSS_MODES: ReadonlyArray<{ id: CrossSystemMode; label: string }> = [
+  { id: "independent_then_compare", label: "独立后综合" },
+  { id: "independent_only", label: "完全独立" },
+  { id: "focused_cross", label: "专项交叉" },
+  { id: "divergence_focus", label: "分歧重点" },
+];
 
 interface Props {
   skillId: string;
@@ -23,6 +63,9 @@ interface Props {
   transitScope?: TransitScope;
   initialState?: Partial<PromptDraftState>;
   onStateChange?: (state: PromptDraftState) => void;
+  onSendPromptToAi?: (editedPrompt: string) => void;
+  attachedItems?: PromptAttachedItem[];
+  onRemoveAttachedItem?: (id: string) => void;
 }
 
 export const PromptExportSheet: React.FC<Props> = ({
@@ -35,13 +78,58 @@ export const PromptExportSheet: React.FC<Props> = ({
   transitScope = "single_day",
   initialState,
   onStateChange,
+  onSendPromptToAi,
+  attachedItems = [],
+  onRemoveAttachedItem,
 }) => {
+  const savedPrefs = loadSettings();
+  const defaultMapped = mapToneToDefaults(initialState?.tone ?? defaultTone);
+  const availableDirections = useMemo(() => {
+    const spec = getSkillPromptSpec(skillId);
+    if (spec) return spec.focusDirections;
+    const cards = (contextJson as any)?.evidence_cards;
+    if (skillId === "cross-system" && Array.isArray(cards)) {
+      const merged = cards.flatMap((c: any) => getSkillPromptSpec(c.system_id)?.focusDirections.slice(0, 2) || []);
+      return Array.from(new Set(merged));
+    }
+    return [];
+  }, [skillId, contextJson]);
+
   const [tone, setTone] = useState<ToneMode>(initialState?.tone ?? defaultTone);
+  const [stance, setStance] = useState<PromptStance>(
+    initialState?.stance ?? savedPrefs.defaultPromptStance ?? defaultMapped.stance
+  );
+  const [expression, setExpression] = useState<PromptExpression>(
+    initialState?.expression ?? savedPrefs.defaultPromptExpression ?? defaultMapped.expression
+  );
+  const [depth, setDepth] = useState<PromptDepth>(
+    initialState?.depth ?? savedPrefs.defaultPromptDepth ?? "standard"
+  );
+  const [citationMode, setCitationMode] = useState<ClassicCitationMode>(
+    initialState?.citationMode ??
+      savedPrefs.defaultCitationMode ??
+      (initialState?.includeClassics === false ? "none" : "moderate")
+  );
+  const [selectedDirections, setSelectedDirections] = useState<string[]>(() => {
+    if (initialState?.selectedDirections) return initialState.selectedDirections;
+    const saved = loadModuleDirections(skillId);
+    return saved ?? availableDirections.slice(0, 3);
+  });
   const [ruleMode, setRuleMode] = useState<RuleInjectionMode>(initialState?.ruleMode ?? "matched");
   const [tScope, setTScope] = useState<TransitScope>(initialState?.tScope ?? transitScope);
   const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
   const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
   const [question, setQuestion] = useState(initialState?.question ?? defaultQuestion);
+  const [crossMode, setCrossMode] = useState<CrossSystemMode>(
+    initialState?.crossSystemMode ?? "independent_then_compare"
+  );
+  const [templates, setTemplates] = useState<UserPromptTemplate[]>(() => loadUserPromptTemplates());
+  const [editedPrompt, setEditedPrompt] = useState<string | null>(initialState?.editedPrompt ?? null);
+  const [showFullscreen, setShowFullscreen] = useState(false);
+  const [showExternalFollowup, setShowExternalFollowup] = useState(false);
+  const [draftGuardNotice, setDraftGuardNotice] = useState("");
+  const [segments, setSegments] = useState<CrossSystemPromptSegment[]>([]);
+  const [copiedSegId, setCopiedSegId] = useState<string>("");
   const [promptText, setPromptText] = useState("");
   const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState({ classics: 0, quotes: 0 });
@@ -67,8 +155,18 @@ export const PromptExportSheet: React.FC<Props> = ({
       includeClassics,
       includeSkillQuotes,
       question,
+      crossSystemMode: crossMode,
+      stance,
+      expression,
+      depth,
+      citationMode,
+      selectedDirections,
+      editedPrompt,
     });
-  }, [tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question, onStateChange]);
+  }, [
+    tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question,
+    crossMode, stance, expression, depth, citationMode, selectedDirections, editedPrompt, onStateChange,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -88,35 +186,57 @@ export const PromptExportSheet: React.FC<Props> = ({
       contextJson,
       tone,
       ruleMode,
-      includeClassics,
+      includeClassics: citationMode !== "none",
       includeSkillQuotes,
       transitDate,
       transitScope: tScope,
+      crossSystemMode: skillId === "cross-system" ? crossMode : undefined,
+      stance,
+      expression,
+      depth,
+      citationMode,
+      selectedDirections,
+      attachedItems,
     })
       .then((res) => {
         if (!active) return;
         setPromptText(res.fullStandalonePrompt);
+        setSegments(res.crossSystemSegments ?? []);
         setCounts({ classics: res.classics.length, quotes: res.matchedEntries.length });
         setLoading(false);
       })
       .catch(() => {
         if (!active) return;
         setPromptText("");
+        setSegments([]);
         setLoading(false);
         setNotice("提示词生成失败，点击重试");
       });
     return () => {
       active = false;
     };
-  }, [retry, skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes, transitDate, tScope]);
+  }, [
+    retry, skillId, skillName, question, contextJson, tone, ruleMode,
+    includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode, selectedDirections, attachedItems,
+  ]);
 
-  const handleCopy = async () => {
-    if (!promptText) return;
+  const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
+  const activeStats = useMemo(() => estimatePromptStats(activePrompt), [activePrompt]);
+
+  const guardOptionChange = (fn: () => void) => {
+    if (editedPrompt !== null) {
+      setDraftGuardNotice("已保留你的手动编辑稿；如需让新选项生效，请点击预览区「还原自动稿」。");
+    }
+    fn();
+  };
+
+  const copyPlainText = async (text: string): Promise<boolean> => {
     try {
-      await navigator.clipboard.writeText(promptText);
+      await navigator.clipboard.writeText(text);
+      return true;
     } catch {
       const ta = document.createElement("textarea");
-      ta.value = promptText;
+      ta.value = text;
       document.body.appendChild(ta);
       ta.select();
       let ok = false;
@@ -127,10 +247,28 @@ export const PromptExportSheet: React.FC<Props> = ({
       } finally {
         ta.remove();
       }
-      if (!ok) {
-        setNotice("剪贴板受限，请长按上方预览文字手动复制");
-        return;
-      }
+      return ok;
+    }
+  };
+
+  const handleCopySegment = async (seg: CrossSystemPromptSegment) => {
+    const ok = await copyPlainText(seg.prompt);
+    if (!ok) {
+      setNotice("剪贴板受限，请长按上方预览文字手动复制");
+      return;
+    }
+    setNotice("");
+    setCopiedSegId(seg.id);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopiedSegId(""), 2000);
+  };
+
+  const handleCopy = async () => {
+    if (!activePrompt) return;
+    const ok = await copyPlainText(activePrompt);
+    if (!ok) {
+      setNotice("剪贴板受限，请长按上方预览文字手动复制");
+      return;
     }
     setNotice("");
     setCopied(true);
@@ -139,10 +277,10 @@ export const PromptExportSheet: React.FC<Props> = ({
   };
 
   const handleShare = async () => {
-    if (!promptText) return;
+    if (!activePrompt) return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: `${skillName} · AI 解盘提示词`, text: promptText });
+        await navigator.share({ title: `${skillName} · AI 解盘提示词`, text: activePrompt });
         return;
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
@@ -165,30 +303,118 @@ export const PromptExportSheet: React.FC<Props> = ({
           按需选择解盘风格、流运范围与典籍出处，点击底部按钮即可复制到任意 AI 应用。
         </p>
 
-        {/* Style selector */}
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium text-inkMuted">解盘风格</div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { id: "balanced", label: "平衡客观" },
-              { id: "brutal_honest", label: "纯挑短板" },
-              { id: "academic_cited", label: "学术溯源" },
-            ].map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setTone(s.id as ToneMode)}
-                className={`min-h-[42px] px-2 py-2 rounded-xl text-xs sm:text-sm border transition btn-press ${
-                  tone === s.id
-                    ? "bg-gold text-btnInk border-gold font-semibold shadow-sm"
-                    : "bg-panel border-line text-inkMuted hover:text-ink"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
+        {skillId === "cross-system" && (
+          <div className="space-y-2 rounded-2xl bg-panel border border-line p-3">
+            <div className="text-xs font-medium text-gold">合参模式（先独立分析，再按模式对照）</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {CROSS_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setCrossMode(m.id)}
+                  className={`min-h-[40px] px-2.5 py-1.5 rounded-xl text-xs font-medium border btn-press ${
+                    crossMode === m.id
+                      ? "border-gold bg-gold/15 text-gold font-semibold"
+                      : "border-line bg-obsidian text-inkMuted"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            {segments.length > 0 && (
+              <div className="pt-1 space-y-1.5">
+                <div className="text-[11px] text-inkMuted">分体系 / 综合任务单独复制：</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {segments.map((seg) => (
+                    <button
+                      key={seg.id}
+                      type="button"
+                      onClick={() => void handleCopySegment(seg)}
+                      className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-obsidian border border-line text-xs text-ink hover:border-gold btn-press"
+                    >
+                      {copiedSegId === seg.id ? (
+                        <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5 text-gold shrink-0" />
+                      )}
+                      <span>{copiedSegId === seg.id ? "已复制" : seg.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        )}
+
+        {/* U04 / U05 / U06 / U08 个性化选项与个人模板 */}
+        <PromptOptionsPanel
+          stance={stance}
+          expression={expression}
+          depth={depth}
+          citationMode={citationMode}
+          availableDirections={availableDirections}
+          selectedDirections={selectedDirections}
+          templates={templates}
+          onChangeStance={(v) =>
+            guardOptionChange(() => {
+              setStance(v);
+              setTone(v === "critique_only" ? "brutal_honest" : expression === "classic_cited" ? "academic_cited" : "balanced");
+            })
+          }
+          onChangeExpression={(v) =>
+            guardOptionChange(() => {
+              setExpression(v);
+              if (v === "classic_cited") setTone("academic_cited");
+            })
+          }
+          onChangeDepth={(v) => guardOptionChange(() => setDepth(v))}
+          onChangeCitationMode={(v) =>
+            guardOptionChange(() => {
+              setCitationMode(v);
+              setIncludeClassics(v !== "none");
+            })
+          }
+          onChangeDirections={(dirs) =>
+            guardOptionChange(() => {
+              setSelectedDirections(dirs);
+              saveModuleDirections(skillId, dirs);
+            })
+          }
+          onResetDirections={() =>
+            guardOptionChange(() => {
+              const def = availableDirections.slice(0, 3);
+              setSelectedDirections(def);
+              saveModuleDirections(skillId, def);
+            })
+          }
+          onSaveTemplate={(name) => {
+            const next = saveUserPromptTemplate({
+              id: `tpl_${Date.now()}`,
+              name,
+              stance,
+              expression,
+              depth,
+              citationMode,
+              crossSystemMode: skillId === "cross-system" ? crossMode : undefined,
+              createdAt: new Date().toISOString(),
+            });
+            setTemplates(next);
+          }}
+          onApplyTemplate={(tpl) =>
+            guardOptionChange(() => {
+              setStance(tpl.stance);
+              setExpression(tpl.expression);
+              setDepth(tpl.depth);
+              setCitationMode(tpl.citationMode);
+              setIncludeClassics(tpl.citationMode !== "none");
+              if (tpl.crossSystemMode && skillId === "cross-system") {
+                setCrossMode(tpl.crossSystemMode);
+              }
+            })
+          }
+          onDeleteTemplate={(id) => setTemplates(deleteUserPromptTemplate(id))}
+        />
 
         {/* Transit scope selector */}
         <div className="space-y-1.5">
@@ -251,25 +477,156 @@ export const PromptExportSheet: React.FC<Props> = ({
           className="w-full min-h-[44px] rounded-xl bg-panel border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-gold"
         />
 
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-inkMuted mb-1.5">
-            <span>提示词预览</span>
+        {attachedItems.length > 0 && (
+          <div className="rounded-2xl bg-panel border border-gold/35 p-3 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-gold">
+                已加入本提示词的盘面要素 / 古籍原文 ({attachedItems.length})
+              </span>
+              <span className="text-[11px] text-inkMuted">移除后同步更新预览与发送</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {attachedItems.map((item) => (
+                <span
+                  key={item.id}
+                  className="inline-flex items-center gap-1.5 max-w-full rounded-xl bg-obsidian border border-line px-2.5 py-1 text-xs text-ink"
+                >
+                  <span className="text-[10px] text-gold shrink-0">
+                    {item.kind === "chart_factor" ? "盘面" : "古籍"}
+                  </span>
+                  <span className="truncate max-w-[180px]">{item.label}</span>
+                  {onRemoveAttachedItem && (
+                    <button
+                      type="button"
+                      aria-label={`移除 ${item.label}`}
+                      onClick={() => {
+                        onRemoveAttachedItem(item.id);
+                        if (editedPrompt !== null) {
+                          setEditedPrompt(null);
+                          setDraftGuardNotice("");
+                        }
+                      }}
+                      className="text-inkMuted hover:text-[var(--danger)] shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-inkMuted">
+            <span className="font-medium text-ink">
+              提示词预览{editedPrompt !== null ? "（已手动编辑）" : ""}
+            </span>
             <span className="flex items-center gap-2">
               {counts.classics > 0 && <span className="text-gold">古籍 {counts.classics} 条</span>}
               {counts.quotes > 0 && <span className="text-gold">知识库 {counts.quotes} 条</span>}
-              <span>{loading ? "生成中…" : `约 ${promptText.length} 字`}</span>
+              <span>
+                {loading
+                  ? "生成中…"
+                  : `约 ${activeStats.chars} 字 · ~${activeStats.estimatedTokens} Token`}
+              </span>
             </span>
           </div>
+
+          {draftGuardNotice && (
+            <div className="rounded-xl bg-panelLight border border-gold/40 px-3 py-2 text-xs text-ink flex items-center justify-between gap-2">
+              <span>{draftGuardNotice}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditedPrompt(null);
+                  setDraftGuardNotice("");
+                }}
+                className="text-gold font-semibold underline shrink-0"
+              >
+                还原自动稿
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowFullscreen(true)}
+              className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-panel border border-line text-xs text-ink hover:border-gold btn-press"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-gold" />
+              全屏编辑
+            </button>
+            {editedPrompt !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditedPrompt(null);
+                  setDraftGuardNotice("");
+                }}
+                className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-panel border border-line text-xs text-inkMuted hover:text-ink btn-press"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                还原自动稿
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowExternalFollowup(true)}
+              className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-panel border border-gold/35 text-xs text-gold font-medium btn-press"
+            >
+              <MessageSquarePlus className="w-3.5 h-3.5" />
+              外部 AI 追问
+            </button>
+            {onSendPromptToAi && (
+              <button
+                type="button"
+                disabled={!activePrompt || loading}
+                onClick={() => onSendPromptToAi(activePrompt)}
+                className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gold/15 border border-gold/40 text-xs text-gold font-semibold disabled:opacity-45 btn-press"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                发给内置 AI
+              </button>
+            )}
+          </div>
+
           <textarea
-            readOnly
-            rows={11}
+            rows={10}
             placeholder="正在生成提示词…"
-            aria-label="提示词预览"
-            value={promptText}
-            className="w-full rounded-2xl bg-panel border border-line p-3 text-xs sm:text-sm text-ink leading-relaxed outline-none"
+            aria-label="提示词预览与编辑"
+            value={activePrompt}
+            onChange={(e) => setEditedPrompt(e.target.value)}
+            className="w-full rounded-2xl bg-panel border border-line p-3 text-xs sm:text-sm text-ink leading-relaxed outline-none focus:border-gold"
           />
         </div>
       </div>
+
+      {showFullscreen && (
+        <PromptFullscreenEditor
+          title={skillName}
+          value={activePrompt}
+          isEdited={editedPrompt !== null}
+          onChange={(next) => setEditedPrompt(next)}
+          onReset={() => {
+            setEditedPrompt(null);
+            setDraftGuardNotice("");
+          }}
+          onCopy={handleCopy}
+          onSendToAi={onSendPromptToAi ? () => onSendPromptToAi(activePrompt) : undefined}
+          onClose={() => setShowFullscreen(false)}
+        />
+      )}
+
+      {showExternalFollowup && (
+        <ExternalFollowupModal
+          skillName={skillName}
+          originalQuestion={question || defaultQuestion}
+          transitDate={transitDate}
+          onClose={() => setShowExternalFollowup(false)}
+        />
+      )}
 
       <div className="report-dock">
         {notice && (

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Upload, Zap } from "lucide-react";
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
 import { calculateWesternAstroOffline } from "../engines/astroEngine";
@@ -7,6 +7,7 @@ import { calculateQizhengOffline } from "../engines/qizhengEngine";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { compressImageFile } from "../imageCompress";
 import { analyzeVedicImageDirect, interpretChartOrCastDirect } from "../services/llmClient";
+import { getDeviceToday } from "../utils/dateTime";
 import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
@@ -56,6 +57,13 @@ export const ChartFormScreen: React.FC<Props> = ({
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const isVedic = skill.category === "vedic";
   const isVedicReader = skill.id === "vedic-reader";
@@ -118,7 +126,11 @@ export const ChartFormScreen: React.FC<Props> = ({
         offlineMd = resA.offlineMarkdown;
 
         if (isSynastry) {
-          const partner = profiles.find((p) => p.id === partnerId) || profile;
+          const partner = profiles.find((p) => p.id === partnerId);
+          // B10: 合盘双方为同一档案时明确提示，不静默默认自己与自己合盘
+          if (!partner || partner.id === profile.id) {
+            throw new Error("合盘双方当前为同一档案，请先在设置中新增或选择另一位对象的生辰档案，再进行双人合盘。");
+          }
           const resB = calculateVedicChartOffline({
             solar_date: partner.solar_date,
             time_str: partner.time_str,
@@ -204,6 +216,7 @@ export const ChartFormScreen: React.FC<Props> = ({
         aiDone = true;
       }
 
+      if (!mountedRef.current) return;
       onComplete({
         id: `rep_${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -215,12 +228,14 @@ export const ChartFormScreen: React.FC<Props> = ({
         readingMarkdown: finalMarkdown,
         aiInterpreted: aiDone,
         imagesBase64: [],
+        analysisDate: getDeviceToday(),
+        analysisScope: "single_day",
         history: [],
       });
     } catch (e) {
-      setError((e as Error).message);
+      if (mountedRef.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   };
 

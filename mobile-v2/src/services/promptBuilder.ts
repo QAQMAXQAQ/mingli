@@ -6,9 +6,21 @@ import {
   type KnowledgeEntry,
 } from "./knowledgeIndex";
 import { loadSkillSystemPrompt } from "./skillLoader";
+import { getSkillPromptSpec } from "../registry/promptSpecs";
 import { loadSettings } from "../storage";
-import type { ChatMessage, ToneMode } from "../types";
+import type {
+  ChatMessage,
+  ClassicCitationMode,
+  CrossSystemMode,
+  PromptAttachedItem,
+  PromptDepth,
+  PromptExpression,
+  PromptStance,
+  ToneMode,
+} from "../types";
 import { formatByLocale } from "../utils/i18nScript";
+import { getDeviceToday } from "../utils/dateTime";
+import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 
 export type RuleInjectionMode = "matched" | "full";
 
@@ -23,6 +35,24 @@ export interface BuildPromptOptions {
   includeSkillQuotes?: boolean;
   transitDate?: string;
   transitScope?: TransitScope;
+  crossSystemMode?: CrossSystemMode;
+  /** U04: 独立解读立场与表达方式 */
+  stance?: PromptStance;
+  expression?: PromptExpression;
+  /** U05: 所选分析方向与合参逐体系独立方向 */
+  selectedDirections?: string[];
+  perSystemDirections?: Record<string, string[]>;
+  /** U06: 四档详细程度与古籍引用模式 */
+  depth?: PromptDepth;
+  citationMode?: ClassicCitationMode;
+  /** U10 & U11: 用户从命盘点选的要素或从古籍选取的真实原文引用（自动去重） */
+  attachedItems?: PromptAttachedItem[];
+}
+
+export interface CrossSystemPromptSegment {
+  id: string;
+  label: string;
+  prompt: string;
 }
 
 export interface BuiltPromptResult {
@@ -31,6 +61,8 @@ export interface BuiltPromptResult {
   fullStandalonePrompt: string;
   classics: ClassicEntry[];
   matchedEntries: KnowledgeEntry[];
+  crossSystemSegments?: CrossSystemPromptSegment[];
+  stats: PromptTextStats;
 }
 
 const WX_MAP: Record<string, string> = {
@@ -91,19 +123,21 @@ const SKILL_ROLE_CONFIG: Record<string, { role: string; format: string[] }> = {
   bazi: {
     role: "你是精通四柱八字子平术的资深命理分析师，熟读《渊海子平》《三命通会》《滴天髓》《穷通宝鉴》《子平真诠》等典籍，专精五行生克、月令格局、十神组合、调候扶抑与大运流年推演。",
     format: [
-      "1. 八字格局与技法解读（日主旺衰、月令调候、喜用忌神与干支刑冲合害）",
-      "2. 命盘分项解读（事业、财运、婚恋、子女、六亲、健康）",
-      "3. 大运流年距今前后 5 年走势与关键节点",
-      "4. 核心建议与风险规避（行业/方位方向、人际适配与防范要点）",
+      "## 一、问题速览（简短回应所问事项，先给核心判断与前提条件）",
+      "## 二、月令格局与旺衰调候（严格引用实际干支与月令，明确区分扶抑与调候、喜用忌神与刑冲合害）",
+      "## 三、十神组合与所问事项拆解（紧扣所问方向展开，未问领域不强行铺陈；区分长期本命格局与指定年份变化）",
+      "## 四、大运流年节点与缺失标明（仅基于已提供的大运/流年数据推演；未提供流年或细节时必须明确标缺，严禁补造）",
+      "## 五、末尾摘要与现实核实条件（短段落、重点加粗，给出可核实的现实行动建议与风险边界）",
     ],
   },
   ziwei: {
     role: "你是精通紫微斗数三合派与飞星四化派的资深分析师，熟读《紫微斗数全书》《骨髓赋》《太微赋》《诸星问答论》，专精十二宫主星庙旺、三方四正会照、生年四化、宫干飞星与本命/大限/流年叠宫推演。",
     format: [
-      "1. 紫微命格与核心星曜解读（命宫与三方四正主星组合、生年四化与六吉六煞）",
-      "2. 十二宫分项细断（官禄事业、财帛田宅、夫妻感情、迁移人际、福德心性、疾厄健康）",
-      "3. 当前大限与前后 5 年流年叠宫走势（关键吉凶年份与触发机制）",
-      "4. 核心行动建议与避坑指南",
+      "## 一、问题速览（简短回应所问事项，避免堆叠术语）",
+      "## 二、命身宫与三方四正（仅使用实际提供的十二宫、主星庙旺与六吉六煞关系）",
+      "## 三、四化飞星与所问宫位拆解（结合生年四化与对应宫位分析所问事项；未提供的飞星、大限或流年四化必须明确标缺，严禁补造）",
+      "## 四、大限流年叠宫与时间尺度（仅在资料充分时展开时间节点，不得臆造未给出的流年盘）",
+      "## 五、末尾摘要与现实核实条件（短段落、重点加粗，列出可验证条件与避坑要点）",
     ],
   },
   "qimen-forecast": {
@@ -118,10 +152,11 @@ const SKILL_ROLE_CONFIG: Record<string, { role: string; format: string[] }> = {
   "liuyao-divination": {
     role: "你是精通六爻纳甲预测学的资深断卦师，熟读《增删卜易》《卜筮正宗》《黄金策》，专精取用神、原神忌神仇神生克、动变回头、旬空月破与日辰月建旺衰。",
     format: [
-      "1. 本卦变卦与用神定性（取用依据、月建日辰旺衰与旬空状态）",
-      "2. 动爻、六神与原忌神生克推演（事情发展的核心因果链）",
-      "3. 吉凶成败判断与具体应期节点",
-      "4. 现实应对建议与注意事项",
+      "## 一、问事速览（紧扣原始问事给出直截了当的初步定性，严禁扩写完整人生）",
+      "## 二、取用神与日月旺衰（明确取用依据、世应关系、月建日辰生克与旬空月破状态）",
+      "## 三、动变生克与因果链（拆解动爻、变爻、六神及原神/忌神/仇神作用；缺项必须标缺，严禁补造）",
+      "## 四、成败判断与应期窗口（结合当次占卜的时间尺度判断节点，不与长期本命宿命混谈）",
+      "## 五、末尾摘要与现实应对建议（短段落、重点加粗，列出可执行建议与核实条件）",
     ],
   },
   "meihua-yishu": {
@@ -307,60 +342,71 @@ const SKILL_ROLE_CONFIG: Record<string, { role: string; format: string[] }> = {
   },
 };
 
-function buildRoleAndFormatHeader(skillId: string, skillName: string, tone: ToneMode): string {
+function buildRoleAndFormatHeader(
+  skillId: string,
+  skillName: string,
+  tone: ToneMode,
+  crossSystemMode: CrossSystemMode = "independent_then_compare"
+): string {
+  const mobileMarkdownRule =
+    "- 排版要求：使用清晰 Markdown 分级标题、短段落、重点加粗，体系间使用 `---` 分隔；对照表不超过 4 列，文末附简短摘要，方便手机阅读。";
+
   if (skillId === "cross-system") {
+    const modeLabel =
+      crossSystemMode === "independent_only"
+        ? "完全独立（只逐体系分章输出，不做横向综合，到第 2 步结束）"
+        : crossSystemMode === "focused_cross"
+        ? "专项交叉（紧扣用户所问主题做逐体系分析与专题交叉印证，未问领域不展开）"
+        : crossSystemMode === "divergence_focus"
+        ? "分歧重点（先逐体系独立推演，随后重点拆解各体系分歧根源、时间尺度差异与核实条件）"
+        : "独立后综合（先逐体系独立分析，再做横向对照、共同点与分歧总结）";
+
+    const formatSteps =
+      crossSystemMode === "independent_only"
+        ? [
+            "1. **## 一、问题速览**：简短回应所问事项，避免堆叠术语。",
+            "2. **## 二、逐体系独立分析**：按下方选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息；本模式到此结束，不输出横向对照或综合章节。",
+          ]
+        : [
+            "1. **## 一、问题速览**：简短回应所问事项，避免堆叠术语。",
+            "2. **## 二、逐体系独立分析**：按下方选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息。",
+            crossSystemMode === "focused_cross"
+              ? "3. **## 三、专项横向对照表**：仅围绕用户所问专题，每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 专题观点 | 盘面依据 | 适用条件`）。"
+              : "3. **## 三、横向对照表**：每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 核心观点 | 盘面依据 | 适用条件`）。",
+            crossSystemMode === "divergence_focus"
+              ? "4. **## 四、分歧重点与共同点**：优先深挖各体系分歧来源、时间尺度差异与可核验条件，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。"
+              : "4. **## 四、共同点与分歧**：分别说明来源、时间尺度与分歧原因，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
+            "5. **## 五、时间阶段、现实条件与末尾摘要**：仅在资料充分时展开时间线，最后给出可核实的现实条件与简短摘要。",
+          ];
+
     return [
       "# 角色",
-      "你是精通国学易经术数与东西方星象体系的资深综合命理分析师，擅长将本次选中的多套术数盘面信息交叉印证、去伪存真。",
+      "你是精通国学易经术数与东西方星象体系的资深综合命理分析师，擅长先按各体系独立推演，再进行透明可核对的横向对照与分歧拆解。",
       "",
       "## 分析要求",
-      "- 严格以提供的固定多盘数据为准，不篡改盘面、不编造未给出的古籍原句，全程仅用简体中文直接输出正式结论，不要夹杂英文或内部思考过程。",
+      `- 合参模式：${modeLabel}。`,
+      "- 严格以提供的固定多盘数据为准，严禁重排、不得篡改盘面、不编造未给出的古籍原句；全程仅用简体中文直接输出正式结论，不要夹杂英文或内部思考过程。",
+      "- 必须先逐体系独立分析并各自匹配本体系古籍，每个体系只出现一次独立结论；长期本命趋势（如八字、紫微）与当次占卜问事（如六爻、奇门）必须区分时间尺度，不得强行混同。",
+      "- 未提供的流年、四化或细节资料必须明确标缺，严禁补造数据或跨体系借用古籍引文。",
       "- 论断须由各盘特征与古籍理法自然推导出结论，给出明确的时间范围、吉凶属性与影响程度。",
+      mobileMarkdownRule,
       getStyleLine(tone),
       "",
-      "## 输出格式",
-      "1. 一段连贯汇总总话（置顶，不分碎标题，将本次联动的多盘核心结论融会贯通）",
-      "2. 多体系共振要点（多个盘面共同指向的高确定性事件与趋势）",
-      "3. 体系分歧与权重裁决（指出差异并说明以何盘为主）",
-      "4. 近期流日节点与落地行动建议",
+      "## 输出格式（先独立分析，再横向对照）",
+      ...formatSteps,
     ].join("\n");
   }
 
-  let profile = SKILL_ROLE_CONFIG[skillId];
-  if (!profile && skillId.startsWith("vedic")) {
-    profile =
-      skillId === "vedic-prashna"
-        ? {
-            role: "你是精通印度古典占卜（提问盘与子主星系统）的资深占星师，熟读《五十六颂》《提问之道》，专精提问上升点、月亮力量、入相/出相接触与月亮过境应期推演。",
-            format: [
-              "1. 提问盘核心定性（上升点、月亮状态与相位接触判断成败）",
-              "2. 所问事项的关键阻力与突破条件",
-              "3. 未来 7–30 日月亮过境应期窗口",
-              "4. 现实行动建议与风险规避",
-            ],
-          }
-        : {
-            role: "你是精通印度吠陀恒星黄道占星学（乔蒂什）的资深占星师，熟读《帕拉沙罗大星占书》，专精恒星黄道本命盘、九分盘、二十七星宿与一百二十年大运周期推演。",
-            format: [
-              "1. 吠陀本命格局与星宿底色（上升点、月亮星宿与九分盘后劲）",
-              "2. 重点领域解析（事业财富、情感婚姻、人际与个人成长）",
-              "3. 当前主次大运与近期过境走势",
-              "4. 务实规划与趋吉避凶建议",
-            ],
-          };
-  }
-
-  if (!profile) {
-    profile = {
-      role: `你是精通【${skillName}】体系的资深中文术数分析师，严格依照本门典籍理法与固定盘面数据进行客观推演。`,
-      format: [
-        "1. 盘面核心结构与理法解析",
-        "2. 针对所问事项的深度推演",
-        "3. 关键时间节点与趋势研判",
-        "4. 核心建议与风险规避",
-      ],
-    };
-  }
+  const spec = getSkillPromptSpec(skillId);
+  const profile = spec || SKILL_ROLE_CONFIG[skillId] || {
+    role: `你是精通【${skillName}】体系的资深中文术数分析师，严格依照本门典籍理法与固定盘面数据进行客观推演。`,
+    format: [
+      "1. 盘面核心结构与理法解析",
+      "2. 针对所问事项的深度推演",
+      "3. 关键时间节点与趋势研判",
+      "4. 核心建议与风险规避",
+    ],
+  };
 
   return [
     "# 角色",
@@ -370,6 +416,13 @@ function buildRoleAndFormatHeader(skillId: string, skillName: string, tone: Tone
     `- 本次仅使用【${skillName}】单一体系进行专业推演，严禁混入其他无关术数体系的术语。`,
     "- 严格基于下方固定排盘/起卦数据推演，不篡改盘面，不凭空捏造古文，全程仅用简体中文输出正式报告，不要包含英文或内部思考过程。",
     "- 每条核心论断须从盘面实证与参考古籍理法清晰推导，给出具体时间节点与务实建议。",
+    ...(spec
+      ? [
+          `- 专业边界：${spec.boundaryNote}`,
+          "- 未提供的流年、四化、神煞或细节资料必须明确标缺，严禁补造数据或伪造引文。",
+          mobileMarkdownRule,
+        ]
+      : []),
     getStyleLine(tone),
     "",
     "## 输出格式",
@@ -735,54 +788,250 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     .slice(0, 4000);
 }
 
-export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<BuiltPromptResult> {
-  const includeClassics = opts.includeClassics !== false;
-  const includeSkillQuotes = Boolean(opts.includeSkillQuotes);
+function extractTermsFromSummaryText(summaryZh: string): string[] {
+  const matches = summaryZh.match(/[\u4e00-\u9fff]{2,4}/g) || [];
+  const stop = new Set(["基本信息", "钟表时间", "真太阳时", "地理经度", "偏移", "四柱八字", "紫微斗数", "六爻纳甲", "分钟"]);
+  return Array.from(new Set(matches.filter((w) => !stop.has(w)))).slice(0, 12);
+}
 
-  const terms = extractChartTerms(opts.skillId, opts.contextJson);
-  const { classics, skillQuotes, fullBookExcerpts } = await searchDualCitations(opts.skillId, terms);
+function buildPersonalizationLines(opts: {
+  tone: ToneMode;
+  stance?: PromptStance;
+  expression?: PromptExpression;
+  depth?: PromptDepth;
+  citationMode?: ClassicCitationMode;
+  selectedDirections?: string[];
+  perSystemDirections?: Record<string, string[]>;
+}): string[] {
+  const lines: string[] = [];
 
-  const fullBookBlock =
-    includeClassics && fullBookExcerpts.length > 0
-      ? fullBookExcerpts
-          .slice(0, 3)
-          .map(
-            (ex, i) =>
-              `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
-          )
-          .join("\n")
-      : "";
+  if (opts.stance) {
+    const stanceMap: Record<PromptStance, string> = {
+      positive: "- 解读立场：理想积极。优先发掘盘面优势、成长潜力与破局机会，同时对风险保持客观提醒、不夸大焦虑。",
+      objective: "- 解读立场：客观全面。兼顾格局优势、核心短板与适用前提，不偏颇、不夸大。",
+      critique_only: "- 解读立场：只讲缺点。仅展开盘面中有明确依据的短板、阻力与风险漏洞，严禁为迎合风格凭空编造风险。",
+    };
+    lines.push(stanceMap[opts.stance]);
+  } else {
+    lines.push(getStyleLine(opts.tone));
+  }
 
-  const classicsBlock =
-    includeClassics && classics.length > 0
-      ? classics
-          .map(
-            (cl, i) =>
-              `${i + 1}. 《${cl.book}·${cl.chapter}》：「${cl.original_text}」\n   释义：${cl.explanation}`
-          )
-          .join("\n")
-      : "";
+  if (opts.expression) {
+    const exprMap: Record<PromptExpression, string> = {
+      academic: "- 表达方式：专业学术。按术数理法术语与推导链条严谨论证，逻辑克制清晰。",
+      plain: "- 表达方式：通俗白话。把专业术语翻译为日常可理解的现实场景与大白话建议，避免晦涩堆砌。",
+      classic_cited: "- 表达方式：古籍溯源。关键论断须结合本体系可核验古籍依据展开；缺少原文时明确标缺，严禁编造古文。",
+      direct_conclusion: "- 表达方式：直接结论。先给直截了当的判断与核心条件，再补充简明盘面依据，减少铺垫。",
+      deep_research: "- 表达方式：深度研究。分维度对比前提条件、成立边界与反例情景，逐层拆解因果机制。",
+    };
+    lines.push(exprMap[opts.expression]);
+  }
 
-  let skillQuotesBlock = "";
-  if (includeSkillQuotes) {
-    if (opts.ruleMode === "full") {
-      skillQuotesBlock = sanitizeToPureChinese(await loadSkillSystemPrompt(opts.skillId, opts.tone)).slice(0, 3500);
-    } else if (skillQuotes.length > 0) {
-      const sanitizedList = skillQuotes
-        .map((e) => {
-          const clean = sanitizeToPureChinese(e.content);
-          return clean ? `- ${clean.slice(0, 320)}` : "";
-        })
-        .filter(Boolean);
-      skillQuotesBlock = sanitizedList.join("\n");
+  if (opts.depth) {
+    const depthMap: Record<PromptDepth, string> = {
+      brief: "- 详细程度：精简。聚焦核心结论与 3–4 条关键要点，控制在精炼篇幅内，避免冗长。",
+      standard: "- 详细程度：标准。结构完整、适度展开，兼顾盘面依据与现实可执行建议。",
+      pro: "- 详细程度：专业。逐层展开专业技法推演、关键触发条件与风险边界。",
+      deep_research: "- 详细程度：深度研究。按多维专题充分展开推理过程、边界条件、分歧核验与阶段观察清单。",
+    };
+    lines.push(depthMap[opts.depth]);
+  }
+
+  if (opts.citationMode) {
+    const citeMap: Record<ClassicCitationMode, string> = {
+      none: "- 古籍引用策略：不引用古籍原文，直接基于盘面结构与理法推演。",
+      moderate: "- 古籍引用策略：适当引用下方已提供的本体系古籍依据，点到为止。",
+      strict_cited: "- 古籍引用策略：重要论断必须逐条引用下方已提供的可核验原文出处；若某点缺少对应原文，必须明确说明缺口，严禁伪造引文。",
+    };
+    lines.push(citeMap[opts.citationMode]);
+  }
+
+  if (opts.selectedDirections && opts.selectedDirections.length > 0) {
+    lines.push(
+      `- 选定分析方向（仅围绕已选方向重点展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
+    );
+  }
+
+  if (opts.perSystemDirections) {
+    const entries = Object.entries(opts.perSystemDirections).filter(([, dirs]) => dirs.length > 0);
+    if (entries.length > 0) {
+      lines.push(
+        `- 各体系独立分析重点：${entries.map(([sid, dirs]) => `${sid}（${dirs.join("、")}）`).join("；")}。`
+      );
     }
   }
 
-  const headerBlock = buildRoleAndFormatHeader(opts.skillId, opts.skillName, opts.tone);
+  return lines;
+}
+
+export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<BuiltPromptResult> {
+  const effectiveCitationMode: ClassicCitationMode =
+    opts.citationMode ?? (opts.includeClassics === false ? "none" : "moderate");
+  const includeClassics = effectiveCitationMode !== "none";
+  const includeSkillQuotes = Boolean(opts.includeSkillQuotes);
+  const crossMode: CrossSystemMode = opts.crossSystemMode ?? "independent_then_compare";
+  const hasRegisteredSpec = Boolean(getSkillPromptSpec(opts.skillId));
+
+  let classics: ClassicEntry[] = [];
+  let skillQuotes: KnowledgeEntry[] = [];
+  let refSections = "";
+  const perCardRefMap = new Map<string, string>();
+
+  const evidenceCards =
+    opts.skillId === "cross-system" && Array.isArray((opts.contextJson as any)?.evidence_cards)
+      ? ((opts.contextJson as any).evidence_cards as Array<{
+          system_id: string;
+          system_name: string;
+          summary_zh: string;
+        }>)
+      : null;
+
+  if (evidenceCards && evidenceCards.length > 0) {
+    // U07 + U02: 多盘合参按体系严格隔离检索各自古籍，绝不跨体系串用
+    const perSystemBlocks: string[] = [];
+    const allClassics: ClassicEntry[] = [];
+    const allQuotes: KnowledgeEntry[] = [];
+    const seenClassicIds = new Set<string>();
+    const seenQuoteIds = new Set<string>();
+
+    for (const card of evidenceCards) {
+      const cardTerms = extractTermsFromSummaryText(card.summary_zh || "");
+      const res = await searchDualCitations(card.system_id, cardTerms, {
+        strict: true,
+        question: opts.question,
+      });
+
+      for (const cl of res.classics) {
+        if (!seenClassicIds.has(cl.id)) {
+          seenClassicIds.add(cl.id);
+          allClassics.push(cl);
+        }
+      }
+      for (const q of res.skillQuotes) {
+        if (!seenQuoteIds.has(q.id)) {
+          seenQuoteIds.add(q.id);
+          allQuotes.push(q);
+        }
+      }
+
+      if (!includeClassics && !includeSkillQuotes) continue;
+
+      const subParts: string[] = [];
+      if (includeClassics && res.fullBookExcerpts.length > 0) {
+        subParts.push(
+          res.fullBookExcerpts
+            .slice(0, 2)
+            .map(
+              (ex, i) =>
+                `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
+            )
+            .join("\n")
+        );
+      }
+      if (includeClassics && res.classics.length > 0) {
+        subParts.push(
+          res.classics
+            .slice(0, 3)
+            .map((cl, i) => `${i + 1}. 《${cl.book}·${cl.chapter}》：「${cl.original_text}」\n   释义：${cl.explanation}`)
+            .join("\n")
+        );
+      }
+      if (includeSkillQuotes && res.skillQuotes.length > 0) {
+        const sanitizedList = res.skillQuotes
+          .slice(0, 2)
+          .map((e) => {
+            const clean = sanitizeToPureChinese(e.content);
+            return clean ? `- ${clean.slice(0, 320)}` : "";
+          })
+          .filter(Boolean);
+        if (sanitizedList.length > 0) subParts.push(sanitizedList.join("\n"));
+      }
+
+      const block =
+        subParts.length > 0
+          ? `### 【${card.system_name}】专属参考古籍（仅限本体系使用）\n${subParts.join("\n")}`
+          : `### 【${card.system_name}】专属参考古籍\n（当前盘面与所问主题暂未检索到直接匹配的本体系古籍原文，严禁编造或借用其他体系引文）`;
+      perCardRefMap.set(card.system_id, block);
+      perSystemBlocks.push(block);
+    }
+
+    classics = allClassics;
+    skillQuotes = allQuotes;
+    refSections =
+      perSystemBlocks.length > 0
+        ? `【分体系专属参考古籍与条文（按体系隔离，禁止串用）】\n${perSystemBlocks.join("\n\n")}`
+        : "";
+  } else {
+    const terms = extractChartTerms(opts.skillId, opts.contextJson);
+    const res = await searchDualCitations(opts.skillId, terms, {
+      strict: hasRegisteredSpec,
+      question: opts.question,
+    });
+    classics = res.classics;
+    skillQuotes = res.skillQuotes;
+    const fullBookExcerpts = res.fullBookExcerpts;
+
+    const fullBookBlock =
+      includeClassics && fullBookExcerpts.length > 0
+        ? fullBookExcerpts
+            .slice(0, 3)
+            .map(
+              (ex, i) =>
+                `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
+            )
+            .join("\n")
+        : "";
+
+    const classicsBlock =
+      includeClassics && classics.length > 0
+        ? classics
+            .map(
+              (cl, i) =>
+                `${i + 1}. 《${cl.book}·${cl.chapter}》：「${cl.original_text}」\n   释义：${cl.explanation}`
+            )
+            .join("\n")
+        : "";
+
+    let skillQuotesBlock = "";
+    if (includeSkillQuotes) {
+      if (opts.ruleMode === "full") {
+        skillQuotesBlock = sanitizeToPureChinese(await loadSkillSystemPrompt(opts.skillId, opts.tone)).slice(0, 3500);
+      } else if (skillQuotes.length > 0) {
+        const sanitizedList = skillQuotes
+          .map((e) => {
+            const clean = sanitizeToPureChinese(e.content);
+            return clean ? `- ${clean.slice(0, 320)}` : "";
+          })
+          .filter(Boolean);
+        skillQuotesBlock = sanitizedList.join("\n");
+      }
+    }
+
+    const noClassicGapNote =
+      hasRegisteredSpec && includeClassics && !fullBookBlock && !classicsBlock
+        ? "【古籍匹配说明】当前盘面与所问主题暂未检索到直接匹配的本门古籍原文，严禁编造或跨体系借用引文。"
+        : "";
+
+    refSections = [
+      fullBookBlock ? `【参考公版古籍全本原文（可追溯出处）】\n${fullBookBlock}` : "",
+      classicsBlock ? `【参考古籍原典精解】\n${classicsBlock}` : "",
+      noClassicGapNote,
+      skillQuotesBlock ? `【参考术数条文】\n${skillQuotesBlock}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  }
+
+  const baseHeaderBlock = buildRoleAndFormatHeader(opts.skillId, opts.skillName, opts.tone, crossMode);
+  const personalizationLines = buildPersonalizationLines(opts);
+  const headerBlock =
+    opts.stance || opts.expression || opts.depth || opts.citationMode || opts.selectedDirections?.length
+      ? `${baseHeaderBlock}\n\n## 个性化分析配置\n${personalizationLines.join("\n")}`
+      : baseHeaderBlock;
   const chineseChartText = formatChartDataChinese(opts.skillId, opts.contextJson);
 
   let transitBlock = "";
-  const tDate = opts.transitDate || new Date().toISOString().slice(0, 10);
+  const tDate = opts.transitDate || getDeviceToday();
   const tScope = opts.transitScope || "single_day";
   if (tScope !== "natal_only") {
     const tInfo = computeDailyTransitInfo(tDate);
@@ -797,14 +1046,6 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     }
   }
 
-  const refSections = [
-    fullBookBlock ? `【参考公版古籍全本原文（可追溯出处）】\n${fullBookBlock}` : "",
-    classicsBlock ? `【参考古籍原典精解】\n${classicsBlock}` : "",
-    skillQuotesBlock ? `【参考术数条文】\n${skillQuotesBlock}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-
   const locale = loadSettings().language || "zh-CN";
   const langInstruction =
     locale === "zh-TW"
@@ -815,14 +1056,42 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     `${headerBlock}${langInstruction}${refSections ? `\n\n${refSections}` : ""}`,
     locale
   );
+  const dedupAttached: PromptAttachedItem[] = [];
+  if (opts.attachedItems && opts.attachedItems.length > 0) {
+    const seen = new Set<string>();
+    for (const item of opts.attachedItems) {
+      if (!item.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      dedupAttached.push(item);
+    }
+  }
+  const chartFactorBlock = dedupAttached.filter((i) => i.kind === "chart_factor").length > 0
+    ? [
+        "【用户点选的盘面分析重点（请优先结合以下要素展开）】",
+        ...dedupAttached
+          .filter((i) => i.kind === "chart_factor")
+          .map((i, idx) => `${idx + 1}. ${i.label}：${i.detail}`),
+      ].join("\n")
+    : "";
+  const classicQuoteBlock = dedupAttached.filter((i) => i.kind === "classic_quote").length > 0
+    ? [
+        "【用户自选附带的古籍原文（带真实出处，请结合核验）】",
+        ...dedupAttached
+          .filter((i) => i.kind === "classic_quote")
+          .map((i, idx) => `${idx + 1}. ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`),
+      ].join("\n")
+    : "";
+
   const userPrompt = formatByLocale(
     [
       `所问事项：${opts.question || "请做全面专业解析"}`,
       transitBlock,
+      chartFactorBlock,
+      classicQuoteBlock,
       "",
       chineseChartText,
     ]
-      .filter((x) => x !== undefined)
+      .filter((x) => x !== undefined && x !== "")
       .join("\n"),
     locale
   );
@@ -842,12 +1111,54 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     locale
   );
 
+  let crossSystemSegments: CrossSystemPromptSegment[] | undefined;
+  if (evidenceCards && evidenceCards.length > 0) {
+    crossSystemSegments = evidenceCards.map((card) => {
+      const subHeader = buildRoleAndFormatHeader(card.system_id, card.system_name, opts.tone);
+      const subRef = perCardRefMap.get(card.system_id) || "";
+      const subPrompt = formatByLocale(
+        [
+          `你是一位资深中文命理与术数分析师，现在请你仅基于以下【${card.system_name}】固定盘面数据独立分析，严禁混入其他体系。`,
+          "",
+          `${subHeader}${langInstruction}`,
+          "",
+          "---",
+          `所问事项：${opts.question || "请做全面专业解析"}`,
+          transitBlock,
+          "",
+          card.summary_zh,
+          subRef ? `\n---\n${subRef}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        locale
+      );
+      return { id: card.system_id, label: `仅复制${card.system_name}`, prompt: subPrompt };
+    });
+
+    if (crossMode !== "independent_only") {
+      const synthesisPrompt = formatByLocale(
+        [
+          "请基于我上方已分别完成的各体系独立结论，执行【横向对照与分歧综合任务】（严禁重排原盘或补造未提供数据）：",
+          `所问事项：${opts.question || "请做全面专业解析"}`,
+          "1. **## 一、横向对照表**：每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 核心观点 | 盘面依据 | 适用条件`）。",
+          "2. **## 二、共同点与分歧**：分别说明来源、时间尺度与分歧原因，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
+          "3. **## 三、时间阶段、现实条件与末尾摘要**：仅在资料充分时展开时间线，给出可核实的现实条件与简短摘要。",
+        ].join("\n"),
+        locale
+      );
+      crossSystemSegments.push({ id: "cross-synthesis", label: "仅复制综合对照任务", prompt: synthesisPrompt });
+    }
+  }
+
   return {
     systemPrompt,
     userPrompt,
     fullStandalonePrompt,
     classics,
     matchedEntries: skillQuotes,
+    crossSystemSegments,
+    stats: estimatePromptStats(fullStandalonePrompt),
   };
 }
 

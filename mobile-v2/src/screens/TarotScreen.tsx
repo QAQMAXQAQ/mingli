@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Shuffle, Sparkles, Zap } from "lucide-react";
 import {
   drawTarotOffline,
@@ -36,6 +36,13 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
   const [loading, setLoading] = useState(false);
   const [shuffling, setShuffling] = useState(false);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const finishDraw = async (
     res: { spread: string; spread_name: string; seed: string; cards: Array<{ position: string; name_zh: string; name_en: string; orientation: string }>; imageBase64: string },
@@ -60,6 +67,7 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onCom
       aiDone = true;
     }
 
+    if (!mountedRef.current) return;
     onComplete({
       id: `rep_${Date.now()}`,
       createdAt: new Date().toISOString(),

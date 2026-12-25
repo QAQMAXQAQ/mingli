@@ -1,0 +1,58 @@
+{
+  "stage": "S2",
+  "baseCommit": "281f667f236b0da1c60c098817d77d323aca7419",
+  "recordedAt": "2026-12-25T11:45:00+08:00",
+  "summary": {
+    "totalRegisteredModules": 35,
+    "dedicatedPromptTemplates": 35,
+    "focusDirectionLists": 35,
+    "productionEngineExecutedInRegression": 35,
+    "independentStandardAnswerCases": 7,
+    "rulePropertyVerified": 26,
+    "mockVisionFlowOnly": 2,
+    "missingAuthoritativeSamplesCount": 28
+  },
+  "classification": {
+    "independentStandardAnswerCases": [
+      { "id": "bazi", "source": "公历-农历万年历干支与真太阳时公式（子平历法）", "school": "子平八字（lunar-javascript）" },
+      { "id": "ziwei", "source": "iztro 安星法三合/生年四化标准排盘", "school": "三合+飞星四化" },
+      { "id": "liuyao-divination", "source": "固定六爻输入 7,8,9,7,8,6 之本卦/变卦/动爻确定性规则", "school": "纳甲六爻" },
+      { "id": "dayan-yijing", "source": "固定六爻 7,8,9,7,8,6 之本卦/之卦映射", "school": "周易大衍筮法" },
+      { "id": "meihua-yishu", "source": "报数 3,6 模 8/6 确定性成卦规则", "school": "邵雍梅花易数" },
+      { "id": "xiaoliuren-divination", "source": "三数 3,5,7 六宫循环掌诀公式", "school": "玉匣记小六壬" },
+      { "id": "zeri-huangli", "source": "固定起止日期 30 日窗口建除十二神与干支历法", "school": "传统通书择吉" }
+    ],
+    "rulePropertyVerified": [
+      "lianshan-yi", "qimen-forecast", "liuren-skill", "taiyi-skill",
+      "jinkoujue", "xuankong-feixing", "lingqijing", "heluo-lishu", "xiuyao-hehun",
+      "qizheng-siyu", "western-astro", "mingyu",
+      "vedic-calculator", "vedic-core", "vedic-career", "vedic-love", "vedic-prashna", "vedic-rectifier", "vedic-synastry",
+      "tarot", "lenormand", "runes", "geomancy", "numerology", "mayan-tzolkin", "human-design"
+    ],
+    "mockVisionFlowOnly": [
+      "tenpai-kanxiang",
+      "vedic-reader"
+    ],
+    "missingAuthoritativeSamplesNote": "除上述 7 个具独立历法/公式标准答案的模块外，其余 26 个离线模块与 2 个视觉模块在 S2 阶段通过了生产引擎/模拟 API 的结构不变量、唯一性与模板隔离回归，尚缺独立第三方权威对照样本，不以注册数 35/35 冒充算法权威通过数。"
+  },
+  "deferredS1AcceptanceItems": [
+    {
+      "id": "S1-RET-01",
+      "title": "清空 URL 再换域名时旧密钥残留",
+      "status": "deferred_to_final_acceptance",
+      "note": "当用户先将 Base URL 清空再输入新域名时，prevHost 为空会导致 resolveProviderSwitchKey 未触发清空；已记入最终验收清单待统一收口。"
+    },
+    {
+      "id": "S1-RET-02",
+      "title": "雷诺曼 AI 失败重试重抽",
+      "status": "deferred_to_final_acceptance",
+      "note": "NewSystemsScreen 中雷诺曼等随机术数在 withAi 失败重试时尚未加 lockedDraftRef 锁定牌序；已记入最终验收清单待统一收口。"
+    },
+    {
+      "id": "S1-RET-03",
+      "title": "首次请求返回抢回报告",
+      "status": "deferred_to_final_acceptance",
+      "note": "提交表单页处于首次联网解读中若用户中途返回，完成后 onComplete 仍可能触发打开报告；已记入最终验收清单待统一收口。"
+    }
+  ]
+}

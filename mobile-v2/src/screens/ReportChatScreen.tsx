@@ -13,6 +13,7 @@ import {
   Copy,
   Download,
   Loader2,
+  Plus,
   RotateCcw,
   Send,
   Sparkles,
@@ -41,13 +42,15 @@ import {
 } from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import { buildOneClickSummaryCopy } from "../services/promptBuilder";
-import type { ChatMessage, ReportSession, ToneMode } from "../types";
+import type { ChatMessage, PromptAttachedItem, ReportSession, ToneMode } from "../types";
 import { useBackHandler } from "../utils/backHandler";
+import { getDeviceToday, subscribeDeviceDateChange } from "../utils/dateTime";
 
 interface Props {
   session: ReportSession;
   onUpdateSession: (next: ReportSession) => void;
   onBack: () => void;
+  onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void) => void;
 }
 
 const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
@@ -77,6 +80,7 @@ interface ReportViewSnapshot {
   showRaw: boolean;
   scrollTops: [number, number, number, number];
   promptDraft?: PromptDraftState;
+  attachedItems?: PromptAttachedItem[];
 }
 
 const reportViewStateCache = new Map<string, ReportViewSnapshot>();
@@ -92,8 +96,37 @@ function setCachedViewState(id: string, snap: ReportViewSnapshot) {
   }
 }
 
-export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, onBack }) => {
+export const ReportChatScreen: React.FC<Props> = ({
+  session,
+  onUpdateSession,
+  onBack,
+  onOpenClassicsReader,
+}) => {
   const initialSnap = reportViewStateCache.get(session.id);
+  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(initialSnap?.attachedItems ?? []);
+  const attachedIdSet = useMemo(() => new Set(attachedItems.map((i) => i.id)), [attachedItems]);
+  const quickChartFactors = useMemo(() => {
+    const terms = extractChartTerms(session.skillId, session.contextJson);
+    return terms.slice(0, 10).map((t) => ({
+      id: `factor_${session.skillId}_${t}`,
+      kind: "chart_factor" as const,
+      label: t,
+      detail: `${session.skillName}盘面要素「${t}」`,
+      moduleId: session.skillId,
+    }));
+  }, [session.skillId, session.skillName, session.contextJson]);
+
+  const toggleAttachedItem = (item: PromptAttachedItem) => {
+    setAttachedItems((prev) =>
+      prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [...prev, item]
+    );
+  };
+  const addAttachedItem = (item: PromptAttachedItem) => {
+    setAttachedItems((prev) => (prev.some((x) => x.id === item.id) ? prev : [...prev, item]));
+  };
+  const removeAttachedItem = (id: string) => {
+    setAttachedItems((prev) => prev.filter((x) => x.id !== id));
+  };
 
   const [showRaw, setShowRaw] = useState(initialSnap?.showRaw ?? false);
   const [chartTab, setChartTab] = useState<"bazi" | "ziwei">(initialSnap?.chartTab ?? "bazi");
@@ -116,10 +149,11 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   const [details, setDetails] = useState<Record<string, string> | null>(null);
   const [scale, setScale] = useState<number>(initialSnap?.scale ?? 1);
   const [transitDate, setTransitDate] = useState<string>(
-    () => initialSnap?.transitDate ?? new Date().toISOString().slice(0, 10)
+    () => initialSnap?.transitDate ?? session.analysisDate ?? getDeviceToday()
   );
+  const manualTransitDateRef = useRef<boolean>(Boolean(initialSnap?.transitDate || session.analysisDate));
   const [transitScope, setTransitScope] = useState<TransitScope>(
-    () => initialSnap?.transitScope ?? defaultTransitScopeFor(session.skillId)
+    () => initialSnap?.transitScope ?? session.analysisScope ?? defaultTransitScopeFor(session.skillId)
   );
 
   const viewport = useRef<HTMLDivElement>(null);
@@ -168,13 +202,14 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       showRaw,
       scrollTops: [...scrollTopsRef.current] as [number, number, number, number],
       promptDraft: promptDraftRef.current,
+      attachedItems,
       ...overrides,
     });
   };
 
   useEffect(() => {
     persistSnapshot();
-  }, [session.id, page, scale, chartTab, transitDate, transitScope, input, tone, showRaw]);
+  }, [session.id, page, scale, chartTab, transitDate, transitScope, input, tone, showRaw, attachedItems]);
 
   useEffect(() => {
     setLocalImages(session.imagesBase64);
@@ -185,13 +220,15 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       setTabDir("none");
       setScale(snap?.scale ?? 1);
       setChartTab(snap?.chartTab ?? "bazi");
-      setTransitDate(snap?.transitDate ?? new Date().toISOString().slice(0, 10));
-      setTransitScope(snap?.transitScope ?? defaultTransitScopeFor(session.skillId));
+      setTransitDate(snap?.transitDate ?? session.analysisDate ?? getDeviceToday());
+      manualTransitDateRef.current = Boolean(snap?.transitDate || session.analysisDate);
+      setTransitScope(snap?.transitScope ?? session.analysisScope ?? defaultTransitScopeFor(session.skillId));
       setInput(snap?.input ?? "");
       setTone(snap?.tone ?? session.tone);
       setShowRaw(snap?.showRaw ?? false);
       scrollTopsRef.current = snap?.scrollTops ? [...snap.scrollTops] : [0, 0, 0, 0];
       promptDraftRef.current = snap?.promptDraft;
+      setAttachedItems(snap?.attachedItems ?? []);
       setFlippedCards({});
       setErrState(null);
       setPendingFollowup(null);
@@ -208,6 +245,14 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     if (pane2ScrollRef.current) pane2ScrollRef.current.scrollTop = s2;
     if (pane3ScrollRef.current) pane3ScrollRef.current.scrollTop = s3;
   }, [session.id]);
+
+  useEffect(() => {
+    return subscribeDeviceDateChange((nextDate) => {
+      if (!manualTransitDateRef.current) {
+        setTransitDate(nextDate);
+      }
+    });
+  }, []);
 
   const switchPage = (nextPage: number) => {
     const clamped = Math.max(0, Math.min(3, nextPage));
@@ -420,7 +465,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     onUpdateSession({ ...session, imagesBase64: [] });
   };
 
-  const handleOneClickAiInterpret = async () => {
+  const handleOneClickAiInterpret = async (customEditedPrompt?: string) => {
     if (requestLockRef.current || interpreting || sending) return;
     const seq = ++aiReqSeqRef.current;
     const targetSession = session;
@@ -437,11 +482,15 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         tone: targetTone,
         transitDate,
         transitScope,
+        attachedItems,
+        customEditedPrompt,
       });
       // App.tsx 已安全保护：历史记录始终持久化，仅当仍停留在同一报告时刷新前台视图
       onUpdateSession({
         ...targetSession,
         tone: targetTone,
+        analysisDate: transitDate,
+        analysisScope: transitScope,
         readingMarkdown: md,
         aiInterpreted: true,
       });
@@ -484,6 +533,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         history: targetSession.history,
         message: msg,
         tone: targetTone,
+        originalQuestion: targetSession.question,
+        readingSummary: targetSession.readingMarkdown,
+        transitDate,
+        transitScope,
       });
       if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id && isRetry) {
         setInput((old) => (old.trim() === msg ? "" : old));
@@ -635,12 +688,20 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           }}
         >
           <div className="space-y-4" style={{ zoom: scale }}>
+            <div className="chart-stage space-y-4">
         {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
         <DailyTransitBar
           dateStr={transitDate}
           scope={transitScope}
-          onChangeDate={setTransitDate}
-          onChangeScope={setTransitScope}
+          onChangeDate={(nextDate) => {
+            manualTransitDateRef.current = true;
+            setTransitDate(nextDate);
+            onUpdateSession({ ...session, analysisDate: nextDate, analysisScope: transitScope });
+          }}
+          onChangeScope={(nextScope) => {
+            setTransitScope(nextScope);
+            onUpdateSession({ ...session, analysisDate: transitDate, analysisScope: nextScope });
+          }}
         />
 
         {/* Vedic North / South Indian Chart */}
@@ -854,6 +915,39 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         )}
 
 
+            </div>
+          {quickChartFactors.length > 0 && (
+            <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-gold">点选盘面重点加入提示词（已选 {attachedItems.length} 项）</span>
+                {attachedItems.length > 0 && (
+                  <button type="button" onClick={() => switchPage(1)} className="text-gold underline">
+                    去提示词查看
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickChartFactors.map((f) => {
+                  const active = attachedIdSet.has(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => toggleAttachedItem(f)}
+                      className={`min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs border btn-press ${
+                        active
+                          ? "border-gold bg-gold/15 text-gold font-semibold"
+                          : "border-line bg-obsidian text-inkMuted hover:text-ink"
+                      }`}
+                    >
+                      {active ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                      <span>{f.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {!session.aiInterpreted && (
             <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body shadow-sm">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
@@ -898,6 +992,12 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
             promptDraftRef.current = st;
             persistSnapshot({ promptDraft: st });
           }}
+          attachedItems={attachedItems}
+          onRemoveAttachedItem={removeAttachedItem}
+          onSendPromptToAi={(edited) => {
+            switchPage(2);
+            void handleOneClickAiInterpret(edited);
+          }}
         />
       </section>
       <section role="tabpanel" hidden={page !== 2}>
@@ -911,7 +1011,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         >
           <button
             type="button"
-            onClick={handleOneClickAiInterpret}
+            onClick={() => void handleOneClickAiInterpret()}
             disabled={isBusy}
             className="w-full min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-base disabled:opacity-60 shadow-sm btn-press"
           >
@@ -1218,14 +1318,26 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           )}
 
           {/* Offline Knowledge Base Lookup Entry */}
-          <button
-            type="button"
-            onClick={handleOpenChartKnowledge}
-            className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-panelLight/80 border border-line text-sm font-medium text-ink hover:border-gold/50 btn-press"
-          >
-            <BookOpen className="w-4 h-4 text-gold shrink-0" />
-            <span>离线查阅本盘命中的全本古籍原文、原典精解与知识库出处</span>
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleOpenChartKnowledge}
+              className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-panelLight/80 border border-line text-sm font-medium text-ink hover:border-gold/50 btn-press"
+            >
+              <BookOpen className="w-4 h-4 text-gold shrink-0" />
+              <span>查阅本盘命中出处与原文</span>
+            </button>
+            {onOpenClassicsReader && (
+              <button
+                type="button"
+                onClick={() => onOpenClassicsReader(addAttachedItem)}
+                className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gold/15 border border-gold/40 text-sm font-semibold text-gold btn-press"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>进入全本古籍选原文</span>
+              </button>
+            )}
+          </div>
         </div>
       </section>
       </div>
@@ -1251,12 +1363,37 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
               </button>
             </div>
             <dl className="my-2">
-              {Object.entries(details).map(([key, value]) => (
-                <div key={key} className="flex gap-3 border-t border-line py-3 text-sm">
-                  <dt className="w-20 shrink-0 text-inkMuted">{key}</dt>
-                  <dd className="font-medium text-ink break-all">{value || "—"}</dd>
-                </div>
-              ))}
+              {Object.entries(details).map(([key, value]) => {
+                const factorId = `detail_${session.skillId}_${key}_${value}`;
+                const added = attachedIdSet.has(factorId);
+                return (
+                  <div key={key} className="flex items-center justify-between gap-2 border-t border-line py-3 text-sm">
+                    <div className="flex gap-3 min-w-0">
+                      <dt className="w-20 shrink-0 text-inkMuted">{key}</dt>
+                      <dd className="font-medium text-ink break-all">{value || "—"}</dd>
+                    </div>
+                    {value && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleAttachedItem({
+                            id: factorId,
+                            kind: "chart_factor",
+                            label: `${key}·${value.slice(0, 14)}`,
+                            detail: `${key}：${value}`,
+                            moduleId: session.skillId,
+                          })
+                        }
+                        className={`min-h-[32px] px-2 rounded-lg text-[11px] border shrink-0 btn-press ${
+                          added ? "border-gold bg-gold/15 text-gold font-semibold" : "border-line bg-obsidian text-inkMuted"
+                        }`}
+                      >
+                        {added ? "已加入" : "+提示词"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </dl>
             <div className="rounded-2xl bg-obsidian/60 border border-line overflow-hidden mt-3">
               <button
@@ -1284,6 +1421,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           fullBookExcerpts={citationModal.fullBookExcerpts}
           initialTab={citationModal.initialTab}
           onClose={() => setCitationModal(null)}
+          onAttachToPrompt={toggleAttachedItem}
+          attachedIds={attachedIdSet}
         />
       )}
 

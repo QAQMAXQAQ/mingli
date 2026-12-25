@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Compass, Loader2, Sparkles, Zap } from "lucide-react";
 import { castDivinationOffline } from "../engines/divinationEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
@@ -21,6 +21,19 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
   const [castingAnim, setCastingAnim] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  const lockedDraftRef = useRef<{
+    key: string;
+    reportId: string;
+    createdAt: string;
+    offline: ReturnType<typeof castDivinationOffline>;
+  } | null>(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const hasTimingModeSwitch = ["qimen-forecast", "xiaoliuren-divination", "liuren-skill"].includes(skill.id);
 
@@ -32,50 +45,62 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, onBack, onComp
       await new Promise((r) => setTimeout(r, 850));
       setCastingAnim(false);
       const q = question.trim() || "请分析此事当前趋势与建议";
-      const offline = castDivinationOffline({
-        skill_id: skill.id,
-        question: q,
-        intent: skill.id === "liuyao-divination" ? subOption : undefined,
-        purpose: skill.id === "qimen-forecast" ? subOption : undefined,
-        cast_mode:
-          skill.id === "meihua-yishu"
-            ? subOption
-            : hasTimingModeSwitch
-            ? timingMode
-            : "auto",
-        manual_input: manualInput.trim() || undefined,
-        year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
-      });
+      const draftKey = `${skill.id}|${subOption}|${timingMode}|${manualInput}|${year}`;
+      let draft = lockedDraftRef.current?.key === draftKey ? lockedDraftRef.current : null;
+      if (!draft) {
+        draft = {
+          key: draftKey,
+          reportId: `rep_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          offline: castDivinationOffline({
+            skill_id: skill.id,
+            question: q,
+            intent: skill.id === "liuyao-divination" ? subOption : undefined,
+            purpose: skill.id === "qimen-forecast" ? subOption : undefined,
+            cast_mode:
+              skill.id === "meihua-yishu"
+                ? subOption
+                : hasTimingModeSwitch
+                ? timingMode
+                : "auto",
+            manual_input: manualInput.trim() || undefined,
+            year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
+          }),
+        };
+        lockedDraftRef.current = draft;
+      }
 
-      let md = offline.offlineMarkdown;
+      let md = draft.offline.offlineMarkdown;
       let aiDone = false;
       if (withAi) {
         md = await interpretChartOrCastDirect({
           skillId: skill.id,
           question: q,
-          contextJson: offline.contextJson,
+          contextJson: draft.offline.contextJson,
           tone,
         });
         aiDone = true;
       }
 
+      if (!mountedRef.current) return;
+      lockedDraftRef.current = null;
       onComplete({
-        id: `rep_${Date.now()}`,
-        createdAt: new Date().toISOString(),
+        id: draft.reportId,
+        createdAt: draft.createdAt,
         skillId: skill.id,
         skillName: skill.name,
         tone,
         question: q,
-        contextJson: offline.contextJson,
+        contextJson: draft.offline.contextJson,
         readingMarkdown: md,
         aiInterpreted: aiDone,
         imagesBase64: [],
         history: [],
       });
     } catch (e) {
-      setError((e as Error).message);
+      if (mountedRef.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   };
 

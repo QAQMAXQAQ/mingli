@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Zap } from "lucide-react";
 import { castJinkoujueOffline, type EngineResult } from "../engines/chinese/jinkoujueEngine";
 import { calculateXuankongOffline, TWENTY_FOUR_MOUNTAINS } from "../engines/chinese/xuankongEngine";
@@ -14,6 +14,7 @@ import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngin
 import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+import { getDeviceToday } from "../utils/dateTime";
 
 interface Props {
   skill: SkillMeta;
@@ -48,6 +49,20 @@ export const NewSystemsScreen: React.FC<Props> = ({
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  const lockedDraftRef = useRef<{
+    key: string;
+    reportId: string;
+    createdAt: string;
+    offline: EngineResult;
+  } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Jinkoujue state
   const [jkMode, setJkMode] = useState<"random" | "time" | "number">("random");
@@ -60,7 +75,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
 
   // Zeri state
   const [zeriEvent, setZeriEvent] = useState<string>("开市");
-  const [zeriStartDate, setZeriStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [zeriStartDate, setZeriStartDate] = useState(() => getDeviceToday());
 
   // Lenormand / Runes spread
   const [spread, setSpread] = useState<string>(skill.sub_options[0] || "three");
@@ -118,11 +133,28 @@ export const NewSystemsScreen: React.FC<Props> = ({
 
   const handleSubmit = async (withAi: boolean) => {
     setError("");
+    // B10: 宿曜合婚双方为同一档案时明确提示，不静默默认自己与自己
+    if (skill.id === "xiuyao-hehun" && !useCustomB && selectedProfileA.id === selectedProfileB.id) {
+      setError("合婚双方当前为同一档案，请切换对方档案或勾选手动填写对方生辰后再推演。");
+      return;
+    }
     setLoading(true);
     try {
       const q = question.trim() || `请为我做一份专业的${skill.name}分析与建议`;
-      const offline = runEngine(q);
-      let readingMarkdown = offline.offlineMarkdown;
+      const draftKey = `${skill.id}|${spread}|${jkMode}|${jkNum}|${period}|${facingMountain}|${targetYear}|${zeriEvent}|${zeriStartDate}|${profileAId}|${profileBId}|${useCustomB}|${customDateB}`;
+      let draft = lockedDraftRef.current?.key === draftKey ? lockedDraftRef.current : null;
+      if (!draft) {
+        draft = {
+          key: draftKey,
+          reportId: `sess_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          offline: runEngine(q),
+        };
+        // S1-RET-02: 锁定本次雷诺曼等随机起盘结果与报告 ID，AI 失败重试绝不重抽
+        lockedDraftRef.current = draft;
+      }
+
+      let readingMarkdown = draft.offline.offlineMarkdown;
       let aiInterpreted = false;
 
       if (withAi) {
@@ -130,29 +162,34 @@ export const NewSystemsScreen: React.FC<Props> = ({
           skillId: skill.id,
           skillName: skill.name,
           question: q,
-          contextJson: offline.contextJson,
+          contextJson: draft.offline.contextJson,
           tone,
         });
         aiInterpreted = true;
       }
 
+      // S1-RET-03: 若用户在首次请求途中返回卸载了页面，迟到响应严禁调用 onComplete 抢回报告
+      if (!mountedRef.current) return;
+      lockedDraftRef.current = null;
       onComplete({
-        id: `sess_${Date.now()}`,
-        createdAt: new Date().toISOString(),
+        id: draft.reportId,
+        createdAt: draft.createdAt,
         skillId: skill.id,
         skillName: skill.name,
         tone,
         question: q,
-        contextJson: offline.contextJson,
+        contextJson: draft.offline.contextJson,
         readingMarkdown,
         aiInterpreted,
         imagesBase64: [],
+        analysisDate: getDeviceToday(),
+        analysisScope: "natal_only",
         history: [],
       });
     } catch (e) {
-      setError((e as Error).message);
+      if (mountedRef.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   };
 

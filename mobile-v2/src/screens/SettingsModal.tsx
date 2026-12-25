@@ -1,10 +1,29 @@
 import { SheetGrip } from "../components/SheetGrip";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Wifi, X } from "lucide-react";
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
-import { testLlmConnection } from "../services/llmClient";
-import { LLM_PRESETS } from "../storage";
-import type { AppSettings, BirthProfile, ScriptLocale, ToneMode } from "../types";
+import { SettingsExtraGroups } from "../components/SettingsExtraGroups";
+import { extractUrlHost, resolveProviderSwitchKey, testLlmConnection } from "../services/llmClient";
+import { LLM_PRESETS, patchSettings } from "../storage";
+import type { AppSettings, BirthProfile, FontSizeScale, ScriptLocale, ToneMode } from "../types";
+
+type SettingsGroup = "appearance" | "chart" | "prompt" | "ai" | "data" | "about";
+
+const SETTINGS_GROUPS: ReadonlyArray<{ id: SettingsGroup; label: string }> = [
+  { id: "appearance", label: "外观显示" },
+  { id: "chart", label: "排盘偏好" },
+  { id: "prompt", label: "提示词偏好" },
+  { id: "ai", label: "AI 模型" },
+  { id: "data", label: "数据管理" },
+  { id: "about", label: "关于" },
+];
+
+const FONT_SIZE_OPTIONS: ReadonlyArray<{ value: FontSizeScale; label: string }> = [
+  { value: "sm", label: "小" },
+  { value: "md", label: "标准" },
+  { value: "lg", label: "大" },
+  { value: "xl", label: "特大" },
+];
 
 interface Props {
   initialTab?: "settings" | "profiles";
@@ -26,6 +45,7 @@ export const SettingsModal: React.FC<Props> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<"settings" | "profiles">(initialTab);
+  const [group, setGroup] = useState<SettingsGroup>("appearance");
   const [llmProvider, setLlmProvider] = useState<"openai_compat" | "gemini">(settings.llmProvider);
   const [llmBaseUrl, setLlmBaseUrl] = useState(settings.llmBaseUrl);
   const [llmApiKey, setLlmApiKey] = useState(settings.llmApiKey);
@@ -35,6 +55,8 @@ export const SettingsModal: React.FC<Props> = ({
   const [visionBaseUrl, setVisionBaseUrl] = useState(settings.visionBaseUrl);
   const [visionApiKey, setVisionApiKey] = useState(settings.visionApiKey);
   const [visionModel, setVisionModel] = useState(settings.visionModel);
+  const llmKeyHostRef = useRef<string>(settings.llmApiKey.trim() ? extractUrlHost(settings.llmBaseUrl) : "");
+  const visionKeyHostRef = useRef<string>(settings.visionApiKey.trim() ? extractUrlHost(settings.visionBaseUrl) : "");
 
   const [defaultTone, setDefaultTone] = useState<ToneMode>(settings.defaultTone);
   const [language, setLanguage] = useState<ScriptLocale>(settings.language || "zh-CN");
@@ -55,7 +77,9 @@ export const SettingsModal: React.FC<Props> = ({
   });
 
   const buildSettings = (overrideLang?: ScriptLocale): AppSettings => ({
+    ...settings,
     theme: settings.theme || "paper",
+    fontSize: settings.fontSize ?? "md",
     language: overrideLang ?? language,
     llmProvider,
     llmBaseUrl: llmBaseUrl.trim() || "https://api.deepseek.com/v1",
@@ -67,18 +91,23 @@ export const SettingsModal: React.FC<Props> = ({
     defaultTone,
   });
 
+  const handlePatch = (patch: Partial<AppSettings>) => {
+    const merged = patchSettings(patch);
+    onSaveSettings(merged);
+  };
+
   const handleSaveCfg = () => {
     onSaveSettings(buildSettings());
     setStatusMsg("已保存到手机本地（仅存本机，不上传任何服务器）");
   };
 
   const handleTest = async () => {
-    onSaveSettings(buildSettings());
+    // B02: 临时测试不提前保存草稿，关闭弹窗时原有效配置不受影响
     setTesting(true);
     setStatusMsg("");
     try {
-      const msg = await testLlmConnection();
-      setStatusMsg(`✅ ${msg}`);
+      const msg = await testLlmConnection(buildSettings());
+      setStatusMsg(`✅ ${msg}（如需启用请点击「保存配置」）`);
     } catch (e) {
       setStatusMsg(`❌ ${(e as Error).message}`);
     } finally {
@@ -87,9 +116,18 @@ export const SettingsModal: React.FC<Props> = ({
   };
 
   const applyPreset = (p: (typeof LLM_PRESETS)[number]) => {
+    const { apiKey, cleared } = resolveProviderSwitchKey(
+      { provider: llmProvider, baseUrl: llmBaseUrl, apiKey: llmApiKey, boundHost: llmKeyHostRef.current },
+      { provider: p.provider, baseUrl: p.baseUrl }
+    );
     setLlmProvider(p.provider);
     setLlmBaseUrl(p.baseUrl);
     setLlmModel(p.model);
+    if (cleared) {
+      setLlmApiKey(apiKey);
+      llmKeyHostRef.current = "";
+      setStatusMsg("已切换服务商域名，为防止密钥误发已清空原 API Key，请填入新平台密钥。");
+    }
   };
 
   const handleAddProfile = () => {
@@ -137,7 +175,7 @@ export const SettingsModal: React.FC<Props> = ({
                   : "bg-panelLight text-inkMuted border-line hover:text-ink"
               }`}
             >
-              大模型 API 设置
+              显示与模型设置
             </button>
             <button
               type="button"
@@ -163,9 +201,131 @@ export const SettingsModal: React.FC<Props> = ({
 
         {tab === "settings" ? (
           <div className="space-y-3.5">
-            <div className="text-xs text-inkMuted bg-obsidian rounded-xl p-3 border border-line leading-relaxed">
-              零后端模式：排盘、起卦、抽牌、古籍与提示词复制 100% 离线运行；仅在使用内置「AI 深度解读」、追问或视觉看相时，才由手机直连下方 API。
+            {/* U12: 六分组导航 */}
+            <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="设置分组">
+              {SETTINGS_GROUPS.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={group === g.id}
+                  onClick={() => setGroup(g.id)}
+                  className={`min-h-[38px] px-2 py-1.5 rounded-xl text-xs font-medium border btn-press ${
+                    group === g.id
+                      ? "bg-gold/15 border-gold text-gold font-semibold"
+                      : "bg-obsidian border-line text-inkMuted hover:text-ink"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
             </div>
+
+            {group === "appearance" && (
+              <div className="space-y-3">
+                <section aria-label="主题与文字" className="rounded-2xl border border-line bg-obsidian p-3.5 space-y-2.5">
+                  <div className="text-xs font-semibold text-ink">主题与简繁切换</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: "paper", label: "宣纸浅色" },
+                        { id: "obsidian", label: "曜石深色" },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => handlePatch({ theme: t.id })}
+                        className={`min-h-[40px] rounded-xl text-xs font-medium border btn-press ${
+                          (settings.theme || "paper") === t.id
+                            ? "bg-gold text-btnInk border-gold"
+                            : "bg-panel text-ink border-line"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: "zh-CN", label: "简体中文" },
+                        { id: "zh-TW", label: "繁體中文" },
+                      ] as const
+                    ).map((l) => (
+                      <button
+                        key={l.id}
+                        type="button"
+                        onClick={() => {
+                          setLanguage(l.id);
+                          handlePatch({ language: l.id });
+                        }}
+                        className={`min-h-[40px] rounded-xl text-xs font-medium border btn-press ${
+                          (settings.language || "zh-CN") === l.id
+                            ? "bg-gold/15 text-gold border-gold font-semibold"
+                            : "bg-panel text-ink border-line"
+                        }`}
+                      >
+                        {l.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section aria-label="字体大小" className="rounded-2xl border border-line bg-obsidian p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-semibold text-sm text-ink">字体大小</h3>
+                    <span className="text-xs text-inkMuted truncate">
+                      当前：{FONT_SIZE_OPTIONS.find((o) => o.value === (settings.fontSize ?? "md"))?.label ?? "标准"} · 自动保存
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="选择字号">
+                    {FONT_SIZE_OPTIONS.map(({ value, label }) => {
+                      const active = (settings.fontSize ?? "md") === value;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => handlePatch({ fontSize: value })}
+                          className={`min-h-[44px] px-1.5 rounded-xl text-sm font-medium whitespace-nowrap btn-press ${
+                            active
+                              ? "bg-gold text-btnInk shadow-sm"
+                              : "bg-panel text-ink border border-line hover:border-gold/50"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="rounded-xl bg-panel border border-line/80 p-3 space-y-1.5">
+                    <p className="font-cn-serif text-base font-semibold leading-relaxed text-ink">
+                      天地有四时，春生夏长，秋收冬藏。
+                    </p>
+                    <p className="text-xs leading-relaxed text-inkMuted">
+                      即时预览：古籍原文、命盘正文与 AI 解读将同步缩放，页头与底栏自动防挤压。
+                    </p>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {(group === "chart" || group === "prompt" || group === "data" || group === "about") && (
+              <SettingsExtraGroups
+                group={group}
+                settings={settings}
+                profileCount={profiles.length}
+                onPatchSettings={handlePatch}
+                onJumpProfiles={() => setTab("profiles")}
+              />
+            )}
+
+            {group === "ai" && (
+              <div className="space-y-3.5">
+                <div className="text-xs text-inkMuted bg-obsidian rounded-xl p-3 border border-line leading-relaxed">
+                  零后端模式：排盘、起卦、抽牌、古籍与提示词复制 100% 离线运行；仅在使用内置「AI 深度解读」、追问或视觉看相时，才由手机直连下方 API。
+                </div>
 
             <div>
               <label className="block text-xs text-inkMuted mb-1.5">一键填入常用平台</label>
@@ -188,7 +348,11 @@ export const SettingsModal: React.FC<Props> = ({
               <input
                 type="password"
                 value={llmApiKey}
-                onChange={(e) => setLlmApiKey(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLlmApiKey(val);
+                  llmKeyHostRef.current = val.trim() ? extractUrlHost(llmBaseUrl) : "";
+                }}
                 placeholder="粘贴你的 sk-... 或 Gemini API Key"
                 className="w-full rounded-xl bg-obsidian border border-line px-3 py-2.5 text-sm text-ink focus:border-gold outline-none"
               />
@@ -199,7 +363,19 @@ export const SettingsModal: React.FC<Props> = ({
                 <label className="block text-xs text-inkMuted mb-1">接口协议</label>
                 <select
                   value={llmProvider}
-                  onChange={(e) => setLlmProvider(e.target.value as "openai_compat" | "gemini")}
+                  onChange={(e) => {
+                    const nextProvider = e.target.value as "openai_compat" | "gemini";
+                    const { apiKey, cleared } = resolveProviderSwitchKey(
+                      { provider: llmProvider, baseUrl: llmBaseUrl, apiKey: llmApiKey, boundHost: llmKeyHostRef.current },
+                      { provider: nextProvider, baseUrl: llmBaseUrl }
+                    );
+                    setLlmProvider(nextProvider);
+                    if (cleared) {
+                      setLlmApiKey(apiKey);
+                      llmKeyHostRef.current = "";
+                      setStatusMsg("已切换接口协议，为防止密钥误发已清空原 API Key，请填入对应平台密钥。");
+                    }
+                  }}
                   className="w-full rounded-xl bg-obsidian border border-line px-2.5 py-2.5 text-xs text-ink"
                 >
                   <option value="openai_compat">OpenAI 兼容（DeepSeek等）</option>
@@ -221,7 +397,19 @@ export const SettingsModal: React.FC<Props> = ({
               <label className="block text-xs text-inkMuted mb-1">API Base URL（支持直连或中转）</label>
               <input
                 value={llmBaseUrl}
-                onChange={(e) => setLlmBaseUrl(e.target.value)}
+                onChange={(e) => {
+                  const nextUrl = e.target.value;
+                  const { apiKey, cleared } = resolveProviderSwitchKey(
+                    { provider: llmProvider, baseUrl: llmBaseUrl, apiKey: llmApiKey, boundHost: llmKeyHostRef.current },
+                    { provider: llmProvider, baseUrl: nextUrl }
+                  );
+                  setLlmBaseUrl(nextUrl);
+                  if (cleared) {
+                    setLlmApiKey(apiKey);
+                    llmKeyHostRef.current = "";
+                    setStatusMsg("检测到 API 域名变更，为防止密钥误发已清空原 API Key，请重新确认密钥。");
+                  }
+                }}
                 placeholder="https://api.deepseek.com/v1"
                 className="w-full rounded-xl bg-obsidian border border-line px-3 py-2.5 text-xs text-ink outline-none focus:border-gold"
               />
@@ -241,7 +429,19 @@ export const SettingsModal: React.FC<Props> = ({
                 <div className="p-3 pt-0 space-y-2">
                   <input
                     value={visionBaseUrl}
-                    onChange={(e) => setVisionBaseUrl(e.target.value)}
+                    onChange={(e) => {
+                      const nextUrl = e.target.value;
+                      const { apiKey, cleared } = resolveProviderSwitchKey(
+                        { provider: "openai_compat", baseUrl: visionBaseUrl, apiKey: visionApiKey, boundHost: visionKeyHostRef.current },
+                        { provider: "openai_compat", baseUrl: nextUrl }
+                      );
+                      setVisionBaseUrl(nextUrl);
+                      if (cleared) {
+                        setVisionApiKey(apiKey);
+                        visionKeyHostRef.current = "";
+                        setStatusMsg("检测到独立视觉域名变更，为防止密钥误发已清空原视觉 API Key。");
+                      }
+                    }}
                     placeholder="视觉 Base URL（如 https://dashscope.aliyuncs.com/compatible-mode/v1）"
                     className="w-full rounded-lg bg-panel border border-line px-2.5 py-2 text-xs text-ink outline-none"
                   />
@@ -249,7 +449,11 @@ export const SettingsModal: React.FC<Props> = ({
                     <input
                       type="password"
                       value={visionApiKey}
-                      onChange={(e) => setVisionApiKey(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setVisionApiKey(val);
+                        visionKeyHostRef.current = val.trim() ? extractUrlHost(visionBaseUrl) : "";
+                      }}
                       placeholder="视觉 API Key"
                       className="rounded-lg bg-panel border border-line px-2.5 py-2 text-xs text-ink outline-none"
                     />
@@ -344,6 +548,8 @@ export const SettingsModal: React.FC<Props> = ({
             {statusMsg && (
               <div className="rounded-xl bg-obsidian border border-gold/30 p-3 text-xs text-gold">
                 {statusMsg}
+              </div>
+            )}
               </div>
             )}
           </div>

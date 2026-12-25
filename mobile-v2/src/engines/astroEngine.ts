@@ -1,3 +1,5 @@
+import { getDeviceToday } from "../utils/dateTime";
+
 const TROPICAL_SIGNS = [
   { name: "白羊座", sym: "♈", element: "火", modality: "开创", ruler: "火星", color: "#c83e37" },
   { name: "金牛座", sym: "♉", element: "土", modality: "固定", ruler: "金星", color: "#a67532" },
@@ -212,7 +214,7 @@ export function calculateWesternAstroOffline(input: {
   const { ascLon, planets: natalPlanets, houses: natalHouses } = computePlanets(natalDays, input.longitude);
   const natalAspects = calcAspects(natalPlanets.slice(0, 10), natalPlanets.slice(0, 10), true);
 
-  const today = input.transit_date || new Date().toISOString().slice(0, 10);
+  const today = input.transit_date || getDeviceToday();
   const transitDays = toJulianDaysSinceJ2000(today, "12:00", 8);
   const { planets: transitPlanets } = computePlanets(transitDays, input.longitude);
   const transitAspects = calcAspects(transitPlanets.slice(0, 7), natalPlanets.slice(0, 10), false);

@@ -1,0 +1,42 @@
+{
+  "stage": "S0 + S1",
+  "baseCommit": "281f667f236b0da1c60c098817d77d323aca7419",
+  "baseCommitMessage": "feat(mobile-v2): polish 4-tab report UI, gestures, sheet grip, and state preservation",
+  "recordedAt": "2026-12-25T11:15:00+08:00",
+  "preservedUncommittedFontSizeFiles": [
+    "mobile-v2/src/App.tsx",
+    "mobile-v2/src/index.css",
+    "mobile-v2/src/screens/ClassicsLibraryScreen.tsx",
+    "mobile-v2/src/screens/ReportChatScreen.tsx",
+    "mobile-v2/src/screens/SettingsModal.tsx",
+    "mobile-v2/src/storage.ts",
+    "mobile-v2/src/types.ts"
+  ],
+  "unrelatedWorkspaceItems": [
+    "deleted: metaphysics_apk_mvp_blueprint*.md",
+    "untracked: app/",
+    "untracked: mobile-v2/dist/",
+    "untracked: mobile-v2/node_modules/"
+  ],
+  "immutableConstraints": {
+    "mandatoryPhrases": [
+      "严格以",
+      "严格基于",
+      "严禁",
+      "不篡改盘面",
+      "不编造",
+      "不凭空捏造"
+    ],
+    "truncationLimits": {
+      "crossSystemBaziZiweiSlice": 1200,
+      "fullRulesSlice": 3500,
+      "skillQuoteSlice": 320,
+      "fallbackChartSlice": 4000,
+      "followupContextSlice": 12000
+    }
+  },
+  "rollbackGuide": [
+    "Do NOT run git reset --hard or discard unrelated workspace items.",
+    "To revert only S0/S1 additions, remove mobile-v2/tests/, mobile-v2/src/utils/dateTime.ts, and restore only S1 hunks in mobile-v2/src/ while preserving the uncommitted V2 font-size edits."
+  ]
+}

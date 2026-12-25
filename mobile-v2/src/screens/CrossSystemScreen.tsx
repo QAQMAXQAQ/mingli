@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Layers, Loader2, Sparkles, Zap } from "lucide-react";
 import { computeDailyTransitInfo } from "../components/DailyTransitBar";
 import { calculateWesternAstroOffline } from "../engines/astroEngine";
@@ -16,6 +16,7 @@ import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { formatChartDataChinese } from "../services/promptBuilder";
 import type { BirthProfile, ReportSession, ToneMode } from "../types";
+import { getDeviceToday } from "../utils/dateTime";
 
 const SYSTEMS = [
   { id: "bazi", label: "四柱八字", tag: "问真细盘" },
@@ -58,8 +59,26 @@ export const CrossSystemScreen: React.FC<Props> = ({
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const lockedDraftRef = useRef<{
+    key: string;
+    reportId: string;
+    createdAt: string;
+    today: string;
+    tInfo: ReturnType<typeof computeDailyTransitInfo>;
+    evidenceCards: Array<{ system_id: string; system_name: string; summary_zh: string }>;
+    ctx: Record<string, unknown>;
+    offlineMd: string;
+  } | null>(null);
 
   const toggleSystem = (id: string) => {
+    lockedDraftRef.current = null;
     setSelected((prev) =>
       prev.includes(id)
         ? prev.length > 2
@@ -75,178 +94,201 @@ export const CrossSystemScreen: React.FC<Props> = ({
     setError("");
     setLoading(true);
     try {
-      const today = new Date().toISOString().slice(0, 10);
-      const tInfo = computeDailyTransitInfo(today);
-      const q = question.trim() || "请跨体系交叉印证我的核心格局、今日流日触发点与行动建议，并汇总成一大段总话";
+      const q = question.trim() || "请按选中体系分别独立分析我的核心格局与近期关键节点，再做横向对照与可核实建议";
+      const draftKey = `${profile.id}|${selected.join(",")}`;
+      let draft = lockedDraftRef.current?.key === draftKey ? lockedDraftRef.current : null;
 
-      const evidenceCards: Array<{ system_id: string; system_name: string; summary_zh: string }> = [];
+      if (!draft) {
+        const today = getDeviceToday();
+        const tInfo = computeDailyTransitInfo(today);
+        const evidenceCards: Array<{ system_id: string; system_name: string; summary_zh: string }> = [];
 
-      for (const sid of selected) {
-        if (sid === "bazi" || sid === "ziwei") {
-          const r = calculateBaziZiweiOffline({
-            solar_date: profile.solar_date,
-            time_str: profile.time_str,
-            longitude: profile.longitude,
-            gender: profile.gender,
-            use_true_solar_time: profile.use_true_solar_time !== false,
-          });
-          const subCtx =
-            sid === "bazi"
-              ? { true_solar_time_info: r.contextJson.true_solar_time_info, gender: profile.gender === "male" ? "男" : "女", bazi: r.contextJson.bazi }
-              : { true_solar_time_info: r.contextJson.true_solar_time_info, ziwei: r.contextJson.ziwei };
-          evidenceCards.push({
-            system_id: sid,
-            system_name: sid === "bazi" ? "四柱八字" : "紫微斗数",
-            summary_zh: formatChartDataChinese(sid, subCtx).slice(0, 1200),
-          });
-        } else if (sid === "qizheng-siyu") {
-          const r = calculateQizhengOffline({
-            solar_date: profile.solar_date,
-            time_str: profile.time_str,
-            longitude: profile.longitude,
-          });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "七政四余（果老星宗）",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "western-astro") {
-          const r = calculateWesternAstroOffline({
-            solar_date: profile.solar_date,
-            time_str: profile.time_str,
-            longitude: profile.longitude,
-            transit_date: today,
-          });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "西洋占星（本命+流日行运）",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "vedic-core") {
-          const r = calculateVedicChartOffline({
-            solar_date: profile.solar_date,
-            time_str: profile.time_str,
-            latitude: profile.latitude,
-            longitude: profile.longitude,
-            timezone: profile.timezone,
-          });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "印度吠陀占星（Lahiri）",
-            summary_zh: formatChartDataChinese(sid, { chart_a: r.chart }),
-          });
-        } else if (sid === "qimen-forecast" || sid === "liuyao-divination") {
-          const r = castDivinationOffline({ skill_id: sid, question: q });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: sid === "qimen-forecast" ? "奇门遁甲" : "六爻纳甲",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "tarot") {
-          const r = await drawTarotOffline("single");
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "塔罗流日指引牌",
-            summary_zh: formatChartDataChinese("tarot", {
-              spread: r.spread_name,
-              seed: r.seed,
-              cards: r.cards,
-            }),
-          });
-        } else if (sid === "heluo-lishu") {
-          const r = calculateHeluoOffline({ profile, question: q });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "河洛理数",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "jinkoujue") {
-          const r = castJinkoujueOffline({ question: q, cast_mode: "random" });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "大六壬金口诀",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "lenormand") {
-          const r = drawLenormandOffline({ question: q, spread: "three" });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "雷诺曼三牌",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "numerology") {
-          const r = calculateNumerologyOffline({ profile, question: q });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "生命灵数",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "mayan-tzolkin") {
-          const r = calculateMayanTzolkinOffline({ profile, question: q });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "玛雅 13 月亮历",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
-        } else if (sid === "human-design") {
-          const r = calculateHumanDesignOffline({ profile, question: q });
-          evidenceCards.push({
-            system_id: sid,
-            system_name: "人类图（Human Design）",
-            summary_zh: formatChartDataChinese(sid, r.contextJson),
-          });
+        for (const sid of selected) {
+          if (sid === "bazi" || sid === "ziwei") {
+            const r = calculateBaziZiweiOffline({
+              solar_date: profile.solar_date,
+              time_str: profile.time_str,
+              longitude: profile.longitude,
+              gender: profile.gender,
+              use_true_solar_time: profile.use_true_solar_time !== false,
+            });
+            const subCtx =
+              sid === "bazi"
+                ? { true_solar_time_info: r.contextJson.true_solar_time_info, gender: profile.gender === "male" ? "男" : "女", bazi: r.contextJson.bazi }
+                : { true_solar_time_info: r.contextJson.true_solar_time_info, ziwei: r.contextJson.ziwei };
+            evidenceCards.push({
+              system_id: sid,
+              system_name: sid === "bazi" ? "四柱八字" : "紫微斗数",
+              summary_zh: formatChartDataChinese(sid, subCtx).slice(0, 1200),
+            });
+          } else if (sid === "qizheng-siyu") {
+            const r = calculateQizhengOffline({
+              solar_date: profile.solar_date,
+              time_str: profile.time_str,
+              longitude: profile.longitude,
+            });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "七政四余（果老星宗）",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "western-astro") {
+            const r = calculateWesternAstroOffline({
+              solar_date: profile.solar_date,
+              time_str: profile.time_str,
+              longitude: profile.longitude,
+              transit_date: today,
+            });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "西洋占星（本命+流日行运）",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "vedic-core") {
+            const r = calculateVedicChartOffline({
+              solar_date: profile.solar_date,
+              time_str: profile.time_str,
+              latitude: profile.latitude,
+              longitude: profile.longitude,
+              timezone: profile.timezone,
+            });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "印度吠陀占星（Lahiri）",
+              summary_zh: formatChartDataChinese(sid, { chart_a: r.chart }),
+            });
+          } else if (sid === "qimen-forecast" || sid === "liuyao-divination") {
+            const r = castDivinationOffline({ skill_id: sid, question: q });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: sid === "qimen-forecast" ? "奇门遁甲" : "六爻纳甲",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "tarot") {
+            const r = await drawTarotOffline("single");
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "塔罗流日指引牌",
+              summary_zh: formatChartDataChinese("tarot", {
+                spread: r.spread_name,
+                seed: r.seed,
+                cards: r.cards,
+              }),
+            });
+          } else if (sid === "heluo-lishu") {
+            const r = calculateHeluoOffline({ profile, question: q });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "河洛理数",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "jinkoujue") {
+            const r = castJinkoujueOffline({ question: q, cast_mode: "random" });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "大六壬金口诀",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "lenormand") {
+            const r = drawLenormandOffline({ question: q, spread: "three" });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "雷诺曼三牌",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "numerology") {
+            const r = calculateNumerologyOffline({ profile, question: q });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "生命灵数",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "mayan-tzolkin") {
+            const r = calculateMayanTzolkinOffline({ profile, question: q });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "玛雅 13 月亮历",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          } else if (sid === "human-design") {
+            const r = calculateHumanDesignOffline({ profile, question: q });
+            evidenceCards.push({
+              system_id: sid,
+              system_name: "人类图（Human Design）",
+              summary_zh: formatChartDataChinese(sid, r.contextJson),
+            });
+          }
         }
+
+        const ctx: Record<string, unknown> = {
+          school: "cross-system",
+          target_date: `${tInfo.dateStr}（${tInfo.ganZhiYear}年 ${tInfo.ganZhiMonth}月 ${tInfo.ganZhiDay}日）`,
+          systems_count: evidenceCards.length,
+          evidence_cards: evidenceCards,
+        };
+
+        const offlineMd = [
+          `## 跨术数多盘合参证据包（共联动 ${evidenceCards.length} 大体系）`,
+          "",
+          `- **档案**：${profile.name}（${profile.solar_date} ${profile.time_str} · ${profile.city}）`,
+          `- **锁定流日**：\`${tInfo.dateStr} ${tInfo.ganZhiDay}日\``,
+          "",
+          ...evidenceCards.map((c, i) => `### ${i + 1}. ${c.system_name}\n${c.summary_zh.slice(0, 320)}…`),
+          "",
+          "> 已在手机本地完成所选体系的离线排盘与证据卡锁定。切到 **「提示词」** 可复制 **分体系独立分析 + 各自古籍溯源 + 横向对照表** 指令，或在 **「AI 解读」** 直接调用已配置模型。",
+        ].join("\n");
+
+        draft = {
+          key: draftKey,
+          reportId: `cross_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          today,
+          tInfo,
+          evidenceCards,
+          ctx,
+          offlineMd,
+        };
+        // B04: 锁定本次原盘与报告 ID，若后续 AI 请求失败重试，保持原卦/牌序/报告 ID 不变
+        lockedDraftRef.current = draft;
       }
 
-      const ctx: Record<string, unknown> = {
-        school: "cross-system",
-        target_date: `${tInfo.dateStr}（${tInfo.ganZhiYear}年 ${tInfo.ganZhiMonth}月 ${tInfo.ganZhiDay}日）`,
-        systems_count: evidenceCards.length,
-        evidence_cards: evidenceCards,
-      };
-
-      let md = [
-        `## 跨术数多盘合参证据包（共联动 ${evidenceCards.length} 大体系）`,
-        "",
-        `- **档案**：${profile.name}（${profile.solar_date} ${profile.time_str} · ${profile.city}）`,
-        `- **锁定流日**：\`${tInfo.dateStr} ${tInfo.ganZhiDay}日\``,
-        "",
-        ...evidenceCards.map((c, i) => `### ${i + 1}. ${c.system_name}\n${c.summary_zh.slice(0, 320)}…`),
-        "",
-        "> 已在手机本地并行完成全部体系离线排盘与证据卡压缩。点击上方 **「一键生成 AI 提示词」** 或 **「AI 深度解读」**，即可融合所有体系输出 **「置顶一大段连贯总话 + 共振点 + 分歧裁决」**。",
-      ].join("\n");
-
+      let md = draft.offlineMd;
       let aiDone = false;
       if (withAi) {
         md = await interpretChartOrCastDirect({
           skillId: "cross-system",
-          skillName: `多盘合参（${evidenceCards.map((c) => c.system_name.split("（")[0]).join("+")}）`,
+          skillName: `多盘合参（${draft.evidenceCards.map((c) => c.system_name.split("（")[0]).join("+")}）`,
           question: q,
-          contextJson: ctx,
+          contextJson: draft.ctx,
           tone,
-          transitDate: today,
+          transitDate: draft.today,
           transitScope: "single_day",
         });
         aiDone = true;
       }
 
+      // S1-RET-03: 用户中途返回离开页面后，迟到响应严禁抢回报告
+      if (!mountedRef.current) return;
+      lockedDraftRef.current = null;
       onComplete({
-        id: `cross_${Date.now()}`,
-        createdAt: new Date().toISOString(),
+        id: draft.reportId,
+        createdAt: draft.createdAt,
         skillId: "cross-system",
-        skillName: `多盘合参（${evidenceCards.length} 体系联动）`,
+        skillName: `多盘合参（${draft.evidenceCards.length} 体系联动）`,
         tone,
         question: q,
-        contextJson: ctx,
+        contextJson: draft.ctx,
         readingMarkdown: md,
         aiInterpreted: aiDone,
         imagesBase64: [],
+        analysisDate: draft.today,
+        analysisScope: "single_day",
         history: [],
       });
     } catch (e) {
-      setError((e as Error).message);
+      if (mountedRef.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   };
 
@@ -258,7 +300,7 @@ export const CrossSystemScreen: React.FC<Props> = ({
         </button>
         <div>
           <h1 className="text-base font-bold text-ink">多盘合参 · 跨术数联动工作台</h1>
-          <p className="text-xs text-inkMuted">打破术数隔阂 · 交叉印证 · 汇总成一大段总话</p>
+          <p className="text-xs text-inkMuted">分体系独立推演 · 各自溯源古籍 · 横向对照印证</p>
         </div>
       </header>
 
@@ -324,13 +366,13 @@ export const CrossSystemScreen: React.FC<Props> = ({
             onClick={() => setTone("balanced")}
             className={`py-2.5 rounded-xl text-xs border ${tone === "balanced" ? "border-gold bg-gold/15 text-gold font-medium" : "border-line bg-panel text-inkMuted"}`}
           >
-            平衡客观总话
+            平衡客观
           </button>
           <button
             onClick={() => setTone("brutal_honest")}
             className={`py-2.5 rounded-xl text-xs border ${tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold font-medium" : "border-line bg-panel text-inkMuted"}`}
           >
-            纯挑短板不画饼总话
+            纯挑短板不画饼
           </button>
         </div>
 
@@ -351,7 +393,7 @@ export const CrossSystemScreen: React.FC<Props> = ({
             className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? "合参推演中..." : "AI 合参出总话"}
+            {loading ? "合参推演中..." : "AI 深度合参解读"}
           </button>
         </div>
       </div>

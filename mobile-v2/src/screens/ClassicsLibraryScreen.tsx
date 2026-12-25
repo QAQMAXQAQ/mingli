@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bookmark,
   BookOpen,
   Check,
   ChevronLeft,
@@ -8,16 +9,47 @@ import {
   Copy,
   Eye,
   EyeOff,
+  List,
   Loader2,
+  Maximize2,
+  Plus,
   Search,
-  Type,
   X,
 } from "lucide-react";
+import { ReaderToolsDrawer } from "../components/ReaderToolsDrawer";
 import { loadClassicsDb, type ClassicEntry } from "../services/knowledgeIndex";
+import {
+  deleteReaderAnnotation,
+  loadReaderAnnotations,
+  loadReaderBookmarks,
+  loadReaderProgress,
+  saveReaderAnnotation,
+  saveReaderProgress,
+  toggleReaderBookmark,
+} from "../storage";
+import type { PromptAttachedItem, ReaderAnnotation, ReaderBookmark } from "../types";
 import { useBackHandler } from "../utils/backHandler";
 
 interface Props {
   onBack: () => void;
+  onAttachToPrompt?: (item: PromptAttachedItem) => void;
+  returnLabel?: string;
+}
+
+function renderHighlightedText(text: string, term: string): React.ReactNode {
+  const q = term.trim();
+  if (!q) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parts = text.split(new RegExp(`(${escaped})`, "gi"));
+  return parts.map((part, i) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={i} className="bg-gold/30 text-ink px-0.5 rounded">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
 }
 
 interface FullBookMeta {
@@ -117,7 +149,7 @@ interface BookGroup {
   entries: ClassicEntry[];
 }
 
-export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
+export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPrompt, returnLabel }) => {
   const [libraryTab, setLibraryTab] = useState<"fulltext" | "digest">("fulltext");
 
   // Full-text books state
@@ -127,6 +159,12 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
   const [loadingBookId, setLoadingBookId] = useState<string | null>(null);
   const [chapterIdx, setChapterIdx] = useState(0);
   const [pageIdx, setPageIdx] = useState(0);
+  const [immersive, setImmersive] = useState(false);
+  const [showTools, setShowTools] = useState(false);
+  const [highlightTerm, setHighlightTerm] = useState("");
+  const [bookmarks, setBookmarks] = useState<ReaderBookmark[]>(() => loadReaderBookmarks());
+  const [annotations, setAnnotations] = useState<ReaderAnnotation[]>(() => loadReaderAnnotations());
+  const [attachedFlash, setAttachedFlash] = useState(false);
 
   // Digest (47 books / 129 entries) state
   const [entries, setEntries] = useState<ClassicEntry[]>([]);
@@ -134,7 +172,6 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
   const [category, setCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [selectedDigestBook, setSelectedDigestBook] = useState<BookGroup | null>(null);
-  const [fontSize, setFontSize] = useState<"sm" | "md" | "lg" | "xl">("md");
   const [showExplanation, setShowExplanation] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -187,8 +224,20 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
     };
   }, []);
 
+  useBackHandler(showTools, () => setShowTools(false));
+  useBackHandler(immersive, () => setImmersive(false));
   useBackHandler(Boolean(activeFullBook), () => setActiveFullBook(null));
   useBackHandler(Boolean(selectedDigestBook), () => setSelectedDigestBook(null));
+
+  useEffect(() => {
+    if (!activeFullBook) return;
+    saveReaderProgress({
+      bookId: activeFullBook.id,
+      chapterIdx,
+      pageIdx,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [activeFullBook, chapterIdx, pageIdx]);
 
   const openFullBook = async (meta: FullBookMeta) => {
     setLoadingBookId(meta.id);
@@ -196,9 +245,13 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
       const resp = await fetch(`./books/${meta.id}.json`);
       if (!resp.ok) throw new Error("加载古籍失败");
       const data = (await resp.json()) as FullBookData;
+      const saved = loadReaderProgress(meta.id);
+      const restoredCh = saved && saved.chapterIdx < data.chapters.length ? saved.chapterIdx : 0;
+      const restoredPg = saved ? Math.max(0, saved.pageIdx) : 0;
       setActiveFullBook(data);
-      setChapterIdx(0);
-      setPageIdx(0);
+      setChapterIdx(restoredCh);
+      setPageIdx(restoredPg);
+      setHighlightTerm(search.trim());
     } catch {
       // ignore
     } finally {
@@ -267,29 +320,8 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
   };
 
-  const cycleFontSize = () => {
-    setFontSize((prev) => (prev === "sm" ? "md" : prev === "md" ? "lg" : prev === "lg" ? "xl" : "sm"));
-  };
-
-  const fontSizeLabel =
-    fontSize === "sm" ? "小字" : fontSize === "md" ? "中字" : fontSize === "lg" ? "大字" : "特大";
-
-  const textSizeClass =
-    fontSize === "xl"
-      ? "text-[18px] leading-[2.05]"
-      : fontSize === "lg"
-      ? "text-[16px] leading-[1.98]"
-      : fontSize === "sm"
-      ? "text-[13px] leading-[1.82]"
-      : "text-[15px] leading-[1.92]";
-  const expSizeClass =
-    fontSize === "xl"
-      ? "text-[15px] leading-[1.85]"
-      : fontSize === "lg"
-      ? "text-sm leading-[1.8]"
-      : fontSize === "sm"
-      ? "text-xs leading-[1.68]"
-      : "text-[13px] leading-[1.76]";
+  const textSizeClass = "text-[15px] leading-[1.92]";
+  const expSizeClass = "text-[13px] leading-[1.76]";
 
   // 1. Full-Text Paginated Book Reader View (independent fixed overlay, instant cover)
   if (activeFullBook) {
@@ -306,55 +338,137 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
       setPageIdx(0);
     };
 
+    const bookmarkId = `${activeFullBook.id}_${chapterIdx}_${pageIdx}`;
+    const isBookmarked = bookmarks.some((b) => b.id === bookmarkId);
+    const bookAnnotations = annotations.filter((a) => a.bookId === activeFullBook.id);
+
+    const handleAttachCurrentPage = () => {
+      if (!onAttachToPrompt) return;
+      onAttachToPrompt({
+        id: `reader_${activeFullBook.id}_${chapterIdx}_${pageIdx}`,
+        kind: "classic_quote",
+        label: `《${activeFullBook.title}》·${ch?.title || ""}`,
+        detail: currentPageText.slice(0, 260).trim(),
+        source: `${activeFullBook.title}·${ch?.title || ""}（${activeFullBook.author}）`,
+      });
+      setAttachedFlash(true);
+      window.setTimeout(() => setAttachedFlash(false), 1800);
+    };
+
     return (
       <div
         key={`full-${activeFullBook.id}`}
         ref={fullReaderScrollRef}
         className="fixed inset-0 z-30 overflow-y-auto overscroll-contain bg-obsidian text-ink safe-bottom pb-20"
       >
-        <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
-          <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setActiveFullBook(null)}
-                aria-label="返回书架"
-                className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-ink shrink-0 btn-press"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="font-cn-serif text-sm sm:text-base font-bold text-ink truncate tracking-wide">
-                  《{activeFullBook.title}》
-                </h1>
-                <p className="text-[11px] text-inkMuted truncate mt-0.5">
-                  {activeFullBook.author} · 共 {activeFullBook.total_chars.toLocaleString()} 字
-                </p>
+        {!immersive && (
+          <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
+            <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveFullBook(null)}
+                  aria-label="返回书架"
+                  className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-ink shrink-0 btn-press"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="font-cn-serif text-sm sm:text-base font-bold text-ink truncate tracking-wide">
+                    《{activeFullBook.title}》
+                  </h1>
+                  <p className="text-[11px] text-inkMuted truncate mt-0.5">
+                    {activeFullBook.author} · 共 {activeFullBook.total_chars.toLocaleString()} 字
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  aria-label="目录、书内搜索与批注"
+                  onClick={() => setShowTools(true)}
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-panel border border-line text-inkMuted hover:text-gold btn-press"
+                >
+                  <List className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={isBookmarked ? "取消书签" : "添加书签"}
+                  onClick={() => {
+                    const res = toggleReaderBookmark({
+                      id: bookmarkId,
+                      bookId: activeFullBook.id,
+                      bookTitle: activeFullBook.title,
+                      chapterIdx,
+                      chapterTitle: ch?.title || activeFullBook.title,
+                      pageIdx,
+                      snippet: currentPageText.slice(0, 80).trim(),
+                      createdAt: new Date().toISOString(),
+                    });
+                    setBookmarks(res.list);
+                  }}
+                  className={`w-9 h-9 flex items-center justify-center rounded-xl border btn-press ${
+                    isBookmarked ? "bg-gold/15 border-gold text-gold" : "bg-panel border-line text-inkMuted"
+                  }`}
+                >
+                  <Bookmark className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="沉浸阅读"
+                  onClick={() => setImmersive(true)}
+                  className="w-9 h-9 flex items-center justify-center rounded-xl bg-panel border border-line text-inkMuted hover:text-gold btn-press"
+                >
+                  <Maximize2 className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => copyText(`《${activeFullBook.title} · ${ch?.title || ""}》\n${currentPageText}`, "full_page")}
+                  className="min-h-[36px] flex items-center gap-1 px-2 py-1.5 rounded-xl bg-panel border border-line text-xs text-gold btn-press"
+                >
+                  {copiedId === "full_page" ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">{copiedId === "full_page" ? "已复制" : "复制"}</span>
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={cycleFontSize}
-                className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-xs text-ink btn-press"
-              >
-                <Type className="w-3.5 h-3.5 text-gold" />
-                {fontSizeLabel}
-              </button>
-              <button
-                type="button"
-                onClick={() => copyText(`《${activeFullBook.title} · ${ch?.title || ""}》\n${currentPageText}`, "full_page")}
-                className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-xs text-gold btn-press"
-              >
-                {copiedId === "full_page" ? <Check className="w-3.5 h-3.5 text-[#2e7d47]" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedId === "full_page" ? "已复制" : "复制本页"}
-              </button>
-            </div>
-          </div>
-        </header>
+          </header>
+        )}
 
         <main className="max-w-2xl mx-auto px-3.5 sm:px-4 pt-4 space-y-4">
-          {activeFullBook.chapters.length > 1 && (
+          {immersive && (
+            <div className="flex items-center justify-between text-xs text-inkMuted safe-top">
+              <span>《{activeFullBook.title}》· {ch?.title}</span>
+              <button
+                type="button"
+                onClick={() => setImmersive(false)}
+                className="px-2.5 py-1 rounded-lg bg-panel border border-line text-gold font-medium"
+              >
+                退出沉浸
+              </button>
+            </div>
+          )}
+
+          {onAttachToPrompt && !immersive && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-panel border border-gold/35 p-3">
+              <button
+                type="button"
+                onClick={handleAttachCurrentPage}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gold text-btnInk text-xs font-semibold btn-press"
+              >
+                {attachedFlash ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                <span>{attachedFlash ? "已带出处加入提示词" : "本页带真实出处加入提示词"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onBack}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-obsidian border border-line text-xs text-gold font-medium btn-press"
+              >
+                {returnLabel || "返回报告"}
+              </button>
+            </div>
+          )}
+
+          {!immersive && activeFullBook.chapters.length > 1 && (
             <div className="rounded-2xl bg-panel border border-line p-3 flex items-center justify-between gap-2">
               <span className="text-xs text-gold font-medium shrink-0">选择章节</span>
               <select
@@ -381,9 +495,41 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
               </span>
             </div>
             <div className={`${textSizeClass} classic-prose text-ink whitespace-pre-wrap`}>
-              {currentPageText}
+              {renderHighlightedText(currentPageText, highlightTerm)}
             </div>
           </article>
+
+          {showTools && (
+            <ReaderToolsDrawer
+              bookId={activeFullBook.id}
+              bookTitle={activeFullBook.title}
+              chapters={activeFullBook.chapters}
+              currentChapterIdx={chapterIdx}
+              currentPageText={currentPageText}
+              bookmarks={bookmarks}
+              annotations={bookAnnotations}
+              onJumpChapter={(cIdx, pIdx = 0, term) => {
+                setChapterIdx(cIdx);
+                setPageIdx(pIdx);
+                if (term !== undefined) setHighlightTerm(term);
+              }}
+              onAddAnnotation={(q, n) => {
+                const next = saveReaderAnnotation({
+                  id: `note_${Date.now()}`,
+                  bookId: activeFullBook.id,
+                  bookTitle: activeFullBook.title,
+                  chapterIdx,
+                  chapterTitle: ch?.title || activeFullBook.title,
+                  quote: q,
+                  note: n,
+                  createdAt: new Date().toISOString(),
+                });
+                setAnnotations(next);
+              }}
+              onDeleteAnnotation={(id) => setAnnotations(deleteReaderAnnotation(id))}
+              onClose={() => setShowTools(false)}
+            />
+          )}
 
           {/* Pagination Footer */}
           <div className="flex items-center justify-between gap-2.5 pt-1">
@@ -447,14 +593,6 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack }) => {
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={cycleFontSize}
-                className="min-h-[38px] flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-panel border border-line text-xs text-ink btn-press"
-              >
-                <Type className="w-3.5 h-3.5 text-gold" />
-                {fontSizeLabel}
-              </button>
               <button
                 type="button"
                 onClick={() => setShowExplanation((v) => !v)}

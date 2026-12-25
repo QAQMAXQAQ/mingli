@@ -1,5 +1,5 @@
 import { SheetGrip } from "./components/SheetGrip";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Camera,
@@ -42,9 +42,10 @@ import { ReportChatScreen } from "./screens/ReportChatScreen";
 import { SettingsModal } from "./screens/SettingsModal";
 import { TarotScreen } from "./screens/TarotScreen";
 import { VedicPrashnaScreen } from "./screens/VedicPrashnaScreen";
-import type { AppSettings, BirthProfile, ReportSession, SkillMeta } from "./types";
+import type { AppSettings, BirthProfile, PromptAttachedItem, ReportSession, SkillMeta } from "./types";
 import { exitAndroidApp, initAndroidBackButton, useBackHandler } from "./utils/backHandler";
 import { applyDocumentScript } from "./utils/i18nScript";
+import { getDeviceToday, subscribeDeviceDateChange } from "./utils/dateTime";
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   chart: <Stars className="w-4 h-4" />,
@@ -109,12 +110,15 @@ export function App() {
   const [showQiuqian, setShowQiuqian] = useState(false);
   const [showCrossSystem, setShowCrossSystem] = useState(false);
   const [showClassicsLibrary, setShowClassicsLibrary] = useState(false);
+  const [reportClassicsAttach, setReportClassicsAttach] = useState<((item: PromptAttachedItem) => void) | null>(null);
   const [activeReport, setActiveReport] = useState<ReportSession | null>(null);
   const [modalTab, setModalTab] = useState<"settings" | "profiles" | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [storageNotice, setStorageNotice] = useState<string>("");
   const [exitToast, setExitToast] = useState(false);
   const lastBackPressRef = useRef<number>(0);
+  const deletedReportIdsRef = useRef<Set<string>>(new Set());
 
   const closeHistory = () => {
     setShowHistory(false);
@@ -129,6 +133,7 @@ export function App() {
   useBackHandler(showHistory, closeHistory);
   useBackHandler(Boolean(modalTab), () => setModalTab(null));
   useBackHandler(Boolean(activeReport), () => setActiveReport(null));
+  useBackHandler(Boolean(reportClassicsAttach), () => setReportClassicsAttach(null));
 
   useEffect(() => {
     return initAndroidBackButton(() => {
@@ -151,7 +156,15 @@ export function App() {
     }, 170);
   };
 
-  const todayInfo = computeDailyTransitInfo(new Date().toISOString().slice(0, 10));
+  const [deviceToday, setDeviceToday] = useState<string>(() => getDeviceToday());
+
+  useEffect(() => {
+    return subscribeDeviceDateChange((nextDate) => {
+      setDeviceToday(nextDate);
+    });
+  }, []);
+
+  const todayInfo = computeDailyTransitInfo(deviceToday);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId) || profiles[0];
 
@@ -162,6 +175,10 @@ export function App() {
   useEffect(() => {
     applyDocumentScript(settings.language || "zh-CN");
   }, [settings.language]);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.fontSize = settings.fontSize ?? "md";
+  }, [settings.fontSize]);
 
   const toggleTheme = () => {
     const nextTheme = settings.theme === "obsidian" ? "paper" : "obsidian";
@@ -186,15 +203,27 @@ export function App() {
   };
 
   const handleReportReady = (session: ReportSession) => {
-    saveHistoryItem(session);
+    deletedReportIdsRef.current.delete(session.id);
+    const res = saveHistoryItem(session);
+    if (!res.ok && res.error) {
+      setStorageNotice(res.error);
+    } else {
+      setStorageNotice("");
+    }
     setHistory(loadHistory());
     setActiveReport(session);
   };
 
   const handleUpdateReport = (next: ReportSession) => {
-    saveHistoryItem(next);
+    // B06: 已删除的报告在迟到响应返回时严禁复活回历史记录或抢回界面
+    if (deletedReportIdsRef.current.has(next.id)) return;
+    const res = saveHistoryItem(next, { onlyIfExists: true });
+    if (res.skipped) return;
+    if (!res.ok && res.error) {
+      setStorageNotice(res.error);
+    }
     setHistory(loadHistory());
-    // 迟到请求仅在仍停留在同一报告时更新当前视图，避免覆盖已切换的会话
+    // B05: 迟到请求仅在仍停留在同一报告时更新当前视图，避免覆盖已切换的会话
     if (reportRef.current && reportRef.current.id === next.id) {
       setActiveReport(next);
     }
@@ -208,6 +237,7 @@ export function App() {
         session={activeReport}
         onUpdateSession={handleUpdateReport}
         onBack={() => setActiveReport(null)}
+        onOpenClassicsReader={(onAttach) => setReportClassicsAttach(() => onAttach)}
       />
     );
   const renderScreen = () => {
@@ -387,9 +417,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setModalTab("settings")}
-              aria-label="打开 API 与模型设置"
+              aria-label="打开显示与模型设置"
               className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-inkMuted hover:text-ink hover:border-gold/50 btn-press"
-              title="API 设置"
+              title="显示与模型设置"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -680,7 +710,11 @@ export function App() {
                             <button
                               type="button"
                               onClick={() => {
+                                deletedReportIdsRef.current.add(item.id);
                                 setHistory(deleteHistoryItem(item.id));
+                                if (reportRef.current?.id === item.id) {
+                                  setActiveReport(null);
+                                }
                                 setConfirmDeleteId(null);
                               }}
                               className="min-h-[36px] px-3 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold btn-press"
@@ -698,6 +732,22 @@ export function App() {
           </div>
         </div>
       )}
+      {storageNotice && (
+        <div
+          role="alert"
+          className="fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] left-1/2 -translate-x-1/2 z-[80] w-[min(92vw,28rem)] rounded-2xl border p-3 shadow-xl alert-danger flex items-start justify-between gap-2 animate-pop-in"
+        >
+          <span className="text-xs leading-relaxed">{storageNotice}</span>
+          <button
+            type="button"
+            aria-label="关闭存储提示"
+            onClick={() => setStorageNotice("")}
+            className="w-7 h-7 flex items-center justify-center rounded-lg shrink-0 hover:bg-black/10"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       {exitToast && (
         <div className="fixed bottom-[max(2rem,calc(env(safe-area-inset-bottom)+1rem))] left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-ink text-obsidian text-xs font-medium shadow-lg animate-pop-in pointer-events-none whitespace-nowrap">
           再按一次返回键退出术数口袋
@@ -706,6 +756,15 @@ export function App() {
     </div>
     {screen && <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-obsidian" ref={el => { if (el) el.inert = Boolean(report); }}>{screen}</div>}
     {report}
+    {reportClassicsAttach && (
+      <div className="fixed inset-0 z-[90] bg-obsidian">
+        <ClassicsLibraryScreen
+          onBack={() => setReportClassicsAttach(null)}
+          onAttachToPrompt={(item) => reportClassicsAttach(item)}
+          returnLabel="返回当前报告"
+        />
+      </div>
+    )}
     </>
   );
 }

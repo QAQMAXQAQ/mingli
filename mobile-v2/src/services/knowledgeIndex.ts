@@ -209,10 +209,33 @@ function mapSkillToBookIds(skillId: string, catalog: FullBookCatalogItem[]): str
     .slice(0, 3);
 }
 
+export interface CitationSearchOptions {
+  strict?: boolean;
+  question?: string;
+}
+
+const QUESTION_TOPIC_TERMS: ReadonlyArray<[RegExp, string[]]> = [
+  [/工作|跳槽|事业|职场|升职|官运|求职|创业/, ["事业", "官禄", "正官", "七杀", "官鬼", "用神"]],
+  [/财|收入|投资|赚钱|副业|理财|求财/, ["财运", "正财", "偏财", "财帛", "妻财", "禄"]],
+  [/婚|感情|恋爱|伴侣|桃花|配偶/, ["婚姻", "夫妻", "桃花", "妻财", "官鬼"]],
+  [/健康|身体|疾病|睡眠/, ["健康", "疾厄", "调候", "五行"]],
+  [/学业|考试|升学|考公/, ["学业", "印", "文昌", "父母"]],
+];
+
+export function extractQuestionTerms(question?: string): string[] {
+  if (!question) return [];
+  const out: string[] = [];
+  for (const [re, words] of QUESTION_TOPIC_TERMS) {
+    if (re.test(question)) out.push(...words);
+  }
+  return Array.from(new Set(out));
+}
+
 export async function searchFullBooks(
   skillId: string,
   terms: string[],
-  topK = 5
+  topK = 5,
+  options?: CitationSearchOptions
 ): Promise<FullBookExcerpt[]> {
   const catalog = await loadFullBookCatalog();
   if (catalog.length === 0) return [];
@@ -283,8 +306,8 @@ export async function searchFullBooks(
     }
   }
 
-  // If no exact keyword hit (e.g. Western terms), return opening classical reference from top book
-  if (results.length === 0 && books[0]?.chapters[0]) {
+  // If no exact keyword hit: in strict U07 mode NEVER fabricate a fallback excerpt
+  if (!options?.strict && results.length === 0 && books[0]?.chapters[0]) {
     const b = books[0];
     const ch = b.chapters[0];
     const clean = ch.content.replace(/__TOC__|__NOTOC__/g, "").replace(/\s+/g, " ").trim();
@@ -302,14 +325,31 @@ export async function searchFullBooks(
   return results.slice(0, topK);
 }
 
-export async function searchClassics(skillId: string, terms: string[], topK = 6): Promise<ClassicEntry[]> {
+export async function searchClassics(
+  skillId: string,
+  terms: string[],
+  topK = 6,
+  options?: CitationSearchOptions
+): Promise<ClassicEntry[]> {
   const db = await loadClassicsDb();
   const cats = new Set(mapSkillToClassicCategories(skillId));
   const pool = db.filter((c) => cats.has(c.category));
-  const target = pool.length > 0 ? pool : db;
-  const cleanTerms = terms.map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 1);
+  // U07 strict mode: strictly isolate by system category, never leak other systems
+  const target = options?.strict ? pool : pool.length > 0 ? pool : db;
+  if (target.length === 0) return [];
 
-  if (cleanTerms.length === 0) return target.slice(0, topK);
+  const qTerms = extractQuestionTerms(options?.question);
+  const cleanTerms = Array.from(
+    new Set(
+      [...terms, ...qTerms]
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 1)
+    )
+  );
+
+  if (cleanTerms.length === 0) {
+    return options?.strict ? [] : target.slice(0, topK);
+  }
 
   const scored = target.map((entry) => {
     let score = 0;
@@ -322,8 +362,18 @@ export async function searchClassics(skillId: string, terms: string[], topK = 6)
   });
 
   scored.sort((a, b) => b.score - a.score);
-  const hits = scored.filter((s) => s.score > 0).slice(0, topK).map((s) => s.entry);
-  return hits.length > 0 ? hits : target.slice(0, Math.min(3, topK));
+  const seen = new Set<string>();
+  const hits: ClassicEntry[] = [];
+  for (const s of scored) {
+    if (s.score <= 0) break;
+    const key = `${s.entry.book}|${s.entry.chapter}|${s.entry.original_text.slice(0, 32)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    hits.push(s.entry);
+    if (hits.length >= topK) break;
+  }
+  if (hits.length > 0) return hits;
+  return options?.strict ? [] : target.slice(0, Math.min(3, topK));
 }
 
 function chineseRatio(text: string): number {
@@ -334,17 +384,28 @@ function chineseRatio(text: string): number {
 export async function searchKnowledge(
   skillId: string,
   terms: string[],
-  topK = 5
+  topK = 5,
+  options?: CitationSearchOptions
 ): Promise<KnowledgeEntry[]> {
   const index = await loadKnowledgeIndex();
-  const cleanTerms = terms.map((t) => t.trim().toLowerCase()).filter((t) => t.length >= 2);
+  const qTerms = extractQuestionTerms(options?.question);
+  const cleanTerms = Array.from(
+    new Set(
+      [...terms, ...qTerms]
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 2)
+    )
+  );
   const pool = index.filter((e) => e.skill_id === skillId);
-  const targetPool = pool.length > 0 ? pool : index;
+  const targetPool = options?.strict ? pool : pool.length > 0 ? pool : index;
+  if (targetPool.length === 0) return [];
 
   const zhPool = targetPool.filter((e) => chineseRatio(e.content) >= 0.18);
   const activePool = zhPool.length > 0 ? zhPool : targetPool;
 
-  if (cleanTerms.length === 0) return activePool.slice(0, topK);
+  if (cleanTerms.length === 0) {
+    return options?.strict ? [] : activePool.slice(0, topK);
+  }
 
   const scored = activePool.map((entry) => {
     let score = 0;
@@ -362,17 +423,22 @@ export async function searchKnowledge(
 
   scored.sort((a, b) => b.score - a.score);
   const hits = scored.filter((s) => s.score > 0).slice(0, topK).map((s) => s.entry);
-  return hits.length > 0 ? hits : activePool.slice(0, Math.min(3, topK));
+  if (hits.length > 0) return hits;
+  return options?.strict ? [] : activePool.slice(0, Math.min(3, topK));
 }
 
 export async function searchDualCitations(
   skillId: string,
-  terms: string[]
+  terms: string[],
+  options?: CitationSearchOptions
 ): Promise<DualCitationResult> {
+  const combinedTerms = options?.question
+    ? Array.from(new Set([...terms, ...extractQuestionTerms(options.question)]))
+    : terms;
   const [classics, skillQuotes, fullBookExcerpts] = await Promise.all([
-    searchClassics(skillId, terms, 6),
-    searchKnowledge(skillId, terms, 5),
-    searchFullBooks(skillId, terms, 5),
+    searchClassics(skillId, combinedTerms, 6, options),
+    searchKnowledge(skillId, combinedTerms, 5, options),
+    searchFullBooks(skillId, combinedTerms, 5, options),
   ]);
   return { classics, skillQuotes, fullBookExcerpts };
 }
@@ -395,7 +461,15 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
 
   if (anyCtx?.bazi) {
     const p = anyCtx.bazi.pillars || {};
-    if (anyCtx.bazi.day_master) terms.push(`${anyCtx.bazi.day_master}木`, `${anyCtx.bazi.day_master}火`, anyCtx.bazi.day_master);
+    const dm = String(anyCtx.bazi.day_master || "");
+    const dmWx: Record<string, string> = {
+      甲: "木", 乙: "木", 丙: "火", 丁: "火", 戊: "土",
+      己: "土", 庚: "金", 辛: "金", 壬: "水", 癸: "水",
+    };
+    if (dm) {
+      if (dmWx[dm]) terms.push(`${dm}${dmWx[dm]}`);
+      terms.push(dm);
+    }
     ["year", "month", "day", "hour"].forEach((k) => {
       if (p[k]?.shi_shen_gan && p[k].shi_shen_gan !== "元男" && p[k].shi_shen_gan !== "元女") {
         terms.push(p[k].shi_shen_gan);
@@ -410,6 +484,15 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
       if (m.star) terms.push(m.star);
       if (m.mutagen) terms.push(m.mutagen);
     });
+    if (Array.isArray(anyCtx.ziwei.palaces)) {
+      const ming = anyCtx.ziwei.palaces.find((pal: any) => pal.name === "命宫" || pal.is_ming);
+      if (ming && Array.isArray(ming.major_stars)) {
+        ming.major_stars.slice(0, 3).forEach((st: any) => {
+          const name = typeof st === "string" ? st : st?.name;
+          if (name) terms.push(name);
+        });
+      }
+    }
   }
   if (Array.isArray(anyCtx?.natal_planets)) {
     anyCtx.natal_planets.slice(0, 5).forEach((pl: any) => {

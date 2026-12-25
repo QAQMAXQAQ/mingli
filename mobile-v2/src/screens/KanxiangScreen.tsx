@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Loader2, ShieldCheck } from "lucide-react";
 import { annotateKanxiangOnCanvas } from "../engines/kanxiangCanvas";
 import { compressImageFile } from "../imageCompress";
-import { analyzeKanxiangDirect } from "../services/llmClient";
+import { analyzeKanxiangDirect, resolveVisionTarget } from "../services/llmClient";
+import { loadSettings } from "../storage";
 import type { ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
@@ -39,9 +40,17 @@ export const KanxiangScreen: React.FC<Props> = ({ skill, defaultTone, onBack, on
   const [loading, setLoading] = useState(false);
   const [stepMsg, setStepMsg] = useState("");
   const [error, setError] = useState("");
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const activeOpt = TYPE_OPTIONS.find((o) => o.id === kxType) || TYPE_OPTIONS[0];
   const maxFiles = kxType === "palm_both" ? 2 : 1;
+  const visionTarget = resolveVisionTarget(loadSettings());
 
   const handleFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files || []).slice(0, maxFiles);
@@ -84,6 +93,7 @@ export const KanxiangScreen: React.FC<Props> = ({ skill, defaultTone, onBack, on
         annotatedList.push(await annotateKanxiangOnCanvas(dataUrls[i], subAnns));
       }
 
+      if (!mountedRef.current) return;
       onComplete({
         id: `rep_${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -123,6 +133,17 @@ export const KanxiangScreen: React.FC<Props> = ({ skill, defaultTone, onBack, on
         <div className="flex items-start gap-2.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-3.5 text-xs text-emerald-200">
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
           <span>隐私红线：零中间服务器，照片仅在手机内存压缩与绘制引线标注，历史记录绝不保存原图。</span>
+        </div>
+
+        <div
+          className={`rounded-2xl border p-3 text-xs leading-relaxed ${
+            visionTarget.ok
+              ? "bg-panel border-line text-inkMuted"
+              : "alert-danger border"
+          }`}
+        >
+          <span className="font-semibold text-ink">发送目标确认：</span>
+          {visionTarget.ok ? visionTarget.label : visionTarget.error}
         </div>
 
         <div className="grid grid-cols-3 gap-2">

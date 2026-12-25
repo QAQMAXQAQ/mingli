@@ -2,8 +2,9 @@ import { SheetGrip } from "./SheetGrip";
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, ScrollText, X } from "lucide-react";
+import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, Plus, ScrollText, X } from "lucide-react";
 import type { ClassicEntry, FullBookExcerpt, KnowledgeEntry } from "../services/knowledgeIndex";
+import type { PromptAttachedItem } from "../types";
 
 interface Props {
   title: string;
@@ -12,6 +13,8 @@ interface Props {
   fullBookExcerpts?: FullBookExcerpt[];
   initialTab?: "fulltext" | "classics" | "quotes";
   onClose: () => void;
+  onAttachToPrompt?: (item: PromptAttachedItem) => void;
+  attachedIds?: Set<string>;
 }
 
 export const KnowledgeCitationSheet: React.FC<Props> = ({
@@ -21,6 +24,8 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   fullBookExcerpts = [],
   initialTab,
   onClose,
+  onAttachToPrompt,
+  attachedIds,
 }) => {
   const [tab, setTab] = useState<"fulltext" | "classics" | "quotes">(
     initialTab || (fullBookExcerpts.length > 0 ? "fulltext" : classics.length > 0 ? "classics" : "quotes")
@@ -113,16 +118,40 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                         {ex.author} · 命中词：<span className="text-gold font-medium">#{ex.matchedTerm}</span>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyRaw(`[古籍原文出处: 《${ex.bookTitle}》· ${ex.chapterTitle}]\n「${ex.excerpt}」`, ex.id)
-                      }
-                      className="shrink-0 flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
-                    >
-                      {copiedId === ex.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
-                      {copiedId === ex.id ? "已复制" : "复制"}
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onAttachToPrompt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAttachToPrompt({
+                              id: `classic_full_${ex.id}`,
+                              kind: "classic_quote",
+                              label: `《${ex.bookTitle}》·${ex.chapterTitle}`,
+                              detail: ex.excerpt,
+                              source: `${ex.bookTitle}·${ex.chapterTitle}（${ex.author}）`,
+                            })
+                          }
+                          className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
+                        >
+                          {attachedIds?.has(`classic_full_${ex.id}`) ? (
+                            <Check className="w-3 h-3 text-[#2e7d47]" />
+                          ) : (
+                            <Plus className="w-3 h-3" />
+                          )}
+                          {attachedIds?.has(`classic_full_${ex.id}`) ? "已加入" : "加提示词"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyRaw(`[古籍原文出处: 《${ex.bookTitle}》· ${ex.chapterTitle}]\n「${ex.excerpt}」`, ex.id)
+                        }
+                        className="shrink-0 flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
+                      >
+                        {copiedId === ex.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
+                        {copiedId === ex.id ? "已复制" : "复制"}
+                      </button>
+                    </div>
                   </div>
                   <blockquote className="border-l-2 border-gold pl-2.5 text-sm text-ink classic-prose">
                     「{ex.excerpt}」
@@ -142,16 +171,40 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                     <span className="text-xs font-semibold text-gold">
                       《{c.book}》· {c.chapter}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyRaw(`[古籍: ${c.book}·${c.chapter}]\n原文：「${c.original_text}」\n解析：${c.explanation}`, c.id)
-                      }
-                      className="flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
-                    >
-                      {copiedId === c.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
-                      {copiedId === c.id ? "已复制" : "复制"}
-                    </button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      {onAttachToPrompt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAttachToPrompt({
+                              id: `classic_digest_${c.id}`,
+                              kind: "classic_quote",
+                              label: `《${c.book}》·${c.chapter}`,
+                              detail: c.original_text,
+                              source: `${c.book}·${c.chapter}`,
+                            })
+                          }
+                          className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
+                        >
+                          {attachedIds?.has(`classic_digest_${c.id}`) ? (
+                            <Check className="w-3 h-3 text-[#2e7d47]" />
+                          ) : (
+                            <Plus className="w-3 h-3" />
+                          )}
+                          {attachedIds?.has(`classic_digest_${c.id}`) ? "已加入" : "加提示词"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyRaw(`[古籍: ${c.book}·${c.chapter}]\n原文：「${c.original_text}」\n解析：${c.explanation}`, c.id)
+                        }
+                        className="flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
+                      >
+                        {copiedId === c.id ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Copy className="w-3 h-3" />}
+                        {copiedId === c.id ? "已复制" : "复制"}
+                      </button>
+                    </div>
                   </div>
                   <blockquote className="border-l-2 border-gold pl-2.5 text-xs text-ink leading-relaxed font-medium">
                     「{c.original_text}」
