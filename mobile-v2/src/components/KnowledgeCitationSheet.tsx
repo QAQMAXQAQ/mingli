@@ -1,3 +1,4 @@
+import { SheetGrip } from "./SheetGrip";
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -46,6 +47,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg max-h-[86vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 safe-bottom-sheet shadow-2xl animate-sheet-up"
       >
+            <SheetGrip close={onClose} />
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2 min-w-0">
             <BookOpen className="w-4 h-4 text-gold shrink-0" />
@@ -97,7 +99,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
 
         {tab === "fulltext" ? (
           fullBookExcerpts.length === 0 ? (
-            <div className="py-10 text-center text-xs text-inkMuted">当前词条在 21 部公版全本古籍中暂无直接命中段落。</div>
+            <div className="py-10 text-center text-xs text-inkMuted">当前词条在本地全本古籍库中暂无直接命中段落。</div>
           ) : (
             <div className="space-y-3">
               {fullBookExcerpts.map((ex) => (
@@ -122,7 +124,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                       {copiedId === ex.id ? "已复制" : "复制"}
                     </button>
                   </div>
-                  <blockquote className="border-l-2 border-gold pl-2.5 text-xs text-ink leading-relaxed font-serif">
+                  <blockquote className="border-l-2 border-gold pl-2.5 text-sm text-ink classic-prose">
                     「{ex.excerpt}」
                   </blockquote>
                 </div>

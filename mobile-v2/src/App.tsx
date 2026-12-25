@@ -1,3 +1,4 @@
+import { SheetGrip } from "./components/SheetGrip";
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
@@ -120,14 +121,14 @@ export function App() {
     setConfirmDeleteId(null);
   };
 
-  // Android system / gesture back button stack (LIFO)
+  // Android system / gesture back button stack (LIFO: later hooks pop first)
   useBackHandler(Boolean(selectedSkill), () => setSelectedSkill(null));
   useBackHandler(showQiuqian, () => setShowQiuqian(false));
   useBackHandler(showCrossSystem, () => setShowCrossSystem(false));
   useBackHandler(showClassicsLibrary, () => setShowClassicsLibrary(false));
-  useBackHandler(Boolean(activeReport), () => setActiveReport(null));
   useBackHandler(showHistory, closeHistory);
   useBackHandler(Boolean(modalTab), () => setModalTab(null));
+  useBackHandler(Boolean(activeReport), () => setActiveReport(null));
 
   useEffect(() => {
     return initAndroidBackButton(() => {
@@ -188,17 +189,20 @@ export function App() {
     saveHistoryItem(session);
     setHistory(loadHistory());
     setActiveReport(session);
-    setSelectedSkill(null);
   };
 
   const handleUpdateReport = (next: ReportSession) => {
     saveHistoryItem(next);
     setHistory(loadHistory());
-    setActiveReport(next);
+    // 迟到请求仅在仍停留在同一报告时更新当前视图，避免覆盖已切换的会话
+    if (reportRef.current && reportRef.current.id === next.id) {
+      setActiveReport(next);
+    }
   };
 
-  if (activeReport) {
-    return (
+  const reportRef = useRef(activeReport);
+  reportRef.current = activeReport;
+  const report = activeReport && (
       <ReportChatScreen
         key={activeReport.id}
         session={activeReport}
@@ -206,8 +210,7 @@ export function App() {
         onBack={() => setActiveReport(null)}
       />
     );
-  }
-
+  const renderScreen = () => {
   if (showClassicsLibrary) {
     return <ClassicsLibraryScreen onBack={() => setShowClassicsLibrary(false)} />;
   }
@@ -219,7 +222,6 @@ export function App() {
         defaultTone={settings.defaultTone}
         onBack={() => setShowCrossSystem(false)}
         onComplete={(sess) => {
-          setShowCrossSystem(false);
           handleReportReady(sess);
         }}
       />
@@ -232,7 +234,6 @@ export function App() {
         defaultTone={settings.defaultTone}
         onBack={() => setShowQiuqian(false)}
         onOpenReport={(sess) => {
-          setShowQiuqian(false);
           handleReportReady(sess);
         }}
       />
@@ -307,10 +308,21 @@ export function App() {
     }
   }
 
+  return null;
+  };
+  const screen = renderScreen();
+  useEffect(() => {
+    if (!screen && !activeReport && !showHistory && !modalTab) return;
+    const root = document.documentElement;
+    const old = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = old; };
+  }, [Boolean(screen), Boolean(activeReport), showHistory, modalTab]);
   const currentGroup = SKILL_CATEGORIES.find((c) => c.category === activeTab) || SKILL_CATEGORIES[0];
 
   return (
-    <div className="min-h-screen bg-obsidian text-ink safe-bottom pb-12">
+    <>
+    <div ref={el => { if (el) el.inert = Boolean(screen || report); }} className="min-h-screen bg-obsidian text-ink safe-bottom pb-12">
       <header className="sticky top-0 z-20 bg-obsidian/92 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
         <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -462,12 +474,12 @@ export function App() {
           </div>
         </section>
 
-        {/* Gentle prompt if no API key configured yet (offline still works 100%) */}
+        {/* Gentle prompt if no API key configured yet (offline & prompt copy work 100%) */}
         {!settings.llmApiKey && (
           <div className="rounded-2xl bg-panel border border-gold/35 p-3.5 flex items-center justify-between gap-3 shadow-sm">
             <div className="text-xs text-inkMuted leading-relaxed min-w-0">
-              <span className="text-gold font-semibold">离线排盘/起卦/抽牌已全部就绪。</span>
-              如需开启 AI 深度解读，填入 DeepSeek 或 Gemini API Key 即可。
+              <span className="text-gold font-semibold">离线排盘、古籍与提示词复制已就绪。</span>
+              如需内置 AI 深度解读、追问与看相，可按需填入 API Key。
             </div>
             <button
               type="button"
@@ -475,7 +487,7 @@ export function App() {
               className="shrink-0 min-h-[40px] flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold text-btnInk text-xs font-semibold btn-press"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              填 Key
+              配置 Key
             </button>
           </div>
         )}
@@ -594,6 +606,7 @@ export function App() {
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 safe-bottom-sheet animate-sheet-up"
           >
+            <SheetGrip close={closeHistory} />
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="font-cn-serif text-base font-bold text-gold tracking-wide">
@@ -627,7 +640,6 @@ export function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            closeHistory();
                             setActiveReport(item);
                           }}
                           className="flex-1 min-w-0 text-left"
@@ -692,6 +704,9 @@ export function App() {
         </div>
       )}
     </div>
+    {screen && <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-obsidian" ref={el => { if (el) el.inert = Boolean(report); }}>{screen}</div>}
+    {report}
+    </>
   );
 }
 

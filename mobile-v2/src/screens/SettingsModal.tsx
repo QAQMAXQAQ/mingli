@@ -1,3 +1,4 @@
+import { SheetGrip } from "../components/SheetGrip";
 import React, { useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Wifi, X } from "lucide-react";
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
@@ -124,6 +125,7 @@ export const SettingsModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 safe-bottom-sheet shadow-2xl animate-sheet-up"
       >
+            <SheetGrip close={onClose} />
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex gap-2 min-w-0">
             <button
@@ -161,8 +163,8 @@ export const SettingsModal: React.FC<Props> = ({
 
         {tab === "settings" ? (
           <div className="space-y-3.5">
-            <div className="text-xs text-inkMuted bg-obsidian rounded-xl p-3 border border-line">
-              零后端模式：排盘、起卦、抽牌 100% 在手机本地离线运行；仅在点击「AI 深度解读」时由手机直连下方 API。
+            <div className="text-xs text-inkMuted bg-obsidian rounded-xl p-3 border border-line leading-relaxed">
+              零后端模式：排盘、起卦、抽牌、古籍与提示词复制 100% 离线运行；仅在使用内置「AI 深度解读」、追问或视觉看相时，才由手机直连下方 API。
             </div>
 
             <div>

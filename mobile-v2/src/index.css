@@ -407,3 +407,243 @@
   }
 }
 
+
+/* Report panes stay mounted so each keeps its own reading position. */
+.report-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-base);
+  color: var(--text-main);
+}
+.report-shell > header,
+.report-tabs,
+.chart-tools,
+.report-dock,
+.report-scroll {
+  width: 100%;
+  max-width: 44rem;
+  margin-inline: auto;
+}
+.report-shell > header {
+  flex: none;
+}
+.report-shell > header h1 {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.report-tabs,
+.chart-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  position: relative;
+}
+.report-tabs {
+  background: var(--bg-base);
+  border-bottom: 1px solid var(--border-line);
+}
+.report-tabs button {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: color 0.18s ease;
+}
+.report-tabs button[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--accent);
+}
+.report-tabs i {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 25%;
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.report-tabs i::after {
+  display: block;
+  content: "";
+  width: 34px;
+  margin: auto;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 999px;
+}
+.chart-tools {
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 10px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-line);
+}
+.chart-tools button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background-color 0.16s ease, transform 0.14s ease;
+}
+.chart-tools button:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.chart-tools button[aria-label="放大"],
+.chart-tools button[aria-label="缩小"] {
+  font-size: 20px;
+  font-weight: 500;
+}
+.immersive > header,
+.immersive > nav {
+  display: none;
+}
+.immersive {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.immersive .chart-tools,
+.immersive .report-scroll {
+  max-width: none;
+}
+.report-pages,
+.report-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.report-pages {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.report-pages > section:not([hidden]),
+.prompt-layout {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.report-pages[data-dir="next"] > section:not([hidden]) {
+  animation: pane-in-next 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.report-pages[data-dir="prev"] > section:not([hidden]) {
+  animation: pane-in-prev 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.report-pages[data-dir="none"] > section:not([hidden]) {
+  animation: pane-in 0.18s ease-out both;
+}
+@keyframes pane-in {
+  from { opacity: 0.6; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pane-in-next {
+  from { opacity: 0.5; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pane-in-prev {
+  from { opacity: 0.5; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.report-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 14px 28px;
+}
+.report-scroll article {
+  font-size: 15px;
+  line-height: 1.82;
+}
+.report-scroll article h2 {
+  font-size: 18px;
+}
+.report-dock {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 10px;
+  padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+  background: var(--bg-card);
+  border-top: 1px solid var(--border-line);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.05);
+}
+.report-dock button {
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 48px;
+}
+.report-shell button:disabled {
+  opacity: 0.5;
+}
+.report-shell button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.prompt-layout .report-scroll > p,
+.prompt-layout label,
+.prompt-layout .report-scroll button {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.prompt-layout label,
+.prompt-layout .report-scroll button {
+  min-height: 42px;
+}
+.prompt-layout textarea,
+.report-shell input {
+  font-size: 15px;
+  line-height: 1.7;
+}
+.prompt-layout textarea[readonly] {
+  background: var(--bg-card);
+  padding: 12px 14px;
+}
+.sheet-grip {
+  position: sticky;
+  top: -1.25rem;
+  height: 34px;
+  margin: -12px auto 6px;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  z-index: 5;
+  background: var(--bg-card);
+  border-radius: 16px 16px 0 0;
+}
+.sheet-grip:active {
+  cursor: grabbing;
+}
+.sheet-grip::after {
+  content: "";
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--text-muted);
+  opacity: 0.45;
+}
+.safe-bottom-sheet {
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-shell *,
+  .animate-sheet-up {
+    transition: none !important;
+    animation: none !important;
+  }
+}

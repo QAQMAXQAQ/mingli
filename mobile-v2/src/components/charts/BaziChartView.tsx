@@ -42,10 +42,11 @@ interface Props {
   tstInfo: any;
   bazi: any;
   transitDate?: string;
+  onPillar?: (fields: Record<string,string>) => void;
   onLookup?: (title: string, terms: string[]) => void;
 }
 
-export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, transitDate, onLookup }) => {
+export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, transitDate, onLookup, onPillar }) => {
   const [subTab, setSubTab] = useState<"detail" | "info">("detail");
   const daYunList: DaYunItem[] = bazi?.da_yun || [];
 
@@ -337,7 +338,10 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, transitDate, onL
                       key={`${c.title}-${c.gan}`}
                       className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.gan)} ${c.highlight ? "animate-col-slide" : ""}`}
                     >
-                      {c.gan}
+                      <button className="min-h-[44px] min-w-[44px]" aria-label={c.title+"详情 "+c.gan}
+                        onClick={() => onPillar?.({柱位:c.title,干支:c.gan+c.zhi,十神:c.shishen,藏干:c.hide.join("、"),星运:c.dishi,空亡:c.kong,纳音:c.nayin,神煞:c.shensha.join("、")})}>
+                        {c.gan}
+                      </button>
                     </td>
                   ))}
                 </tr>
@@ -348,7 +352,10 @@ export const BaziChartView: React.FC<Props> = ({ tstInfo, bazi, transitDate, onL
                       key={`${c.title}-${c.zhi}`}
                       className={`py-1.5 px-1 text-xl font-bold ${wxColor(c.zhi)} ${c.highlight ? "animate-col-slide" : ""}`}
                     >
-                      {c.zhi}
+                      <button className="min-h-[44px] min-w-[44px]" aria-label={c.title+"详情 "+c.zhi}
+                        onClick={() => onPillar?.({柱位:c.title,干支:c.gan+c.zhi,十神:c.shishen,藏干:c.hide.join("、"),星运:c.dishi,空亡:c.kong,纳音:c.nayin,神煞:c.shensha.join("、")})}>
+                        {c.zhi}
+                      </button>
                     </td>
                   ))}
                 </tr>

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { SheetGrip } from "../components/SheetGrip";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import { DailyTransitBar, type TransitScope } from "../components/DailyTransitBar";
 import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
-import { PromptExportSheet } from "../components/PromptExportSheet";
+import { PromptExportSheet, type PromptDraftState } from "../components/PromptExportSheet";
 import { AstroChartView } from "../components/charts/AstroChartView";
 import { BaziChartView } from "../components/charts/BaziChartView";
 import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
@@ -51,12 +52,54 @@ interface Props {
 
 const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
 
+const NATAL_SKILLS = new Set([
+  "bazi",
+  "ziwei",
+  "bazi-ziwei",
+  "western-astro",
+  "qizheng-siyu",
+  "cross-system",
+  "mingyu",
+]);
+
+function defaultTransitScopeFor(skillId: string): TransitScope {
+  return NATAL_SKILLS.has(skillId) || skillId.startsWith("vedic") ? "single_day" : "natal_only";
+}
+
+interface ReportViewSnapshot {
+  page: number;
+  scale: number;
+  chartTab: "bazi" | "ziwei";
+  transitDate: string;
+  transitScope: TransitScope;
+  input: string;
+  tone: ToneMode;
+  showRaw: boolean;
+  scrollTops: [number, number, number, number];
+  promptDraft?: PromptDraftState;
+}
+
+const reportViewStateCache = new Map<string, ReportViewSnapshot>();
+
+function setCachedViewState(id: string, snap: ReportViewSnapshot) {
+  if (reportViewStateCache.has(id)) {
+    reportViewStateCache.delete(id);
+  }
+  reportViewStateCache.set(id, snap);
+  if (reportViewStateCache.size > 24) {
+    const oldest = reportViewStateCache.keys().next().value;
+    if (oldest) reportViewStateCache.delete(oldest);
+  }
+}
+
 export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, onBack }) => {
-  const [showRaw, setShowRaw] = useState(false);
-  const [chartTab, setChartTab] = useState<"bazi" | "ziwei">("bazi");
+  const initialSnap = reportViewStateCache.get(session.id);
+
+  const [showRaw, setShowRaw] = useState(initialSnap?.showRaw ?? false);
+  const [chartTab, setChartTab] = useState<"bazi" | "ziwei">(initialSnap?.chartTab ?? "bazi");
   const [zoomImg, setZoomImg] = useState<string | null>(null);
-  const [input, setInput] = useState("");
-  const [tone, setTone] = useState<ToneMode>(session.tone);
+  const [input, setInput] = useState(initialSnap?.input ?? "");
+  const [tone, setTone] = useState<ToneMode>(initialSnap?.tone ?? session.tone);
   const [sending, setSending] = useState(false);
   const [interpreting, setInterpreting] = useState(false);
   const [pendingFollowup, setPendingFollowup] = useState<string | null>(null);
@@ -67,25 +110,180 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   } | null>(null);
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
+  const [page, setPage] = useState<number>(initialSnap?.page ?? (session.aiInterpreted ? 2 : 0));
+  const [tabDir, setTabDir] = useState<"none" | "next" | "prev">("none");
+  const [full, setFull] = useState(false);
+  const [details, setDetails] = useState<Record<string, string> | null>(null);
+  const [scale, setScale] = useState<number>(initialSnap?.scale ?? 1);
+  const [transitDate, setTransitDate] = useState<string>(
+    () => initialSnap?.transitDate ?? new Date().toISOString().slice(0, 10)
+  );
+  const [transitScope, setTransitScope] = useState<TransitScope>(
+    () => initialSnap?.transitScope ?? defaultTransitScopeFor(session.skillId)
+  );
+
+  const viewport = useRef<HTMLDivElement>(null);
+  const pane1WrapRef = useRef<HTMLElement>(null);
+  const pane2ScrollRef = useRef<HTMLDivElement>(null);
+  const pane3ScrollRef = useRef<HTMLDivElement>(null);
+  const scrollTopsRef = useRef<[number, number, number, number]>(
+    initialSnap?.scrollTops ? [...initialSnap.scrollTops] : [0, 0, 0, 0]
+  );
+  const promptDraftRef = useRef<PromptDraftState | undefined>(initialSnap?.promptDraft);
+
+  const mountedRef = useRef(true);
+  const sessionIdRef = useRef(session.id);
+  const prevSessionIdRef = useRef(session.id);
+  const aiReqSeqRef = useRef(0);
+  const lookupSeqRef = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
   const requestLockRef = useRef(false);
   const isComposingRef = useRef(false);
+  const pinchingRef = useRef(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
   const isBusy = interpreting || sending;
+  sessionIdRef.current = session.id;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const persistSnapshot = (overrides?: Partial<ReportViewSnapshot>) => {
+    setCachedViewState(sessionIdRef.current, {
+      page,
+      scale,
+      chartTab,
+      transitDate,
+      transitScope,
+      input,
+      tone,
+      showRaw,
+      scrollTops: [...scrollTopsRef.current] as [number, number, number, number],
+      promptDraft: promptDraftRef.current,
+      ...overrides,
+    });
+  };
+
+  useEffect(() => {
+    persistSnapshot();
+  }, [session.id, page, scale, chartTab, transitDate, transitScope, input, tone, showRaw]);
 
   useEffect(() => {
     setLocalImages(session.imagesBase64);
-    setFlippedCards({});
-    setTone(session.tone);
-    setShowRaw(false);
-    setErrState(null);
-    setPendingFollowup(null);
-  }, [session.id, session.imagesBase64, session.tone]);
+    if (prevSessionIdRef.current !== session.id) {
+      prevSessionIdRef.current = session.id;
+      const snap = reportViewStateCache.get(session.id);
+      setPage(snap?.page ?? (session.aiInterpreted ? 2 : 0));
+      setTabDir("none");
+      setScale(snap?.scale ?? 1);
+      setChartTab(snap?.chartTab ?? "bazi");
+      setTransitDate(snap?.transitDate ?? new Date().toISOString().slice(0, 10));
+      setTransitScope(snap?.transitScope ?? defaultTransitScopeFor(session.skillId));
+      setInput(snap?.input ?? "");
+      setTone(snap?.tone ?? session.tone);
+      setShowRaw(snap?.showRaw ?? false);
+      scrollTopsRef.current = snap?.scrollTops ? [...snap.scrollTops] : [0, 0, 0, 0];
+      promptDraftRef.current = snap?.promptDraft;
+      setFlippedCards({});
+      setErrState(null);
+      setPendingFollowup(null);
+      setFull(false);
+      setDetails(null);
+    }
+  }, [session.id, session.imagesBase64, session.tone, session.aiInterpreted, session.skillId]);
 
-  const [showPromptSheet, setShowPromptSheet] = useState(false);
-  const [transitDate, setTransitDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [transitScope, setTransitScope] = useState<TransitScope>(() => {
-    const natalSkills = new Set(["bazi", "ziwei", "bazi-ziwei", "western-astro", "qizheng-siyu", "cross-system", "mingyu"]);
-    return natalSkills.has(session.skillId) || session.skillId.startsWith("vedic") ? "single_day" : "natal_only";
-  });
+  useLayoutEffect(() => {
+    const [s0, s1, s2, s3] = scrollTopsRef.current;
+    if (viewport.current) viewport.current.scrollTop = s0;
+    const p1 = pane1WrapRef.current?.querySelector(".report-scroll");
+    if (p1) p1.scrollTop = s1;
+    if (pane2ScrollRef.current) pane2ScrollRef.current.scrollTop = s2;
+    if (pane3ScrollRef.current) pane3ScrollRef.current.scrollTop = s3;
+  }, [session.id]);
+
+  const switchPage = (nextPage: number) => {
+    const clamped = Math.max(0, Math.min(3, nextPage));
+    if (clamped === page) return;
+    setTabDir(clamped > page ? "next" : "prev");
+    setPage(clamped);
+  };
+
+  const zoom = (n: number) => setScale(Math.round(Math.min(3, Math.max(1, n)) * 100) / 100);
+
+  const startSwipe = (e: React.TouchEvent) => {
+    swipe.current = null;
+    if (full || e.touches.length !== 1 || pinchingRef.current) return;
+    if (page === 0 && scale > 1.01) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    let el = e.target as HTMLElement | null;
+    if (x < 24 || x > window.innerWidth - 24) return;
+    if (!el || el.closest("input,textarea,select,pre,svg,table,[data-no-swipe]")) return;
+    while (el && el !== e.currentTarget) {
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+        return;
+      }
+      el = el.parentElement;
+    }
+    swipe.current = { x, y };
+  };
+
+  const endSwipe = (e: React.TouchEvent) => {
+    const from = swipe.current;
+    swipe.current = null;
+    if (!from || e.touches.length || pinchingRef.current || window.getSelection()?.toString()) return;
+    const dx = e.changedTouches[0].clientX - from.x;
+    const dy = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(dx) > Math.max(55, Math.abs(dy) * 1.6)) {
+      switchPage(page - Math.sign(dx));
+    }
+  };
+
+  useEffect(() => {
+    const box = viewport.current;
+    if (!box) return;
+    let initial = 0;
+    const distance = (e: TouchEvent) =>
+      Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const start = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinchingRef.current = true;
+        swipe.current = null;
+        initial = distance(e) / Number(box.dataset.scale || "1");
+      }
+    };
+    const move = (e: TouchEvent) => {
+      if (initial && e.touches.length === 2) {
+        e.preventDefault();
+        zoom(distance(e) / initial);
+      }
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        initial = 0;
+        if (e.touches.length === 0) {
+          pinchingRef.current = false;
+        }
+      }
+    };
+    box.addEventListener("touchstart", start, { passive: true });
+    box.addEventListener("touchmove", move, { passive: false });
+    box.addEventListener("touchend", end, { passive: true });
+    box.addEventListener("touchcancel", end, { passive: true });
+    return () => {
+      box.removeEventListener("touchstart", start);
+      box.removeEventListener("touchmove", move);
+      box.removeEventListener("touchend", end);
+      box.removeEventListener("touchcancel", end);
+    };
+  }, []);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
   const [citationModal, setCitationModal] = useState<{
@@ -115,7 +313,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   }, [session.id, session.skillId, session.contextJson]);
 
   // Android back button closes overlays inside ReportChatScreen before leaving screen
-  useBackHandler(showPromptSheet, () => setShowPromptSheet(false));
+  useBackHandler(full, () => setFull(false));
+  useBackHandler(Boolean(details), () => setDetails(null));
   useBackHandler(Boolean(citationModal), () => setCitationModal(null));
   useBackHandler(Boolean(zoomImg), () => setZoomImg(null));
 
@@ -139,7 +338,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   }, [session.readingMarkdown, session.history]);
 
   const handleLookupTerms = async (title: string, terms: string[]) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
     const res = await searchDualCitations(session.skillId, terms);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title,
       classics: res.classics,
@@ -149,7 +351,10 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   };
 
   const handleLookupCitationTag = async (kind: string, label: string) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
     const res = await lookupCitation(label, session.skillId);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: `${kind} · ${label}`,
       classics: res.classics,
@@ -160,8 +365,11 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   };
 
   const handleOpenChartKnowledge = async () => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
     const terms = extractChartTerms(session.skillId, session.contextJson);
     const res = await searchDualCitations(session.skillId, terms);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: `${session.skillName} · 全本古籍与典籍出处`,
       classics: res.classics,
@@ -171,6 +379,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
   };
 
   const handleCopyCoreSummary = async () => {
+    const targetSessionId = session.id;
     const text = await buildOneClickSummaryCopy({
       skillId: session.skillId,
       skillName: session.skillName,
@@ -180,6 +389,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       history: session.history,
       transitDate,
     });
+    if (!mountedRef.current || sessionIdRef.current !== targetSessionId) return;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -190,8 +400,12 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
       document.execCommand("copy");
       document.body.removeChild(ta);
     }
+    if (!mountedRef.current) return;
     setCopiedSummary(true);
-    setTimeout(() => setCopiedSummary(false), 2000);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      if (mountedRef.current) setCopiedSummary(false);
+    }, 2000);
   };
 
   const handleDownloadImage = (b64: string, idx: number) => {
@@ -208,33 +422,43 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
   const handleOneClickAiInterpret = async () => {
     if (requestLockRef.current || interpreting || sending) return;
+    const seq = ++aiReqSeqRef.current;
+    const targetSession = session;
+    const targetTone = tone;
     requestLockRef.current = true;
     setErrState(null);
     setInterpreting(true);
     try {
       const md = await interpretChartOrCastDirect({
-        skillId: session.skillId,
-        skillName: session.skillName,
-        question: session.question,
-        contextJson: session.contextJson,
-        tone,
+        skillId: targetSession.skillId,
+        skillName: targetSession.skillName,
+        question: targetSession.question,
+        contextJson: targetSession.contextJson,
+        tone: targetTone,
         transitDate,
         transitScope,
       });
+      // App.tsx 已安全保护：历史记录始终持久化，仅当仍停留在同一报告时刷新前台视图
       onUpdateSession({
-        ...session,
-        tone,
+        ...targetSession,
+        tone: targetTone,
         readingMarkdown: md,
         aiInterpreted: true,
       });
     } catch (e) {
-      setErrState({
-        source: "interpret",
-        message: (e as Error).message || "AI 解读请求失败，请检查网络或 API 设置。",
-      });
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id) {
+        setErrState({
+          source: "interpret",
+          message: (e as Error).message || "AI 解读请求失败，请检查网络或 API 设置。",
+        });
+      }
     } finally {
-      requestLockRef.current = false;
-      setInterpreting(false);
+      if (aiReqSeqRef.current === seq) {
+        requestLockRef.current = false;
+      }
+      if (mountedRef.current && aiReqSeqRef.current === seq) {
+        setInterpreting(false);
+      }
     }
   };
 
@@ -242,40 +466,52 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     const isRetry = typeof overrideMsg === "string";
     const msg = (isRetry ? overrideMsg : input).trim();
     if (!msg || requestLockRef.current || sending || interpreting) return;
+    const seq = ++aiReqSeqRef.current;
+    const targetSession = session;
+    const targetTone = tone;
     requestLockRef.current = true;
     setErrState(null);
     setSending(true);
     setPendingFollowup(msg);
-    const optimisticHistory: ChatMessage[] = [...session.history, { role: "user", content: msg }];
+    const optimisticHistory: ChatMessage[] = [...targetSession.history, { role: "user", content: msg }];
     if (!isRetry) {
       setInput("");
     }
     try {
       const reply = await sendFollowupDirect({
-        skillId: session.skillId,
-        contextJson: session.contextJson,
-        history: session.history,
+        skillId: targetSession.skillId,
+        contextJson: targetSession.contextJson,
+        history: targetSession.history,
         message: msg,
-        tone,
+        tone: targetTone,
       });
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id && isRetry) {
+        setInput((old) => (old.trim() === msg ? "" : old));
+      }
       onUpdateSession({
-        ...session,
+        ...targetSession,
         history: [...optimisticHistory, { role: "assistant", content: reply }],
       });
     } catch (e) {
-      setErrState({
-        source: "followup",
-        message: (e as Error).message || "追问发送失败，请检查网络或 API 设置。",
-        retryMessage: msg,
-      });
-      if (!isRetry) {
-        // 仅当用户尚未输入新草稿时才回填原内容，避免覆盖用户新草稿
-        setInput((current) => (current.trim().length > 0 ? current : msg));
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id) {
+        setErrState({
+          source: "followup",
+          message: (e as Error).message || "追问发送失败，请检查网络或 API 设置。",
+          retryMessage: msg,
+        });
+        if (!isRetry) {
+          // 仅当用户尚未输入新草稿时才回填原内容，避免覆盖用户新草稿
+          setInput((current) => (current.trim().length > 0 ? current : msg));
+        }
       }
     } finally {
-      requestLockRef.current = false;
-      setPendingFollowup(null);
-      setSending(false);
+      if (aiReqSeqRef.current === seq) {
+        requestLockRef.current = false;
+      }
+      if (mountedRef.current && aiReqSeqRef.current === seq) {
+        setPendingFollowup(null);
+        setSending(false);
+      }
     }
   };
 
@@ -299,7 +535,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     tone === "brutal_honest" ? "挑短板模式" : tone === "academic_cited" ? "学术溯源" : "平衡客观";
 
   return (
-    <div className="min-h-screen bg-obsidian flex flex-col animate-page-enter">
+
+    <div className={"report-shell"+(full?" immersive":"")}>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -314,20 +551,90 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
             <h1 className="font-cn-serif text-sm sm:text-base font-bold text-ink truncate tracking-wide">
               {session.skillName}
             </h1>
-            <p className="text-xs text-inkMuted truncate mt-0.5">{session.question}</p>
+            {session.question !== session.skillName && <p className="text-xs text-inkMuted truncate mt-0.5">{session.question}</p>}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowPromptSheet(true)}
-          className="min-h-[38px] flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full bg-gold/15 text-gold border border-gold/35 shrink-0 font-medium btn-press"
-        >
-          <Copy className="w-3.5 h-3.5" />
-          提示词
-        </button>
-      </header>
+          <button
+            type="button"
+            onClick={handleCopyCoreSummary}
+            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
+          >
+            {copiedSummary ? (
+              <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
+            ) : (
+              <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+            )}
+            <span className="truncate">{copiedSummary ? "已复制" : "复制摘要"}</span>
+          </button>
 
-      <main className="flex-1 px-3.5 sm:px-4 pt-4 space-y-4 max-w-2xl w-full mx-auto safe-main-pad">
+      </header>
+      <nav className="report-tabs" role="tablist" aria-label="报告分栏">
+        {(
+          [
+            { name: "命盘", badge: 0 },
+            { name: "提示词", badge: 0 },
+            { name: "AI 解读", badge: Math.floor(session.history.length / 2) },
+            { name: "古籍", badge: liveCitations.fullBookExcerpts.length + liveCitations.classics.length },
+          ] as const
+        ).map((tab, i) => (
+          <button key={tab.name} type="button" role="tab" aria-selected={page === i} onClick={() => switchPage(i)}>
+            <span>{tab.name}</span>
+            {tab.badge > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gold/15 text-gold font-semibold leading-none">
+                {tab.badge > 99 ? "99+" : tab.badge}
+              </span>
+            )}
+          </button>
+        ))}
+        <i style={{ transform: `translateX(${page * 100}%)` }} />
+      </nav>
+      <div
+        className="report-pages"
+        data-dir={tabDir}
+        onTouchStart={startSwipe}
+        onTouchEnd={endSwipe}
+        onTouchCancel={() => {
+          swipe.current = null;
+        }}
+      >
+      <section role="tabpanel" hidden={page !== 0}>
+        <div className="chart-tools">
+          <button type="button" onClick={() => setFull(!full)}>
+            {full ? "退出全屏" : "全屏"}
+          </button>
+          <button type="button" aria-label="缩小" disabled={scale <= 1} onClick={() => zoom(scale - 0.25)}>
+            −
+          </button>
+          <button type="button" aria-label="还原比例" onClick={() => zoom(1)}>
+            {Math.round(scale * 100)}%
+          </button>
+          <button type="button" aria-label="放大" disabled={scale >= 3} onClick={() => zoom(scale + 0.25)}>
+            ＋
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setDetails({
+                模块: session.skillName,
+                问题: session.question,
+                时间: new Date(session.createdAt).toLocaleString("zh-CN"),
+                流运日期: transitDate,
+              })
+            }
+          >
+            详情
+          </button>
+        </div>
+        <div
+          className="report-scroll"
+          ref={viewport}
+          data-scale={scale}
+          onScroll={(e) => {
+            scrollTopsRef.current[0] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <div className="space-y-4" style={{ zoom: scale }}>
         {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
         <DailyTransitBar
           dateStr={transitDate}
@@ -353,7 +660,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
 
         {/* Standalone Bazi Chart */}
         {session.skillId === "bazi" && Boolean((session.contextJson as any)?.bazi) && (
-          <BaziChartView
+          <BaziChartView onPillar={setDetails}
             tstInfo={(session.contextJson as any).true_solar_time_info}
             bazi={(session.contextJson as any).bazi}
             transitDate={transitDate}
@@ -399,7 +706,7 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
               </div>
               <div key={chartTab} className="animate-fade-up">
                 {chartTab === "bazi" ? (
-                  <BaziChartView
+                  <BaziChartView onPillar={setDetails}
                     tstInfo={(session.contextJson as any).true_solar_time_info}
                     bazi={(session.contextJson as any).bazi}
                     transitDate={transitDate}
@@ -431,107 +738,6 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
             onLookup={handleLookupTerms}
           />
         )}
-
-        {/* Triple Action Bar: Copy Core Summary + Copy AI Prompt + Direct AI Interpret */}
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={handleCopyCoreSummary}
-            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
-          >
-            {copiedSummary ? (
-              <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
-            ) : (
-              <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
-            )}
-            <span className="truncate">{copiedSummary ? "已复制" : "复制内容"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPromptSheet(true)}
-            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-[11px] sm:text-xs shadow-sm btn-press"
-          >
-            <Copy className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">AI 提示词</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOneClickAiInterpret}
-            disabled={isBusy}
-            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-[11px] sm:text-xs disabled:opacity-60 shadow-sm btn-press"
-          >
-            {interpreting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            )}
-            <span className="truncate">
-              {interpreting ? "解读中..." : sending ? "追问中..." : "AI 深度解读"}
-            </span>
-          </button>
-        </div>
-
-        {/* Real-Time Matched Full-Text Classical Sources Card */}
-        {(liveCitations.fullBookExcerpts.length > 0 || liveCitations.classics.length > 0) && (
-          <div className="rounded-2xl bg-panel border border-gold/30 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-gold flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5" />
-                本盘实时古籍出处（已自动检索 21 部全本与 47 部原典）
-              </span>
-              <button
-                type="button"
-                onClick={handleOpenChartKnowledge}
-                className="text-[11px] text-gold underline shrink-0"
-              >
-                查看全部 ({liveCitations.fullBookExcerpts.length + liveCitations.classics.length})
-              </button>
-            </div>
-
-            {liveCitations.fullBookExcerpts.slice(0, 2).map((ex) => (
-              <button
-                key={ex.id}
-                type="button"
-                onClick={handleOpenChartKnowledge}
-                className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-2.5 space-y-1"
-              >
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-gold truncate">
-                    《{ex.bookTitle}》· {ex.chapterTitle}
-                  </span>
-                  <span className="shrink-0 px-1.5 py-0.5 rounded bg-gold/15 text-gold text-[10px]">
-                    命中 #{ex.matchedTerm}
-                  </span>
-                </div>
-                <p className="text-xs text-ink/90 font-serif line-clamp-2 leading-relaxed">「{ex.excerpt}」</p>
-              </button>
-            ))}
-
-            {liveCitations.fullBookExcerpts.length === 0 &&
-              liveCitations.classics.slice(0, 2).map((cl) => (
-                <button
-                  key={cl.id}
-                  type="button"
-                  onClick={handleOpenChartKnowledge}
-                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-2.5 space-y-1"
-                >
-                  <div className="text-[11px] font-semibold text-gold">
-                    《{cl.book}》· {cl.chapter}
-                  </div>
-                  <p className="text-xs text-ink/90 line-clamp-2 leading-relaxed">「{cl.original_text}」</p>
-                </button>
-              ))}
-          </div>
-        )}
-
-        {/* Offline Knowledge Base Lookup Entry */}
-        <button
-          onClick={handleOpenChartKnowledge}
-          className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-panelLight/70 border border-line text-xs text-ink hover:border-gold/50"
-        >
-          <BookOpen className="w-3.5 h-3.5 text-gold" />
-          离线查阅本盘命中的全本古籍原文、原典精解与知识库出处
-        </button>
 
         {localImages.length > 0 && (
           <div className="space-y-3">
@@ -647,21 +853,83 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        <div className="rounded-2xl bg-panel border border-line overflow-hidden">
-          <button
-            onClick={() => setShowRaw(!showRaw)}
-            className="w-full flex items-center justify-between px-4 py-3 text-xs text-inkMuted hover:text-ink"
-          >
-            <span>查看底层确定性排盘 / 起卦原始数据（已锁定，追问不重排）</span>
-            {showRaw ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
-          {showRaw && (
-            <pre className="p-3 pt-0 text-[11px] font-mono text-inkMuted overflow-x-auto max-h-72">
-              {JSON.stringify(session.contextJson, null, 2)}
-            </pre>
-          )}
-        </div>
 
+          {!session.aiInterpreted && (
+            <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body shadow-sm">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+            </article>
+          )}
+          </div>
+        </div>
+        {!full && (
+          <div className="report-dock">
+            <button type="button" className="bg-gold text-btnInk" onClick={() => switchPage(1)}>
+              生成 AI 提示词
+            </button>
+            <button type="button" className="border border-line text-ink" onClick={() => switchPage(2)}>
+              AI 解读
+            </button>
+          </div>
+        )}
+      </section>
+      <section
+        role="tabpanel"
+        hidden={page !== 1}
+        ref={pane1WrapRef}
+        onScrollCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.classList?.contains("report-scroll")) {
+            scrollTopsRef.current[1] = target.scrollTop;
+            persistSnapshot();
+          }
+        }}
+      >
+        <PromptExportSheet
+          key={session.id}
+          skillId={session.skillId}
+          skillName={session.skillName}
+          defaultQuestion={session.question}
+          defaultTone={tone}
+          contextJson={session.contextJson}
+          transitDate={transitDate}
+          transitScope={transitScope}
+          initialState={promptDraftRef.current}
+          onStateChange={(st) => {
+            promptDraftRef.current = st;
+            persistSnapshot({ promptDraft: st });
+          }}
+        />
+      </section>
+      <section role="tabpanel" hidden={page !== 2}>
+        <div
+          className="report-scroll space-y-4"
+          ref={pane2ScrollRef}
+          onScroll={(e) => {
+            scrollTopsRef.current[2] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <button
+            type="button"
+            onClick={handleOneClickAiInterpret}
+            disabled={isBusy}
+            className="w-full min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-base disabled:opacity-60 shadow-sm btn-press"
+          >
+            {interpreting ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Sparkles className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">
+              {interpreting
+                ? "解读中..."
+                : sending
+                ? "追问中..."
+                : session.aiInterpreted
+                ? "重新生成 AI 深度解读"
+                : "AI 深度解读"}
+            </span>
+          </button>
         {interpreting && (
           <div
             role="status"
@@ -680,10 +948,36 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
           </div>
         )}
 
-        <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body text-sm shadow-sm">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
-        </article>
-
+        {session.aiInterpreted ? (
+          <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body text-sm shadow-sm">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+          </article>
+        ) : (
+          <div className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3 shadow-sm">
+            <div className="font-cn-serif font-bold text-base text-ink">尚未生成内置 AI 解读</div>
+            <p className="text-sm text-inkMuted leading-relaxed">
+              推荐先切到「提示词」一键复制本盘完整结构化提示词，粘贴到任意外部大模型免费精读；若已在设置中填写 API Key，也可直接点击上方按钮调用内置 AI 解读与多轮追问。
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => switchPage(1)}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold/15 border border-gold/40 text-gold text-xs font-semibold btn-press"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                前往复制提示词
+              </button>
+              <button
+                type="button"
+                onClick={() => switchPage(3)}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-panelLight border border-line text-ink text-xs font-medium btn-press"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-gold" />
+                先看本盘古籍出处
+              </button>
+            </div>
+          </div>
+        )}
         {/* Clickable [古籍: ...] & [知识库: ...] Citation Pills */}
         {extractedCitations.length > 0 && (
           <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
@@ -799,9 +1093,8 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
             </div>
           </div>
         )}
-      </main>
-
-      <div className="fixed bottom-0 inset-x-0 z-20 bg-obsidian/95 backdrop-blur-md border-t border-line px-3.5 sm:px-4 pt-2.5 safe-bottom">
+        </div>
+      <div className="shrink-0 bg-obsidian/95 backdrop-blur-md border-t border-line px-3.5 sm:px-4 pt-2.5 safe-bottom">
         <div className="max-w-2xl mx-auto space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-inkMuted">
             <span className="truncate">
@@ -851,19 +1144,138 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
         </div>
       </div>
 
-      {showPromptSheet && (
-        <PromptExportSheet
-          skillId={session.skillId}
-          skillName={session.skillName}
-          defaultQuestion={session.question}
-          defaultTone={tone}
-          contextJson={session.contextJson}
-          transitDate={transitDate}
-          transitScope={transitScope}
-          onClose={() => setShowPromptSheet(false)}
-        />
-      )}
+      </section>
+      <section role="tabpanel" hidden={page !== 3}>
+        <div
+          className="report-scroll space-y-4"
+          ref={pane3ScrollRef}
+          onScroll={(e) => {
+            scrollTopsRef.current[3] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-cn-serif font-bold text-lg text-ink">本盘典籍</h2>
+            <span className="text-xs text-inkMuted">离线检索 · 精准溯源</span>
+          </div>
 
+          {liveCitations.fullBookExcerpts.length > 0 || liveCitations.classics.length > 0 ? (
+            <div className="rounded-2xl bg-panel border border-gold/30 p-3.5 sm:p-4 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gold flex items-center gap-1.5 min-w-0">
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span className="truncate">本盘实时匹配典籍（全本原文与原典精解）</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="text-xs text-gold font-semibold underline shrink-0 min-h-[32px] px-1"
+                >
+                  全部 ({liveCitations.fullBookExcerpts.length + liveCitations.classics.length})
+                </button>
+              </div>
+
+              {liveCitations.fullBookExcerpts.slice(0, 4).map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-gold truncate">
+                      《{ex.bookTitle}》· {ex.chapterTitle}
+                    </span>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[11px]">
+                      命中 #{ex.matchedTerm}
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{ex.excerpt}」</p>
+                </button>
+              ))}
+
+              {liveCitations.classics.slice(0, 4).map((cl) => (
+                <button
+                  key={cl.id}
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
+                >
+                  <div className="text-xs font-semibold text-gold">
+                    《{cl.book}》· {cl.chapter}
+                  </div>
+                  <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{cl.original_text}」</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-panel border border-line p-4 space-y-2 text-sm text-inkMuted">
+              <div className="font-medium text-ink">暂未自动命中特定卷章</div>
+              <p className="text-xs leading-relaxed">
+                可点击下方按钮打开离线典籍抽屉，按当前术数浏览相关全本古籍原文、原典精解与知识库规则。
+              </p>
+            </div>
+          )}
+
+          {/* Offline Knowledge Base Lookup Entry */}
+          <button
+            type="button"
+            onClick={handleOpenChartKnowledge}
+            className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-panelLight/80 border border-line text-sm font-medium text-ink hover:border-gold/50 btn-press"
+          >
+            <BookOpen className="w-4 h-4 text-gold shrink-0" />
+            <span>离线查阅本盘命中的全本古籍原文、原典精解与知识库出处</span>
+          </button>
+        </div>
+      </section>
+      </div>
+      {details && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] animate-backdrop-in"
+          onClick={() => setDetails(null)}
+        >
+          <div
+            className="bg-panel w-full max-w-lg max-h-[82dvh] overflow-auto rounded-t-3xl p-4 sm:p-5 safe-bottom-sheet animate-sheet-up border-t border-line"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SheetGrip close={() => setDetails(null)} />
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <h2 className="font-cn-serif font-bold text-lg text-ink truncate">{session.skillName}</h2>
+              <button
+                type="button"
+                aria-label="关闭详情"
+                onClick={() => setDetails(null)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-panelLight border border-line text-inkMuted hover:text-ink shrink-0 btn-press"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <dl className="my-2">
+              {Object.entries(details).map(([key, value]) => (
+                <div key={key} className="flex gap-3 border-t border-line py-3 text-sm">
+                  <dt className="w-20 shrink-0 text-inkMuted">{key}</dt>
+                  <dd className="font-medium text-ink break-all">{value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="rounded-2xl bg-obsidian/60 border border-line overflow-hidden mt-3">
+              <button
+                type="button"
+                onClick={() => setShowRaw(!showRaw)}
+                className="w-full min-h-[44px] flex items-center justify-between px-4 py-3 text-xs text-inkMuted hover:text-ink"
+              >
+                <span>查看底层确定性排盘 / 起卦原始数据（已锁定，追问不重排）</span>
+                {showRaw ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+              </button>
+              {showRaw && (
+                <pre className="p-3 pt-0 text-[11px] font-mono text-inkMuted overflow-x-auto max-h-72">
+                  {JSON.stringify(session.contextJson, null, 2)}
+                </pre>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {citationModal && (
         <KnowledgeCitationSheet
           title={citationModal.title}
@@ -891,3 +1303,4 @@ export const ReportChatScreen: React.FC<Props> = ({ session, onUpdateSession, on
     </div>
   );
 };
+

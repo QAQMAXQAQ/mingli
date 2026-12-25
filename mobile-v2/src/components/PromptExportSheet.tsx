@@ -1,8 +1,17 @@
-import React, { useEffect, useState } from "react";
-import { Check, Copy, Share2, Sparkles, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, Copy, RotateCcw, Share2 } from "lucide-react";
 import type { TransitScope } from "./DailyTransitBar";
 import { buildUnifiedPrompt, type RuleInjectionMode } from "../services/promptBuilder";
 import type { ToneMode } from "../types";
+
+export interface PromptDraftState {
+  tone: ToneMode;
+  ruleMode: RuleInjectionMode;
+  tScope: TransitScope;
+  includeClassics: boolean;
+  includeSkillQuotes: boolean;
+  question: string;
+}
 
 interface Props {
   skillId: string;
@@ -12,7 +21,8 @@ interface Props {
   contextJson: Record<string, unknown>;
   transitDate?: string;
   transitScope?: TransitScope;
-  onClose: () => void;
+  initialState?: Partial<PromptDraftState>;
+  onStateChange?: (state: PromptDraftState) => void;
 }
 
 export const PromptExportSheet: React.FC<Props> = ({
@@ -23,19 +33,53 @@ export const PromptExportSheet: React.FC<Props> = ({
   contextJson,
   transitDate,
   transitScope = "single_day",
-  onClose,
+  initialState,
+  onStateChange,
 }) => {
-  const [tone, setTone] = useState<ToneMode>(defaultTone);
-  const [ruleMode, setRuleMode] = useState<RuleInjectionMode>("matched");
-  const [tScope, setTScope] = useState<TransitScope>(transitScope);
-  const [includeClassics, setIncludeClassics] = useState(true);
-  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(false);
-  const [question, setQuestion] = useState(defaultQuestion);
-  const [promptText, setPromptText] = useState("正在离线组装纯中文自包含 AI 提示词...");
+  const [tone, setTone] = useState<ToneMode>(initialState?.tone ?? defaultTone);
+  const [ruleMode, setRuleMode] = useState<RuleInjectionMode>(initialState?.ruleMode ?? "matched");
+  const [tScope, setTScope] = useState<TransitScope>(initialState?.tScope ?? transitScope);
+  const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
+  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
+  const [question, setQuestion] = useState(initialState?.question ?? defaultQuestion);
+  const [promptText, setPromptText] = useState("");
+  const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState({ classics: 0, quotes: 0 });
   const [copied, setCopied] = useState(false);
 
+  const [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState(0);
+  const prevTransitScopeRef = useRef(transitScope);
+  const copyTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
+    if (prevTransitScopeRef.current !== transitScope) {
+      prevTransitScopeRef.current = transitScope;
+      setTScope(transitScope);
+    }
+  }, [transitScope]);
+
+  useEffect(() => {
+    onStateChange?.({
+      tone,
+      ruleMode,
+      tScope,
+      includeClassics,
+      includeSkillQuotes,
+      question,
+    });
+  }, [tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question, onStateChange]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    setCopied(false);
+    setNotice("");
     let active = true;
     buildUnifiedPrompt({
       skillId,
@@ -48,17 +92,26 @@ export const PromptExportSheet: React.FC<Props> = ({
       includeSkillQuotes,
       transitDate,
       transitScope: tScope,
-    }).then((res) => {
-      if (!active) return;
-      setPromptText(res.fullStandalonePrompt);
-      setCounts({ classics: res.classics.length, quotes: res.matchedEntries.length });
-    });
+    })
+      .then((res) => {
+        if (!active) return;
+        setPromptText(res.fullStandalonePrompt);
+        setCounts({ classics: res.classics.length, quotes: res.matchedEntries.length });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setPromptText("");
+        setLoading(false);
+        setNotice("提示词生成失败，点击重试");
+      });
     return () => {
       active = false;
     };
-  }, [skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes, transitDate, tScope]);
+  }, [retry, skillId, skillName, question, contextJson, tone, ruleMode, includeClassics, includeSkillQuotes, transitDate, tScope]);
 
   const handleCopy = async () => {
+    if (!promptText) return;
     try {
       await navigator.clipboard.writeText(promptText);
     } catch {
@@ -66,115 +119,126 @@ export const PromptExportSheet: React.FC<Props> = ({
       ta.value = promptText;
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        // ignore
+      } finally {
+        ta.remove();
+      }
+      if (!ok) {
+        setNotice("剪贴板受限，请长按上方预览文字手动复制");
+        return;
+      }
     }
+    setNotice("");
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000);
   };
 
   const handleShare = async () => {
+    if (!promptText) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: `${skillName} · AI 解盘提示词`, text: promptText });
         return;
-      } catch {
-        // fallback to copy
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
       }
     }
     await handleCopy();
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 animate-backdrop-in"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-panel border border-line p-5 safe-bottom-sheet shadow-2xl space-y-3 animate-sheet-up"
-      >
+    <div className="prompt-layout">
+      <div className="report-scroll space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-gold shrink-0" />
-            <h2 className="font-cn-serif text-sm font-bold text-ink truncate">一键生成纯中文 AI 提示词</h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭提示词弹窗"
-            className="w-10 h-10 flex items-center justify-center rounded-xl text-inkMuted hover:text-ink hover:bg-panelLight shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <h2 className="font-cn-serif font-bold text-lg text-ink">定制提示词</h2>
+          <span className="text-xs font-medium text-gold bg-gold/10 border border-gold/25 px-2.5 py-1 rounded-full shrink-0">
+            本地生成 · 无需密钥
+          </span>
         </div>
 
-        <p className="text-[11px] text-inkMuted">
-          已转为纯中文结构化盘面（自动过滤英文与内部思考指令），附带 {counts.classics} 条古籍原典。直接复制粘贴到 DeepSeek / 豆包 / ChatGPT 即可！
+        <p className="text-xs text-inkMuted leading-relaxed">
+          按需选择解盘风格、流运范围与典籍出处，点击底部按钮即可复制到任意 AI 应用。
         </p>
 
         {/* Style selector */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { id: "balanced", label: "平衡客观" },
-            { id: "brutal_honest", label: "纯挑短板" },
-            { id: "academic_cited", label: "学术溯源" },
-          ].map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setTone(s.id as ToneMode)}
-              className={`py-1.5 rounded-lg text-xs border ${
-                tone === s.id ? "bg-gold text-btnInk border-gold font-medium" : "bg-obsidian border-line text-inkMuted"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-inkMuted">解盘风格</div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: "balanced", label: "平衡客观" },
+              { id: "brutal_honest", label: "纯挑短板" },
+              { id: "academic_cited", label: "学术溯源" },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setTone(s.id as ToneMode)}
+                className={`min-h-[42px] px-2 py-2 rounded-xl text-xs sm:text-sm border transition btn-press ${
+                  tone === s.id
+                    ? "bg-gold text-btnInk border-gold font-semibold shadow-sm"
+                    : "bg-panel border-line text-inkMuted hover:text-ink"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Transit scope selector */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {[
-            { id: "single_day", label: "精细到当日流日" },
-            { id: "next_7_days", label: "未来 7 日逐日" },
-            { id: "natal_only", label: "仅本命/原卦" },
-          ].map((sc) => (
-            <button
-              key={sc.id}
-              onClick={() => setTScope(sc.id as TransitScope)}
-              className={`py-1.5 rounded-lg text-[11px] border ${
-                tScope === sc.id ? "border-gold bg-gold/15 text-gold font-medium" : "bg-obsidian border-line text-inkMuted"
-              }`}
-            >
-              {sc.label}
-            </button>
-          ))}
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-inkMuted">流运时间范围</div>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { id: "single_day", label: "当日流日" },
+              { id: "next_7_days", label: "未来 7 日" },
+              { id: "natal_only", label: "本命 / 原卦" },
+            ].map((sc) => (
+              <button
+                key={sc.id}
+                type="button"
+                onClick={() => setTScope(sc.id as TransitScope)}
+                className={`min-h-[40px] px-2 py-2 rounded-xl text-xs border transition btn-press ${
+                  tScope === sc.id
+                    ? "border-gold bg-gold/15 text-gold font-semibold"
+                    : "bg-panel border-line text-inkMuted hover:text-ink"
+                }`}
+              >
+                {sc.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Citation inclusion checkboxes */}
         <div className="flex flex-wrap gap-2 text-xs">
-          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-line cursor-pointer">
+          <label className="min-h-[40px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-line cursor-pointer">
             <input
               type="checkbox"
               checked={includeClassics}
               onChange={(e) => setIncludeClassics(e.target.checked)}
-              className="accent-[#b85a3a]"
+              className="w-4 h-4 accent-[#b85a3a]"
             />
-            <span className="text-ink">附带古典书籍原典</span>
+            <span className="text-ink">附带古籍原典</span>
           </label>
-          <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-obsidian border border-line cursor-pointer">
+          <label className="min-h-[40px] flex items-center gap-2 px-3 py-1.5 rounded-xl bg-panel border border-line cursor-pointer">
             <input
               type="checkbox"
               checked={includeSkillQuotes}
               onChange={(e) => setIncludeSkillQuotes(e.target.checked)}
-              className="accent-[#b85a3a]"
+              className="w-4 h-4 accent-[#b85a3a]"
             />
             <span className="text-ink">附带知识库原话</span>
           </label>
           <button
             type="button"
             onClick={() => setRuleMode(ruleMode === "matched" ? "full" : "matched")}
-            className="px-2.5 py-1.5 rounded-lg bg-obsidian border border-line text-gold text-[11px]"
+            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-panel border border-gold/35 text-gold text-xs font-medium btn-press"
           >
             {ruleMode === "matched" ? "模式：精准命中（省字数）" : "模式：完整规则"}
           </button>
@@ -184,38 +248,58 @@ export const PromptExportSheet: React.FC<Props> = ({
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="补充你的具体提问（选填）"
-          className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-xs text-ink outline-none focus:border-gold"
+          className="w-full min-h-[44px] rounded-xl bg-panel border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-gold"
         />
 
         <div>
-          <div className="flex items-center justify-between text-[11px] text-inkMuted mb-1">
-            <span>纯中文提示词预览</span>
-            <span>约 {promptText.length} 字</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-inkMuted mb-1.5">
+            <span>提示词预览</span>
+            <span className="flex items-center gap-2">
+              {counts.classics > 0 && <span className="text-gold">古籍 {counts.classics} 条</span>}
+              {counts.quotes > 0 && <span className="text-gold">知识库 {counts.quotes} 条</span>}
+              <span>{loading ? "生成中…" : `约 ${promptText.length} 字`}</span>
+            </span>
           </div>
           <textarea
             readOnly
-            rows={8}
+            rows={11}
+            placeholder="正在生成提示词…"
+            aria-label="提示词预览"
             value={promptText}
-            className="w-full rounded-xl bg-obsidian border border-line p-2.5 text-[11px] text-ink leading-relaxed outline-none"
+            className="w-full rounded-2xl bg-panel border border-line p-3 text-xs sm:text-sm text-ink leading-relaxed outline-none"
           />
         </div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+      <div className="report-dock">
+        {notice && (
           <button
-            onClick={handleCopy}
-            className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gold text-btnInk font-semibold text-sm"
+            type="button"
+            onClick={() => setRetry((n) => n + 1)}
+            className="col-span-2 min-h-[40px] flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium border alert-danger btn-press"
           >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            {copied ? "已复制纯中文提示词！" : "一键复制提示词"}
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+            <span>{notice}</span>
           </button>
-          <button
-            onClick={handleShare}
-            className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-obsidian border border-line text-ink font-medium text-sm"
-          >
-            <Share2 className="w-4 h-4 text-gold" />
-            分享到外部 App
-          </button>
-        </div>
+        )}
+        <button
+          type="button"
+          disabled={!promptText || loading}
+          onClick={handleCopy}
+          className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gold text-btnInk font-semibold text-sm disabled:opacity-50 btn-press"
+        >
+          {copied ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
+          <span>{copied ? "已复制" : "复制完整提示词"}</span>
+        </button>
+        <button
+          type="button"
+          disabled={!promptText || loading}
+          onClick={handleShare}
+          className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-panel border border-line text-ink font-medium text-sm disabled:opacity-50 btn-press"
+        >
+          <Share2 className="w-4 h-4 text-gold shrink-0" />
+          <span>分享</span>
+        </button>
       </div>
     </div>
   );
