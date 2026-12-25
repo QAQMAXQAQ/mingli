@@ -1,0 +1,22 @@
+{
+  "stage": "S4",
+  "baseCommit": "281f667f236b0da1c60c098817d77d323aca7419",
+  "recordedAt": "2026-12-25T12:18:00+08:00",
+  "delivered": ["U10", "U11", "U12"],
+  "preservedConstraints": [
+    "All S0-S3 deliverables and uncommitted V2 font-size edits preserved",
+    "All mandatory phrasing and truncation limits preserved",
+    "Original mobile/ directory completely untouched",
+    "Legacy settings, profiles, and history remain backward compatible without overwriting unrelated API keys"
+  ],
+  "deferredAcceptanceItems": [
+    { "id": "S1-RET-01", "stage": "S1", "title": "清空 URL 再换域名时旧密钥残留", "status": "deferred_to_final_acceptance" },
+    { "id": "S1-RET-02", "stage": "S1", "title": "雷诺曼 AI 失败重试重抽", "status": "deferred_to_final_acceptance" },
+    { "id": "S1-RET-03", "stage": "S1", "title": "首次请求返回抢回报告", "status": "deferred_to_final_acceptance" }
+  ],
+  "unverifiedItems": [
+    "Android 真机端上：命盘点选 -> 全本古籍阅读器 -> 返回同一报告（滚动/缩放/编辑稿恢复）与 320-430px 窄屏四档字号实机目测",
+    "真实外部大模型对附带盘面重点与自选古籍原文的引用遵循度",
+    "S2 中登记的 28 个模块独立第三方权威算法样本对照"
+  ]
+}

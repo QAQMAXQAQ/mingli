@@ -1,0 +1,191 @@
+[
+  {
+    "id": "ditiansui",
+    "title": "滴天髓",
+    "category": "bazi",
+    "author": "明·刘基（传）/ 清·任铁樵注",
+    "description": "八字命理学最高峰，论天干地支、体用衰旺、格局清浊与岁运病药。",
+    "chapter_count": 42,
+    "total_chars": 14374
+  },
+  {
+    "id": "yuanhaiziping",
+    "title": "渊海子平",
+    "category": "bazi",
+    "author": "宋·徐升辑",
+    "description": "子平八字开山奠基之作，含继善篇、喜忌篇及诸格总论。",
+    "chapter_count": 1,
+    "total_chars": 61047
+  },
+  {
+    "id": "qiongtongbaojian",
+    "title": "穷通宝鉴",
+    "category": "bazi",
+    "author": "清·余春台编",
+    "description": "又名《栏江网》，专论十天干生于十二月令之寒暖燥湿调候用神。",
+    "chapter_count": 1,
+    "total_chars": 35612
+  },
+  {
+    "id": "ziweiquanshu",
+    "title": "紫微斗数全书",
+    "category": "ziwei",
+    "author": "明·罗洪先辑",
+    "description": "紫微斗数传世母本，收录太微赋、骨髓赋、斗数准绳与诸星问答论。",
+    "chapter_count": 3,
+    "total_chars": 82498
+  },
+  {
+    "id": "yanbodiaosou",
+    "title": "烟波钓叟歌",
+    "category": "qimen",
+    "author": "宋·赵普（传）",
+    "description": "奇门遁甲第一总诀歌赋，涵括阴阳遁、三奇得使、伏吟反吟与急缓从神门。",
+    "chapter_count": 1,
+    "total_chars": 1879
+  },
+  {
+    "id": "meihuayishu",
+    "title": "梅花易数",
+    "category": "meihua",
+    "author": "宋·邵雍（传）",
+    "description": "象数易学经典，详载观梅占、体用总诀、万物类象与声音方位起卦。",
+    "chapter_count": 3,
+    "total_chars": 39362
+  },
+  {
+    "id": "zhouyi",
+    "title": "周易（六十四卦全经）",
+    "category": "yijing",
+    "author": "周文王 / 孔子作传",
+    "description": "群经之首，完整收录六十四卦卦辞、爻辞及《系辞》《说卦》核心传文。",
+    "chapter_count": 70,
+    "total_chars": 49294
+  },
+  {
+    "id": "lingqijing",
+    "title": "灵棋经",
+    "category": "lingqijing",
+    "author": "汉·东方朔（传）/ 晋·颜幼明注",
+    "description": "汉代古占奇书，十二枚灵棋演一百二十五卦象与古韵签诗。",
+    "chapter_count": 1,
+    "total_chars": 15588
+  },
+  {
+    "id": "bingjian",
+    "title": "冰鉴",
+    "category": "kanxiang",
+    "author": "清·曾国藩（传）",
+    "description": "晚清相人奇书，分神骨、刚柔、容貌、情态、须眉、声音、气色七篇。",
+    "chapter_count": 2,
+    "total_chars": 6238
+  },
+  {
+    "id": "guolaoxingzong",
+    "title": "果老星宗",
+    "category": "qizheng",
+    "author": "唐·张果（传）/ 明·陆位编",
+    "description": "中国古典七政四余星命学总汇，论十一曜躔度、二十八宿与恩用仇难。",
+    "chapter_count": 1,
+    "total_chars": 196482
+  },
+  {
+    "id": "sanmingtonghui",
+    "title": "三命通会",
+    "category": "bazi",
+    "author": "明·万民英",
+    "description": "八字命学百科全书，集明代以前子平诸家格局、纳音、神煞与日时断法之大成。",
+    "chapter_count": 9,
+    "total_chars": 206388
+  },
+  {
+    "id": "shenfengtongkao",
+    "title": "神峰通考",
+    "category": "bazi",
+    "author": "明·张楠",
+    "description": "病药用神说鼻祖，明代子平名著，详论格局病药与动静盖头截脚。",
+    "chapter_count": 1,
+    "total_chars": 156760
+  },
+  {
+    "id": "zengshanbuyi",
+    "title": "增删卜易",
+    "category": "liuyao",
+    "author": "清·野鹤老人",
+    "description": "六爻纳甲实战第一圣经，以大量实占卦例破除繁杂神煞、直指生克用神。",
+    "chapter_count": 32,
+    "total_chars": 30229
+  },
+  {
+    "id": "qimentongzong",
+    "title": "奇门遁甲统宗",
+    "category": "qimen",
+    "author": "明·诸葛武侯（传）",
+    "description": "奇门遁甲经典总汇，详载阴阳遁局法、八门九星克应与占事秘诀。",
+    "chapter_count": 1,
+    "total_chars": 48904
+  },
+  {
+    "id": "taiyijinjing",
+    "title": "太乙金镜式经",
+    "category": "taiyi",
+    "author": "唐·王希明",
+    "description": "唐代官修太乙神数母本，四库全书收录，详论太乙积年与九宫主客。",
+    "chapter_count": 10,
+    "total_chars": 32244
+  },
+  {
+    "id": "daliurenzhinan",
+    "title": "大六壬指南",
+    "category": "daliuren",
+    "author": "明·陈公献",
+    "description": "大六壬实战经典，以会纂指南与精妙占验著称于世。",
+    "chapter_count": 3,
+    "total_chars": 25089
+  },
+  {
+    "id": "xiuyaojing",
+    "title": "宿曜经",
+    "category": "qizheng",
+    "author": "唐·不空译",
+    "description": "《文殊师利菩萨及诸仙所说吉凶时日善恶宿曜经》，二十七宿本命宿与合婚母本。",
+    "chapter_count": 1,
+    "total_chars": 20288
+  },
+  {
+    "id": "zangshu",
+    "title": "葬书（风水母本）",
+    "category": "qimen",
+    "author": "晋·郭璞",
+    "description": "中国风水堪舆学开山母本，“气乘风则散，界水则止”之源头经典。",
+    "chapter_count": 4,
+    "total_chars": 27439
+  },
+  {
+    "id": "xiejibianfang",
+    "title": "协纪辨方书（择日总汇）",
+    "category": "yijing",
+    "author": "清·允禄等奉敕撰",
+    "description": "清代官修传统择日百科全书，集建除、黄黑道、神煞与吉凶宜忌之大成。",
+    "chapter_count": 20,
+    "total_chars": 37030
+  },
+  {
+    "id": "yuxiaji",
+    "title": "玉匣记",
+    "category": "xiaoliuren",
+    "author": "晋·许逊（传）",
+    "description": "民间择吉与诸家占法通书，涵盖诸神诞辰、择日宜忌与小六壬等杂占。",
+    "chapter_count": 3,
+    "total_chars": 61641
+  },
+  {
+    "id": "heluolishu",
+    "title": "河洛理数",
+    "category": "yijing",
+    "author": "宋·陈抟 / 邵雍（传）",
+    "description": "由生辰八字化天地数起先后天命卦、元堂动爻与流年大运之易数经典。",
+    "chapter_count": 28,
+    "total_chars": 221683
+  }
+]

@@ -1,0 +1,700 @@
+import {
+  searchDualCitations,
+  type ClassicEntry,
+  type FullBookExcerpt,
+  type KnowledgeEntry,
+} from "./knowledgeIndex";
+import {
+  extractBaziFocuses,
+  extractLiuyaoFocuses,
+  extractZiweiFocuses,
+  type ChartClassicFocus,
+} from "./chartFocusExtractors";
+
+export type { ChartClassicFocus };
+
+export interface ClassicJumpTarget {
+  bookId: string;
+  bookTitle: string;
+  chapterTitle?: string;
+  query: string;
+}
+
+export interface LinkedClassicResolution {
+  skillId: string;
+  title: string;
+  matched: boolean;
+  matchReason: string;
+  structuralInterpretation: string;
+  noMatchNotice?: string;
+  classics: ClassicEntry[];
+  fullBookExcerpts: FullBookExcerpt[];
+  skillQuotes: KnowledgeEntry[];
+  jumpTarget?: ClassicJumpTarget;
+}
+
+type FocusExtractor = (skillId: string, ctx: any) => ChartClassicFocus[];
+
+function mk(
+  skillId: string,
+  id: string,
+  label: string,
+  category: string,
+  priority: number,
+  reason: string,
+  interpretation: string,
+  searchTerms: string[]
+): ChartClassicFocus {
+  return {
+    id,
+    skillId,
+    label,
+    category,
+    priority,
+    reason,
+    interpretation,
+    searchTerms: Array.from(new Set(searchTerms.map((s) => s.trim()).filter(Boolean))),
+  };
+}
+
+function extractQimenFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  if (ctx?.dun) {
+    out.push(
+      mk(
+        skillId,
+        `qimen_dun_${ctx.dun}`,
+        `局数·${ctx.dun}`,
+        "阴阳遁局",
+        96,
+        `由当前奇门排局字段「${ctx.dun}」判定节气阴阳遁局数。`,
+        `局数为全盘三奇六仪排布总纲，须配合值符、值使落宫及日干时干生克定进退。`,
+        [String(ctx.dun).slice(0, 2), "阴阳遁", "奇门"]
+      )
+    );
+  }
+  const palaces: any[] = Array.isArray(ctx?.palaces) ? ctx.palaces : [];
+  const keyPalaces = palaces.filter((p) => p?.men && ["开门", "休门", "生门", "死门", "惊门", "伤门"].includes(String(p.men)));
+  keyPalaces.slice(0, 2).forEach((p, idx) => {
+    const label = `${p.palace || p.name || "宫"}·${p.men}${p.xing ? `/${p.xing}` : ""}`;
+    out.push(
+      mk(
+        skillId,
+        `qimen_pal_${idx}_${p.men}`,
+        label,
+        "门星组合",
+        94 - idx * 3,
+        `由当前奇门九宫实盘落位（${p.palace || ""}：${p.shen || ""} / ${p.xing || ""} / ${p.men}）提取。`,
+        `${p.men}与${p.xing || "九星"}同宫，须审宫位五行生克与八神格局，辨其吉门得位或凶门受制。`,
+        [String(p.men), ...(p.xing ? [String(p.xing)] : []), ...(p.shen ? [String(p.shen)] : [])]
+      )
+    );
+  });
+  return out;
+}
+
+function extractMeihuaFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  if (ctx?.ti_yong || ctx?.relation) {
+    const ty = String(ctx.ti_yong || ctx.relation);
+    out.push(
+      mk(
+        skillId,
+        `meihua_ty_${ty}`,
+        `体用·${ty}`,
+        "体用生克",
+        100,
+        `由当前梅花易数体卦与用卦五行生克结果「${ty}」判定。`,
+        `梅花断卦以体为主、以用为事，体克用或用生体多顺，用克体或体生用多耗。`,
+        ["体用", ty.slice(0, 4), "梅花"]
+      )
+    );
+  }
+  if (ctx?.original_hexagram || ctx?.original) {
+    const orig = String(ctx.original_hexagram || ctx.original);
+    const changed = String(ctx.changed_hexagram || ctx.changed || "");
+    out.push(
+      mk(
+        skillId,
+        `meihua_hex_${orig}`,
+        changed ? `${orig} → ${changed}` : orig,
+        "本变卦象",
+        92,
+        `由当前梅花本卦「${orig}」${changed ? `与变卦「${changed}」` : ""}组合提取。`,
+        `本卦观现状、互卦察中程、变卦看结局，须以卦象类象合体用生克断之。`,
+        [orig.replace(/卦$/, ""), orig, ...(changed ? [changed.replace(/卦$/, "")] : [])]
+      )
+    );
+  }
+  return out;
+}
+
+function extractGenericDivinationFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  if (ctx?.final?.name) {
+    out.push(
+      mk(
+        skillId,
+        `${skillId}_final_${ctx.final.name}`,
+        `落宫·${ctx.final.name}`,
+        "终宫定象",
+        100,
+        `由当前掌诀落宫字段「${ctx.final.name}」判定最终事态落点。`,
+        `小六壬以月、日、时三步递推至终宫「${ctx.final.name}」，须合前两宫生克辨先后吉凶。`,
+        [String(ctx.final.name)]
+      )
+    );
+  }
+  if (ctx?.original_hexagram || ctx?.original) {
+    const orig = String(ctx.original_hexagram || ctx.original);
+    out.push(
+      mk(
+        skillId,
+        `${skillId}_orig_${orig}`,
+        `本卦·${orig}`,
+        "主卦象意",
+        96,
+        `由当前起卦本卦「${orig}」字段直接提取。`,
+        `以本卦「${orig}」卦辞与动爻爻辞为纲，结合所问之事具体语境推演。`,
+        [orig.replace(/卦$/, ""), orig]
+      )
+    );
+  }
+  if (ctx?.san_chuan || ctx?.chuan) {
+    const sc = Array.isArray(ctx.san_chuan) ? ctx.san_chuan.join("→") : String(ctx.san_chuan || ctx.chuan);
+    out.push(
+      mk(
+        skillId,
+        `${skillId}_sanchuan`,
+        `三传·${sc}`,
+        "三传机枢",
+        98,
+        `由当前大六壬三传（初传/中传/末传）「${sc}」提取。`,
+        `初传主事之发端，中传主过程演变，末传主终局归宿，须合日干贵神课体同参。`,
+        ["三传", "课体", sc.slice(0, 2)]
+      )
+    );
+  }
+  if (ctx?.ke_ti || ctx?.pattern) {
+    const kt = String(ctx.ke_ti || ctx.pattern);
+    out.push(
+      mk(
+        skillId,
+        `${skillId}_keti_${kt}`,
+        `格局·${kt.split("（")[0]}`,
+        "核心课体",
+        94,
+        `由当前排盘课体/格局字段「${kt}」实算命中。`,
+        `「${kt}」为本局核心格局特征，主整体吉凶基调与关键转折方向。`,
+        [kt.split("（")[0], kt.slice(0, 2)]
+      )
+    );
+  }
+  return out;
+}
+
+function extractAstroAndQizhengFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  const planets: any[] = Array.isArray(ctx?.natal_planets)
+    ? ctx.natal_planets
+    : Array.isArray(ctx?.eleven_bodies)
+    ? ctx.eleven_bodies
+    : Array.isArray(ctx?.planets)
+    ? ctx.planets
+    : [];
+  planets.slice(0, 3).forEach((pl, idx) => {
+    const name = String(pl?.name || "").trim();
+    const sign = String(pl?.sign || pl?.house || "").trim();
+    if (!name) return;
+    out.push(
+      mk(
+        skillId,
+        `${skillId}_pl_${name}_${sign}`,
+        sign ? `${name}落${sign}` : name,
+        idx === 0 ? "核心主曜" : "行星落位",
+        96 - idx * 4,
+        `由当前星盘「${name}」实算落于「${sign || "星宫"}」位置提取。`,
+        `${name}在${sign || "该宫位"}体现相应能量表达方式，须结合庙旺落陷与紧相位综合判断。`,
+        [name, ...(sign ? [sign] : [])]
+      )
+    );
+  });
+  const aspectsArr: any[] = Array.isArray(ctx?.natal_aspects)
+    ? ctx.natal_aspects
+    : Array.isArray(ctx?.aspects)
+    ? ctx.aspects
+    : [];
+  if (aspectsArr[0]) {
+    const asp = aspectsArr[0];
+    const label = `${asp.p1 || asp.a || ""}${asp.aspect || asp.type || ""}${asp.p2 || asp.b || ""}`.trim();
+    if (label) {
+      out.push(
+        mk(
+          skillId,
+          `${skillId}_asp_${label}`,
+          `相位·${label}`,
+          "关键相位",
+          90,
+          `由当前星盘最紧容许度相位「${label}」提取。`,
+          `该紧相位为本命核心动力轴线，行运触及时易呈现显著心理或现实议题。`,
+          [label, String(asp.aspect || asp.type || "相位")]
+        )
+      );
+    }
+  }
+  return out;
+}
+
+function extractVedicFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  const chartA = ctx?.chart_a;
+  if (chartA?.lagna_ascendant?.sign) {
+    const lagna = chartA.lagna_ascendant;
+    out.push(
+      mk(
+        skillId,
+        `vedic_lagna_${lagna.sign}`,
+        `上升·${lagna.sign}${lagna.nakshatra ? `（${lagna.nakshatra}）` : ""}`,
+        "恒星上升",
+        100,
+        `由 Lahiri 岁差恒星盘实算上升点（Lagna）落于「${lagna.sign}」提取。`,
+        `吠陀占星以恒星上升定十二宫宫主星与命主格局，是判断全盘吉凶根基的首要坐标。`,
+        [String(lagna.sign), ...(lagna.nakshatra ? [String(lagna.nakshatra)] : []), "上升", "Lagna"]
+      )
+    );
+  }
+  if (chartA?.planets?.moon?.sign) {
+    const moon = chartA.planets.moon;
+    out.push(
+      mk(
+        skillId,
+        `vedic_moon_${moon.sign}_${moon.nakshatra || ""}`,
+        `月亮·${moon.sign}${moon.nakshatra ? `·${moon.nakshatra}` : ""}`,
+        "月亮星宿",
+        96,
+        `由恒星盘月亮（Chandra）实算落「${moon.sign}」及 27 星宿「${moon.nakshatra || ""}」提取。`,
+        `月亮星宿（Janma Nakshatra）决定 Vimshottari 大运起运主星与内在情绪节律。`,
+        [String(moon.nakshatra || ""), String(moon.sign), "月亮", "Nakshatra"]
+      )
+    );
+  }
+  if (ctx?.tajika_contact) {
+    const tc = String(ctx.tajika_contact);
+    out.push(
+      mk(
+        skillId,
+        `vedic_tajika_${tc.slice(0, 8)}`,
+        `Tajika·${tc.split("（")[0]}`,
+        "卜卦相位",
+        98,
+        `由当前 Prashna 即时提问盘月亮与木星 Tajika 接触相位实算判定。`,
+        `Tajika 入相（Ithasala）主事易成，分离（Easarapha）主时机已过或需另择机缘。`,
+        [tc.split("（")[0], "Tajika", "Prashna"]
+      )
+    );
+  }
+  if (ctx?.kp_mapping?.sub_lord) {
+    out.push(
+      mk(
+        skillId,
+        `vedic_kp_${ctx.kp_number}`,
+        `KP #${ctx.kp_number}·${ctx.kp_mapping.sub_lord}`,
+        "KP 子主星",
+        97,
+        `由当前 KP 报数 #${ctx.kp_number} 映射至「${ctx.kp_mapping.sign} · ${ctx.kp_mapping.sub_lord}」提取。`,
+        `KP 体系以子主星（Sub-Lord）为最终裁决基准，决定所占之事能否落地兑现。`,
+        ["KP", String(ctx.kp_mapping.sub_lord), "Prashna"]
+      )
+    );
+  }
+  if (ctx?.source === "uploaded_chart_image") {
+    out.push(
+      mk(
+        skillId,
+        "vedic_reader_img",
+        "上传吠陀星盘识图",
+        "识图解析",
+        90,
+        "当前会话由上传星盘图片经视觉模型解析生成，未包含结构化行星经度数据。",
+        "识图类分析以图像中可见宫位、行星与大运文字为准，无结构化经度时不强行挂接未验证原典。",
+        ["吠陀星盘", "上升"]
+      )
+    );
+  }
+  return out;
+}
+
+function extractTarotFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  const cards: any[] = Array.isArray(ctx?.cards) ? ctx.cards : [];
+  cards.slice(0, 4).forEach((c, idx) => {
+    const name = String(c?.name_zh || c?.name || "").trim();
+    if (!name) return;
+    const ori = String(c?.orientation || "正位");
+    const pos = String(c?.position || `第${idx + 1}位`);
+    out.push(
+      mk(
+        skillId,
+        `tarot_card_${idx}_${name}`,
+        `${pos}·${name}（${ori}）`,
+        "牌阵核心牌",
+        100 - idx * 4,
+        `由当前抽牌随机码（${ctx?.seed || "锁定牌阵"}）实抽第 ${idx + 1} 张「${name}·${ori}」提取。`,
+        `「${name}」落于「${pos}」且呈${ori}，需结合前后牌张元素呼应判断当下主题与阻碍。`,
+        [name, ...(c?.name_en ? [String(c.name_en)] : [])]
+      )
+    );
+  });
+  return out;
+}
+
+function extractNewSystemFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  if (skillId === "jinkoujue" && Array.isArray(ctx?.four_positions)) {
+    ctx.four_positions.slice(0, 4).forEach((p: any, idx: number) => {
+      const sym = String(p?.symbol || "").split("（")[0].trim();
+      if (!sym) return;
+      out.push(
+        mk(
+          skillId,
+          `jk_${idx}_${sym}`,
+          `${p.role || `位${idx + 1}`}·${sym}`,
+          "四位格局",
+          98 - idx * 3,
+          `由当前金口诀四位（人元/贵神/将神/地分）实盘落位「${p.role}：${sym}」提取。`,
+          `金口诀以四位上下生克与用爻定吉凶，${p.role}「${sym}」直接参与课内旺衰克战。`,
+          [sym, String(p.role || "金口诀")]
+        )
+      );
+    });
+  } else if (skillId === "xuankong-feixing") {
+    const pat = String(ctx?.pattern || ctx?.facing_mountain || "").trim();
+    if (pat) {
+      out.push(
+        mk(
+          skillId,
+          `xk_${pat}`,
+          `${ctx?.period ? `${ctx.period}运·` : ""}${pat.split("（")[0]}`,
+          "飞星格局",
+          100,
+          `由当前玄空飞星元运（${ctx?.period || ""}运）与向首（${ctx?.facing_mountain || ""}）实算格局提取。`,
+          `玄空重当运山向飞星旺衰与「旺山旺向 / 上山下水」辨识，须结合峦头实景校验。`,
+          [pat.split("（")[0], "玄空", "飞星"]
+        )
+      );
+    }
+  } else if (skillId === "lingqijing" && ctx?.hex_name) {
+    const hn = String(ctx.hex_name);
+    out.push(
+      mk(
+        skillId,
+        `lqj_${hn}`,
+        `灵棋卦·${hn}`,
+        "灵棋本卦",
+        100,
+        `由当前十二枚灵棋实掷三才数所成「${hn}」直接提取。`,
+        `灵棋经以象辞与颜注定事态进退，须合所问具体时机参断。`,
+        [hn.replace(/卦$/, ""), hn]
+      )
+    );
+  } else if (skillId === "heluo-lishu" && ctx?.pre_hex?.name) {
+    const pre = String(ctx.pre_hex.name);
+    const post = String(ctx?.post_hex?.name || "");
+    out.push(
+      mk(
+        skillId,
+        `heluo_${pre}`,
+        post ? `先天${pre} · 后天${post}` : `先天卦·${pre}`,
+        "前后天卦",
+        100,
+        `由生辰八字化天地数实算先天卦「${pre}」${post ? `与后天卦「${post}」` : ""}提取。`,
+        `河洛理数以先天卦统前半生、后天卦统后半生，并以元堂爻为当下行运枢纽。`,
+        [pre.slice(0, 2), pre, ...(post ? [post.slice(0, 2)] : []), "河洛"]
+      )
+    );
+  } else if (skillId === "xiuyao-hehun") {
+    const rel = String(ctx?.relation?.type || "").trim();
+    const mA = String(ctx?.person_a?.mansion || "").trim();
+    if (rel) {
+      out.push(
+        mk(
+          skillId,
+          `xy_rel_${rel}`,
+          `合婚关系·${rel}`,
+          "二十七宿关系",
+          100,
+          `由双方本命宿（${mA || "甲方"} × ${ctx?.person_b?.mansion || "乙方"}）查二十七宿表实算命中「${rel}」。`,
+          `《宿曜经》以荣亲、安坏、危成、友衰、业胎、命之星论相处模式与互补张力。`,
+          [rel.slice(0, 2), rel, ...(mA ? [mA] : [])]
+        )
+      );
+    }
+  } else if (skillId === "zeri-huangli" && ctx?.event_type) {
+    const ev = String(ctx.event_type);
+    const topDay = Array.isArray(ctx?.top_days) ? ctx.top_days[0] : Array.isArray(ctx?.best_days) ? ctx.best_days[0] : null;
+    out.push(
+      mk(
+        skillId,
+        `zeri_${ev}`,
+        topDay ? `${ev}·首选${topDay.zhixing || topDay.jian_chu || topDay.date}` : `择日·${ev}`,
+        "建除宜忌",
+        100,
+        `由当前择吉事项「${ev}」扫描 30 日建除十二神与黄黑道宜忌实算提取。`,
+        `传统择日重「用事合建除、避冲煞与黑道」，首选日仍须避开命主本命年支相冲。`,
+        [ev, ...(topDay?.zhixing ? [String(topDay.zhixing)] : []), ...(topDay?.jian_chu ? [String(topDay.jian_chu)] : []), "建除"]
+      )
+    );
+  } else if (skillId === "lenormand" && Array.isArray(ctx?.cards)) {
+    ctx.cards.slice(0, 3).forEach((c: any, idx: number) => {
+      const nm = String(c?.name || c?.card || "").trim();
+      if (!nm) return;
+      out.push(
+        mk(
+          skillId,
+          `len_${idx}_${nm}`,
+          `第${idx + 1}牌·${nm}`,
+          "雷诺曼牌组",
+          100 - idx * 4,
+          `由当前 36 牌无偏洗牌实抽第 ${idx + 1} 张「${nm}」提取。`,
+          `雷诺曼重牌与牌的相邻连读（主词+修饰词），「${nm}」须与邻牌合参具体事件走向。`,
+          [nm]
+        )
+      );
+    });
+  } else if (skillId === "runes" && Array.isArray(ctx?.runes)) {
+    ctx.runes.slice(0, 3).forEach((r: any, idx: number) => {
+      const nm = String(r?.zh || r?.name || "").trim();
+      if (!nm) return;
+      out.push(
+        mk(
+          skillId,
+          `rune_${idx}_${nm}`,
+          `${nm}${r?.reversed ? "（逆位）" : "（正位）"}`,
+          "古弗萨克符文",
+          100 - idx * 4,
+          `由当前 24 枚符文实抽「${nm}${r?.reversed ? "·逆位" : "·正位"}」提取。`,
+          `卢恩符文「${nm}」代表当前能量原型，正逆位区分显化顺畅度与内在功课。`,
+          [nm]
+        )
+      );
+    });
+  } else if (skillId === "geomancy" && ctx?.shield?.judge?.zh) {
+    const judge = String(ctx.shield.judge.zh).split("（")[0];
+    out.push(
+      mk(
+        skillId,
+        `geo_judge_${judge}`,
+        `法官符·${judge}`,
+        "地占盾牌裁决",
+        100,
+        `由四母异或推导四女、四侄、两证人最终生成法官符「${judge}」。`,
+        `地占盾牌以法官符定最终局势裁决，并结合调解人符察后续余波。`,
+        [judge]
+      )
+    );
+  } else if (skillId === "numerology" && ctx?.primary_title) {
+    const pt = String(ctx.primary_title).split(" · ")[0];
+    out.push(
+      mk(
+        skillId,
+        `num_${pt}`,
+        `主命数·${pt}`,
+        "生命灵数核心",
+        100,
+        `由命主公历生日逐位归约实算主命数「${pt}」提取。`,
+        `主命数揭示人生核心课题与天赋主轴，需结合九宫连线与流年个人数参断。`,
+        [pt, "生命灵数"]
+      )
+    );
+  } else if (skillId === "mayan-tzolkin" && ctx?.seal?.name) {
+    const seal = String(ctx.seal.name);
+    out.push(
+      mk(
+        skillId,
+        `mayan_${seal}`,
+        `${ctx?.kin_title || seal}`,
+        "星系印记",
+        100,
+        `由出生公历日期换算 260 Kin 实得图腾「${seal}」提取。`,
+        `玛雅 13 月亮历以太阳图腾与银河调性构成个人能量底色，并联动五大神谕指引方向。`,
+        [seal, ...(ctx?.kin_title ? [String(ctx.kin_title)] : [])]
+      )
+    );
+  } else if (skillId === "human-design" && ctx?.energy_type) {
+    const et = String(ctx.energy_type).split("（")[0];
+    out.push(
+      mk(
+        skillId,
+        `hd_${et}`,
+        `类型·${et}`,
+        "人类图类型与权威",
+        100,
+        `由出生时刻与 88° 设计太阳弧实算能量类型「${et}」提取。`,
+        `人类图以类型策略与内在权威为决策第一准则，减少非自己主题带来的阻力。`,
+        [et, ...(ctx?.authority ? [String(ctx.authority).split("（")[0]] : [])]
+      )
+    );
+  }
+  return out;
+}
+
+function extractKanxiangFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
+  const out: ChartClassicFocus[] = [];
+  const feats: any[] = Array.isArray(ctx?.features) ? ctx.features : [];
+  feats.slice(0, 3).forEach((f, idx) => {
+    const lb = String(f?.label || f?.name || "").trim();
+    if (!lb) return;
+    out.push(
+      mk(
+        skillId,
+        `kx_${idx}_${lb}`,
+        `相理特征·${lb}`,
+        "视觉特征点",
+        96 - idx * 4,
+        `由当前看相视觉标注坐标特征「${lb}」提取。`,
+        `相学贵在神骨气色整体配合，局部特征「${lb}」仅作参考，不可孤立定论。`,
+        [lb, "相法"]
+      )
+    );
+  });
+  return out;
+}
+
+export const CHART_LINK_RULE_REGISTRY: Record<string, FocusExtractor> = {
+  bazi: (id, ctx) => extractBaziFocuses(id, ctx?.bazi),
+  ziwei: (id, ctx) => extractZiweiFocuses(id, ctx?.ziwei),
+  "bazi-ziwei": (id, ctx) => [...extractBaziFocuses(id, ctx?.bazi), ...extractZiweiFocuses(id, ctx?.ziwei)],
+  mingyu: (id, ctx) => [...extractBaziFocuses(id, ctx?.bazi), ...extractZiweiFocuses(id, ctx?.ziwei)],
+  "qizheng-siyu": extractAstroAndQizhengFocuses,
+  "western-astro": extractAstroAndQizhengFocuses,
+  "liuyao-divination": extractLiuyaoFocuses,
+  "dayan-yijing": extractLiuyaoFocuses,
+  "lianshan-yi": extractLiuyaoFocuses,
+  "meihua-yishu": extractMeihuaFocuses,
+  "qimen-forecast": extractQimenFocuses,
+  "liuren-skill": extractGenericDivinationFocuses,
+  "xiaoliuren-divination": extractGenericDivinationFocuses,
+  "taiyi-skill": extractGenericDivinationFocuses,
+  tarot: extractTarotFocuses,
+  "tenpai-kanxiang": extractKanxiangFocuses,
+  jinkoujue: extractNewSystemFocuses,
+  "xuankong-feixing": extractNewSystemFocuses,
+  lingqijing: extractNewSystemFocuses,
+  "heluo-lishu": extractNewSystemFocuses,
+  "xiuyao-hehun": extractNewSystemFocuses,
+  "zeri-huangli": extractNewSystemFocuses,
+  lenormand: extractNewSystemFocuses,
+  runes: extractNewSystemFocuses,
+  geomancy: extractNewSystemFocuses,
+  numerology: extractNewSystemFocuses,
+  "mayan-tzolkin": extractNewSystemFocuses,
+  "human-design": extractNewSystemFocuses,
+  "vedic-calculator": extractVedicFocuses,
+  "vedic-reader": extractVedicFocuses,
+  "vedic-core": extractVedicFocuses,
+  "vedic-career": extractVedicFocuses,
+  "vedic-love": extractVedicFocuses,
+  "vedic-prashna": extractVedicFocuses,
+  "vedic-rectifier": extractVedicFocuses,
+  "vedic-synastry": extractVedicFocuses,
+  "cross-system": (_id, ctx) => {
+    const cards: any[] = Array.isArray(ctx?.evidence_cards) ? ctx.evidence_cards : [];
+    return cards.slice(0, 6).map((c, idx) =>
+      mk(
+        String(c.system_id || "cross-system"),
+        `cross_${idx}_${c.system_id}`,
+        String(c.system_name || c.system_id || `体系${idx + 1}`),
+        "合参分体系",
+        95 - idx * 2,
+        `来自本次多盘合参锁定证据卡「${c.system_name}」，点击将严格检索该子体系原典。`,
+        `多盘合参须先分体系独立取象、各自溯源古籍，再做横向对照与分歧标注。`,
+        [String(c.system_name || "").split("（")[0]]
+      )
+    );
+  },
+};
+
+export function extractChartClassicFocuses(
+  skillId: string,
+  contextJson: Record<string, unknown> | undefined | null
+): ChartClassicFocus[] {
+  if (!contextJson || typeof contextJson !== "object") return [];
+  const fn = CHART_LINK_RULE_REGISTRY[skillId] || extractGenericDivinationFocuses;
+  const list = fn(skillId, contextJson);
+  return list.sort((a, b) => b.priority - a.priority).slice(0, 8);
+}
+
+export async function resolveClassicForFocus(
+  skillId: string,
+  focus: ChartClassicFocus
+): Promise<LinkedClassicResolution> {
+  const effectiveSkillId = focus.skillId || skillId;
+  const dual = await searchDualCitations(effectiveSkillId, focus.searchTerms, { strict: true });
+  const matched = dual.fullBookExcerpts.length > 0 || dual.classics.length > 0;
+  const firstFull = dual.fullBookExcerpts[0];
+
+  return {
+    skillId: effectiveSkillId,
+    title: `${focus.category} · ${focus.label}`,
+    matched,
+    matchReason: focus.reason,
+    structuralInterpretation: focus.interpretation,
+    noMatchNotice: matched
+      ? undefined
+      : "当前本体系古籍库未检索到与该盘面组合直接对应的可靠原典出处；已按严格隔离原则不强行匹配其他体系典籍，亦不编造引文。",
+    classics: dual.classics,
+    fullBookExcerpts: dual.fullBookExcerpts,
+    skillQuotes: dual.skillQuotes,
+    jumpTarget: firstFull
+      ? {
+          bookId: firstFull.bookId,
+          bookTitle: firstFull.bookTitle,
+          chapterTitle: firstFull.chapterTitle,
+          query: firstFull.matchedTerm || focus.searchTerms[0] || focus.label,
+        }
+      : undefined,
+  };
+}
+
+export async function resolveClassicForChartLookup(
+  skillId: string,
+  title: string,
+  terms: string[],
+  contextJson?: Record<string, unknown>
+): Promise<LinkedClassicResolution> {
+  const cleanTerms = Array.from(new Set(terms.map((t) => t.trim()).filter(Boolean)));
+  const focuses = extractChartClassicFocuses(skillId, contextJson);
+  const matchedFocus = focuses.find((f) =>
+    cleanTerms.some((t) => f.label.includes(t) || f.searchTerms.includes(t))
+  );
+
+  const dual = await searchDualCitations(skillId, cleanTerms, { strict: true });
+  const matched = dual.fullBookExcerpts.length > 0 || dual.classics.length > 0;
+  const firstFull = dual.fullBookExcerpts[0];
+
+  return {
+    skillId,
+    title,
+    matched,
+    matchReason:
+      matchedFocus?.reason ||
+      `由当前盘面点击要素「${title}」（检索词：${cleanTerms.slice(0, 4).join("、") || title}）严格限定本体系书库联动命中。`,
+    structuralInterpretation:
+      matchedFocus?.interpretation ||
+      `以上为当前盘面「${title}」的结构定位；下方古籍引文均来自本体系真实典籍原文，解读与引文严格分离。`,
+    noMatchNotice: matched
+      ? undefined
+      : "当前本体系古籍库未检索到与该盘面要素直接对应的可靠原典出处；已按严格隔离原则不强行匹配其他体系典籍，亦不编造引文。",
+    classics: dual.classics,
+    fullBookExcerpts: dual.fullBookExcerpts,
+    skillQuotes: dual.skillQuotes,
+    jumpTarget: firstFull
+      ? {
+          bookId: firstFull.bookId,
+          bookTitle: firstFull.bookTitle,
+          chapterTitle: firstFull.chapterTitle,
+          query: firstFull.matchedTerm || cleanTerms[0] || title,
+        }
+      : undefined,
+  };
+}

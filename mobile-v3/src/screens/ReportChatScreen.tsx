@@ -1,0 +1,1524 @@
+import { SheetGrip } from "../components/SheetGrip";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import {
+  AlertCircle,
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  Copy,
+  Download,
+  Loader2,
+  Plus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Trash2,
+  X,
+  ZoomIn,
+} from "lucide-react";
+import { DailyTransitBar, type TransitScope } from "../components/DailyTransitBar";
+import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
+import { PromptExportSheet, type PromptDraftState } from "../components/PromptExportSheet";
+import { AstroChartView } from "../components/charts/AstroChartView";
+import { BaziChartView } from "../components/charts/BaziChartView";
+import { LiuyaoChartView } from "../components/charts/LiuyaoChartView";
+import { NEW_SYSTEM_IDS, NewSystemChartView } from "../components/charts/NewSystemChartView";
+import { QimenGridView } from "../components/charts/QimenGridView";
+import { QizhengChartView } from "../components/charts/QizhengChartView";
+import { VedicChartView } from "../components/charts/VedicChartView";
+import { ZiweiChartView } from "../components/charts/ZiweiChartView";
+import {
+  extractChartClassicFocuses,
+  resolveClassicForChartLookup,
+  resolveClassicForFocus,
+  type ChartClassicFocus,
+  type ClassicJumpTarget,
+} from "../services/chartClassicLinker";
+import {
+  extractChartTerms,
+  lookupCitation,
+  searchDualCitations,
+  type ClassicEntry,
+  type FullBookExcerpt,
+  type KnowledgeEntry,
+} from "../services/knowledgeIndex";
+import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
+import { buildOneClickSummaryCopy } from "../services/promptBuilder";
+import type { ChatMessage, PromptAttachedItem, ReportSession, ToneMode } from "../types";
+import { useBackHandler } from "../utils/backHandler";
+import { getDeviceToday, subscribeDeviceDateChange } from "../utils/dateTime";
+
+interface Props {
+  session: ReportSession;
+  onUpdateSession: (next: ReportSession) => void;
+  onBack: () => void;
+  onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void, jumpTarget?: ClassicJumpTarget) => void;
+}
+
+const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
+
+const NATAL_SKILLS = new Set([
+  "bazi",
+  "ziwei",
+  "bazi-ziwei",
+  "western-astro",
+  "qizheng-siyu",
+  "cross-system",
+  "mingyu",
+]);
+
+function defaultTransitScopeFor(skillId: string): TransitScope {
+  return NATAL_SKILLS.has(skillId) || skillId.startsWith("vedic") ? "single_day" : "natal_only";
+}
+
+interface ReportViewSnapshot {
+  page: number;
+  scale: number;
+  chartTab: "bazi" | "ziwei";
+  transitDate: string;
+  transitScope: TransitScope;
+  input: string;
+  tone: ToneMode;
+  showRaw: boolean;
+  scrollTops: [number, number, number, number];
+  promptDraft?: PromptDraftState;
+  attachedItems?: PromptAttachedItem[];
+}
+
+const reportViewStateCache = new Map<string, ReportViewSnapshot>();
+
+function setCachedViewState(id: string, snap: ReportViewSnapshot) {
+  if (reportViewStateCache.has(id)) {
+    reportViewStateCache.delete(id);
+  }
+  reportViewStateCache.set(id, snap);
+  if (reportViewStateCache.size > 24) {
+    const oldest = reportViewStateCache.keys().next().value;
+    if (oldest) reportViewStateCache.delete(oldest);
+  }
+}
+
+export const ReportChatScreen: React.FC<Props> = ({
+  session,
+  onUpdateSession,
+  onBack,
+  onOpenClassicsReader,
+}) => {
+  const initialSnap = reportViewStateCache.get(session.id);
+  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(initialSnap?.attachedItems ?? []);
+  const attachedIdSet = useMemo(() => new Set(attachedItems.map((i) => i.id)), [attachedItems]);
+  const quickChartFactors = useMemo(() => {
+    const terms = extractChartTerms(session.skillId, session.contextJson);
+    return terms.slice(0, 10).map((t) => ({
+      id: `factor_${session.skillId}_${t}`,
+      kind: "chart_factor" as const,
+      label: t,
+      detail: `${session.skillName}盘面要素「${t}」`,
+      moduleId: session.skillId,
+    }));
+  }, [session.skillId, session.skillName, session.contextJson]);
+
+  const toggleAttachedItem = (item: PromptAttachedItem) => {
+    setAttachedItems((prev) =>
+      prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [...prev, item]
+    );
+  };
+  const addAttachedItem = (item: PromptAttachedItem) => {
+    setAttachedItems((prev) => (prev.some((x) => x.id === item.id) ? prev : [...prev, item]));
+  };
+  const removeAttachedItem = (id: string) => {
+    setAttachedItems((prev) => prev.filter((x) => x.id !== id));
+  };
+
+  const [showRaw, setShowRaw] = useState(initialSnap?.showRaw ?? false);
+  const [chartTab, setChartTab] = useState<"bazi" | "ziwei">(initialSnap?.chartTab ?? "bazi");
+  const [zoomImg, setZoomImg] = useState<string | null>(null);
+  const [input, setInput] = useState(initialSnap?.input ?? "");
+  const [tone, setTone] = useState<ToneMode>(initialSnap?.tone ?? session.tone);
+  const [sending, setSending] = useState(false);
+  const [interpreting, setInterpreting] = useState(false);
+  const [pendingFollowup, setPendingFollowup] = useState<string | null>(null);
+  const [errState, setErrState] = useState<{
+    source: "interpret" | "followup";
+    message: string;
+    retryMessage?: string;
+  } | null>(null);
+  const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
+
+  const [page, setPage] = useState<number>(initialSnap?.page ?? (session.aiInterpreted ? 2 : 0));
+  const [tabDir, setTabDir] = useState<"none" | "next" | "prev">("none");
+  const [full, setFull] = useState(false);
+  const [details, setDetails] = useState<Record<string, string> | null>(null);
+  const [scale, setScale] = useState<number>(initialSnap?.scale ?? 1);
+  const [transitDate, setTransitDate] = useState<string>(
+    () => initialSnap?.transitDate ?? session.analysisDate ?? getDeviceToday()
+  );
+  const manualTransitDateRef = useRef<boolean>(Boolean(initialSnap?.transitDate || session.analysisDate));
+  const [transitScope, setTransitScope] = useState<TransitScope>(
+    () => initialSnap?.transitScope ?? session.analysisScope ?? defaultTransitScopeFor(session.skillId)
+  );
+
+  const viewport = useRef<HTMLDivElement>(null);
+  const pane1WrapRef = useRef<HTMLElement>(null);
+  const pane2ScrollRef = useRef<HTMLDivElement>(null);
+  const pane3ScrollRef = useRef<HTMLDivElement>(null);
+  const scrollTopsRef = useRef<[number, number, number, number]>(
+    initialSnap?.scrollTops ? [...initialSnap.scrollTops] : [0, 0, 0, 0]
+  );
+  const promptDraftRef = useRef<PromptDraftState | undefined>(initialSnap?.promptDraft);
+
+  const mountedRef = useRef(true);
+  const sessionIdRef = useRef(session.id);
+  const prevSessionIdRef = useRef(session.id);
+  const aiReqSeqRef = useRef(0);
+  const lookupSeqRef = useRef(0);
+  const copyTimerRef = useRef<number | null>(null);
+  const requestLockRef = useRef(false);
+  const isComposingRef = useRef(false);
+  const pinchingRef = useRef(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  const isBusy = interpreting || sending;
+  sessionIdRef.current = session.id;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const persistSnapshot = (overrides?: Partial<ReportViewSnapshot>) => {
+    setCachedViewState(sessionIdRef.current, {
+      page,
+      scale,
+      chartTab,
+      transitDate,
+      transitScope,
+      input,
+      tone,
+      showRaw,
+      scrollTops: [...scrollTopsRef.current] as [number, number, number, number],
+      promptDraft: promptDraftRef.current,
+      attachedItems,
+      ...overrides,
+    });
+  };
+
+  useEffect(() => {
+    persistSnapshot();
+  }, [session.id, page, scale, chartTab, transitDate, transitScope, input, tone, showRaw, attachedItems]);
+
+  useEffect(() => {
+    setLocalImages(session.imagesBase64);
+    if (prevSessionIdRef.current !== session.id) {
+      prevSessionIdRef.current = session.id;
+      const snap = reportViewStateCache.get(session.id);
+      setPage(snap?.page ?? (session.aiInterpreted ? 2 : 0));
+      setTabDir("none");
+      setScale(snap?.scale ?? 1);
+      setChartTab(snap?.chartTab ?? "bazi");
+      setTransitDate(snap?.transitDate ?? session.analysisDate ?? getDeviceToday());
+      manualTransitDateRef.current = Boolean(snap?.transitDate || session.analysisDate);
+      setTransitScope(snap?.transitScope ?? session.analysisScope ?? defaultTransitScopeFor(session.skillId));
+      setInput(snap?.input ?? "");
+      setTone(snap?.tone ?? session.tone);
+      setShowRaw(snap?.showRaw ?? false);
+      scrollTopsRef.current = snap?.scrollTops ? [...snap.scrollTops] : [0, 0, 0, 0];
+      promptDraftRef.current = snap?.promptDraft;
+      setAttachedItems(snap?.attachedItems ?? []);
+      setFlippedCards({});
+      setErrState(null);
+      setPendingFollowup(null);
+      setFull(false);
+      setDetails(null);
+    }
+  }, [session.id, session.imagesBase64, session.tone, session.aiInterpreted, session.skillId]);
+
+  useLayoutEffect(() => {
+    const [s0, s1, s2, s3] = scrollTopsRef.current;
+    if (viewport.current) viewport.current.scrollTop = s0;
+    const p1 = pane1WrapRef.current?.querySelector(".report-scroll");
+    if (p1) p1.scrollTop = s1;
+    if (pane2ScrollRef.current) pane2ScrollRef.current.scrollTop = s2;
+    if (pane3ScrollRef.current) pane3ScrollRef.current.scrollTop = s3;
+  }, [session.id]);
+
+  useEffect(() => {
+    return subscribeDeviceDateChange((nextDate) => {
+      if (!manualTransitDateRef.current) {
+        setTransitDate(nextDate);
+      }
+    });
+  }, []);
+
+  const switchPage = (nextPage: number) => {
+    const clamped = Math.max(0, Math.min(3, nextPage));
+    if (clamped === page) return;
+    setTabDir(clamped > page ? "next" : "prev");
+    setPage(clamped);
+  };
+
+  const zoom = (n: number) => setScale(Math.round(Math.min(3, Math.max(1, n)) * 100) / 100);
+
+  const startSwipe = (e: React.TouchEvent) => {
+    swipe.current = null;
+    if (full || e.touches.length !== 1 || pinchingRef.current) return;
+    if (page === 0 && scale > 1.01) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    let el = e.target as HTMLElement | null;
+    if (x < 24 || x > window.innerWidth - 24) return;
+    if (!el || el.closest("input,textarea,select,pre,svg,table,[data-no-swipe]")) return;
+    while (el && el !== e.currentTarget) {
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+        return;
+      }
+      el = el.parentElement;
+    }
+    swipe.current = { x, y };
+  };
+
+  const endSwipe = (e: React.TouchEvent) => {
+    const from = swipe.current;
+    swipe.current = null;
+    if (!from || e.touches.length || pinchingRef.current || window.getSelection()?.toString()) return;
+    const dx = e.changedTouches[0].clientX - from.x;
+    const dy = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(dx) > Math.max(55, Math.abs(dy) * 1.6)) {
+      switchPage(page - Math.sign(dx));
+    }
+  };
+
+  useEffect(() => {
+    const box = viewport.current;
+    if (!box) return;
+    let initial = 0;
+    const distance = (e: TouchEvent) =>
+      Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const start = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinchingRef.current = true;
+        swipe.current = null;
+        initial = distance(e) / Number(box.dataset.scale || "1");
+      }
+    };
+    const move = (e: TouchEvent) => {
+      if (initial && e.touches.length === 2) {
+        e.preventDefault();
+        zoom(distance(e) / initial);
+      }
+    };
+    const end = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        initial = 0;
+        if (e.touches.length === 0) {
+          pinchingRef.current = false;
+        }
+      }
+    };
+    box.addEventListener("touchstart", start, { passive: true });
+    box.addEventListener("touchmove", move, { passive: false });
+    box.addEventListener("touchend", end, { passive: true });
+    box.addEventListener("touchcancel", end, { passive: true });
+    return () => {
+      box.removeEventListener("touchstart", start);
+      box.removeEventListener("touchmove", move);
+      box.removeEventListener("touchend", end);
+      box.removeEventListener("touchcancel", end);
+    };
+  }, []);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
+  const [citationModal, setCitationModal] = useState<{
+    title: string;
+    classics: ClassicEntry[];
+    skillQuotes: KnowledgeEntry[];
+    fullBookExcerpts: FullBookExcerpt[];
+    initialTab?: "fulltext" | "classics" | "quotes";
+    matchReason?: string;
+    structuralInterpretation?: string;
+    noMatchNotice?: string;
+    jumpTarget?: ClassicJumpTarget;
+  } | null>(null);
+  const [liveCitations, setLiveCitations] = useState<{
+    classics: ClassicEntry[];
+    fullBookExcerpts: FullBookExcerpt[];
+    skillQuotes: KnowledgeEntry[];
+  }>({ classics: [], fullBookExcerpts: [], skillQuotes: [] });
+
+  const chartFocuses = useMemo(
+    () => extractChartClassicFocuses(session.skillId, session.contextJson),
+    [session.skillId, session.contextJson]
+  );
+
+  // Real-time live lookup against strictly same-system full-text books + classics
+  useEffect(() => {
+    let active = true;
+    const focusTerms = chartFocuses.flatMap((f) => f.searchTerms).slice(0, 10);
+    const terms = focusTerms.length > 0 ? focusTerms : extractChartTerms(session.skillId, session.contextJson);
+    searchDualCitations(session.skillId, terms, { strict: true }).then((res) => {
+      if (!active) return;
+      setLiveCitations(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [session.id, session.skillId, session.contextJson, chartFocuses]);
+
+  // Android back button closes overlays inside ReportChatScreen before leaving screen
+  useBackHandler(full, () => setFull(false));
+  useBackHandler(Boolean(details), () => setDetails(null));
+  useBackHandler(Boolean(citationModal), () => setCitationModal(null));
+  useBackHandler(Boolean(zoomImg), () => setZoomImg(null));
+
+  // Extract unique [古籍: ...] & [知识库: ...] tags from AI reading
+  const extractedCitations = useMemo(() => {
+    const found: Array<{ kind: string; label: string }> = [];
+    const seen = new Set<string>();
+    const allText = [session.readingMarkdown, ...session.history.map((h) => h.content)].join("\n");
+    let m: RegExpExecArray | null;
+    CITATION_REGEX.lastIndex = 0;
+    while ((m = CITATION_REGEX.exec(allText)) !== null) {
+      const kind = m[1].trim();
+      const label = m[2].trim();
+      const key = `${kind}:${label}`;
+      if (label && !seen.has(key)) {
+        seen.add(key);
+        found.push({ kind, label });
+      }
+    }
+    return found.slice(0, 12);
+  }, [session.readingMarkdown, session.history]);
+
+  const handleLookupTerms = async (title: string, terms: string[]) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const res = await resolveClassicForChartLookup(session.skillId, title, terms, session.contextJson);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: res.title,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+      matchReason: res.matchReason,
+      structuralInterpretation: res.structuralInterpretation,
+      noMatchNotice: res.noMatchNotice,
+      jumpTarget: res.jumpTarget,
+    });
+  };
+
+  const handleOpenFocusClassic = async (focus: ChartClassicFocus) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const res = await resolveClassicForFocus(session.skillId, focus);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: res.title,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+      matchReason: res.matchReason,
+      structuralInterpretation: res.structuralInterpretation,
+      noMatchNotice: res.noMatchNotice,
+      jumpTarget: res.jumpTarget,
+    });
+  };
+
+  const handleLookupCitationTag = async (kind: string, label: string) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const res = await lookupCitation(label, session.skillId);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: `${kind} · ${label}`,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+      initialTab: kind === "知识库" ? "quotes" : res.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
+    });
+  };
+
+  const handleOpenChartKnowledge = async () => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const terms = extractChartTerms(session.skillId, session.contextJson);
+    const res = await searchDualCitations(session.skillId, terms);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: `${session.skillName} · 全本古籍与典籍出处`,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+    });
+  };
+
+  const handleCopyCoreSummary = async () => {
+    const targetSessionId = session.id;
+    const text = await buildOneClickSummaryCopy({
+      skillId: session.skillId,
+      skillName: session.skillName,
+      question: session.question,
+      contextJson: session.contextJson,
+      readingMarkdown: session.readingMarkdown,
+      history: session.history,
+      transitDate,
+    });
+    if (!mountedRef.current || sessionIdRef.current !== targetSessionId) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (!mountedRef.current) return;
+    setCopiedSummary(true);
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      if (mountedRef.current) setCopiedSummary(false);
+    }, 2000);
+  };
+
+  const handleDownloadImage = (b64: string, idx: number) => {
+    const a = document.createElement("a");
+    a.href = `data:image/jpeg;base64,${b64}`;
+    a.download = `shushu_${session.skillId}_${idx + 1}.jpg`;
+    a.click();
+  };
+
+  const handleClearPhotos = () => {
+    setLocalImages([]);
+    onUpdateSession({ ...session, imagesBase64: [] });
+  };
+
+  const handleOneClickAiInterpret = async (customEditedPrompt?: string) => {
+    if (requestLockRef.current || interpreting || sending) return;
+    const seq = ++aiReqSeqRef.current;
+    const targetSession = session;
+    const targetTone = tone;
+    requestLockRef.current = true;
+    setErrState(null);
+    setInterpreting(true);
+    try {
+      const md = await interpretChartOrCastDirect({
+        skillId: targetSession.skillId,
+        skillName: targetSession.skillName,
+        question: targetSession.question,
+        contextJson: targetSession.contextJson,
+        tone: targetTone,
+        transitDate,
+        transitScope,
+        attachedItems,
+        customEditedPrompt,
+      });
+      // App.tsx 已安全保护：历史记录始终持久化，仅当仍停留在同一报告时刷新前台视图
+      onUpdateSession({
+        ...targetSession,
+        tone: targetTone,
+        analysisDate: transitDate,
+        analysisScope: transitScope,
+        readingMarkdown: md,
+        aiInterpreted: true,
+      });
+    } catch (e) {
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id) {
+        setErrState({
+          source: "interpret",
+          message: (e as Error).message || "AI 解读请求失败，请检查网络或 API 设置。",
+        });
+      }
+    } finally {
+      if (aiReqSeqRef.current === seq) {
+        requestLockRef.current = false;
+      }
+      if (mountedRef.current && aiReqSeqRef.current === seq) {
+        setInterpreting(false);
+      }
+    }
+  };
+
+  const handleSend = async (overrideMsg?: string) => {
+    const isRetry = typeof overrideMsg === "string";
+    const msg = (isRetry ? overrideMsg : input).trim();
+    if (!msg || requestLockRef.current || sending || interpreting) return;
+    const seq = ++aiReqSeqRef.current;
+    const targetSession = session;
+    const targetTone = tone;
+    requestLockRef.current = true;
+    setErrState(null);
+    setSending(true);
+    setPendingFollowup(msg);
+    const optimisticHistory: ChatMessage[] = [...targetSession.history, { role: "user", content: msg }];
+    if (!isRetry) {
+      setInput("");
+    }
+    try {
+      const reply = await sendFollowupDirect({
+        skillId: targetSession.skillId,
+        contextJson: targetSession.contextJson,
+        history: targetSession.history,
+        message: msg,
+        tone: targetTone,
+        originalQuestion: targetSession.question,
+        readingSummary: targetSession.readingMarkdown,
+        transitDate,
+        transitScope,
+      });
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id && isRetry) {
+        setInput((old) => (old.trim() === msg ? "" : old));
+      }
+      onUpdateSession({
+        ...targetSession,
+        history: [...optimisticHistory, { role: "assistant", content: reply }],
+      });
+    } catch (e) {
+      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id) {
+        setErrState({
+          source: "followup",
+          message: (e as Error).message || "追问发送失败，请检查网络或 API 设置。",
+          retryMessage: msg,
+        });
+        if (!isRetry) {
+          // 仅当用户尚未输入新草稿时才回填原内容，避免覆盖用户新草稿
+          setInput((current) => (current.trim().length > 0 ? current : msg));
+        }
+      }
+    } finally {
+      if (aiReqSeqRef.current === seq) {
+        requestLockRef.current = false;
+      }
+      if (mountedRef.current && aiReqSeqRef.current === seq) {
+        setPendingFollowup(null);
+        setSending(false);
+      }
+    }
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    // 防止中文/日文等输入法在候选词组合阶段按回车误发送
+    if (e.nativeEvent.isComposing || isComposingRef.current || e.keyCode === 229) return;
+    e.preventDefault();
+    if (!isBusy && input.trim()) {
+      void handleSend();
+    }
+  };
+
+  const cycleTone = () => {
+    const order: ToneMode[] = ["balanced", "brutal_honest", "academic_cited"];
+    const next = order[(order.indexOf(tone) + 1) % order.length];
+    setTone(next);
+  };
+
+  const toneLabel =
+    tone === "brutal_honest" ? "挑短板模式" : tone === "academic_cited" ? "学术溯源" : "平衡客观";
+
+  return (
+
+    <div className={"report-shell"+(full?" immersive":"")}>
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="返回上一页"
+            className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-ink shrink-0 hover:border-gold/50 btn-press"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="font-cn-serif text-sm sm:text-base font-bold text-ink truncate tracking-wide">
+              {session.skillName}
+            </h1>
+            {session.question !== session.skillName && <p className="text-xs text-inkMuted truncate mt-0.5">{session.question}</p>}
+          </div>
+        </div>
+          <button
+            type="button"
+            onClick={handleCopyCoreSummary}
+            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
+          >
+            {copiedSummary ? (
+              <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
+            ) : (
+              <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+            )}
+            <span className="truncate">{copiedSummary ? "已复制" : "复制摘要"}</span>
+          </button>
+
+      </header>
+      <nav className="report-tabs" role="tablist" aria-label="报告分栏">
+        {(
+          [
+            { name: "命盘", badge: 0 },
+            { name: "提示词", badge: 0 },
+            { name: "AI 解读", badge: Math.floor(session.history.length / 2) },
+            { name: "古籍", badge: liveCitations.fullBookExcerpts.length + liveCitations.classics.length },
+          ] as const
+        ).map((tab, i) => (
+          <button key={tab.name} type="button" role="tab" aria-selected={page === i} onClick={() => switchPage(i)}>
+            <span>{tab.name}</span>
+            {tab.badge > 0 && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gold/15 text-gold font-semibold leading-none">
+                {tab.badge > 99 ? "99+" : tab.badge}
+              </span>
+            )}
+          </button>
+        ))}
+        <i style={{ transform: `translateX(${page * 100}%)` }} />
+      </nav>
+      <div
+        className="report-pages"
+        data-dir={tabDir}
+        onTouchStart={startSwipe}
+        onTouchEnd={endSwipe}
+        onTouchCancel={() => {
+          swipe.current = null;
+        }}
+      >
+      <section role="tabpanel" hidden={page !== 0}>
+        <div className="chart-tools">
+          <button type="button" onClick={() => setFull(!full)}>
+            {full ? "退出全屏" : "全屏"}
+          </button>
+          <button type="button" aria-label="缩小" disabled={scale <= 1} onClick={() => zoom(scale - 0.25)}>
+            −
+          </button>
+          <button type="button" aria-label="还原比例" onClick={() => zoom(1)}>
+            {Math.round(scale * 100)}%
+          </button>
+          <button type="button" aria-label="放大" disabled={scale >= 3} onClick={() => zoom(scale + 0.25)}>
+            ＋
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setDetails({
+                模块: session.skillName,
+                问题: session.question,
+                时间: new Date(session.createdAt).toLocaleString("zh-CN"),
+                流运日期: transitDate,
+              })
+            }
+          >
+            详情
+          </button>
+        </div>
+        <div
+          className="report-scroll"
+          ref={viewport}
+          data-scale={scale}
+          onScroll={(e) => {
+            scrollTopsRef.current[0] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <div className="space-y-4" style={{ zoom: scale }}>
+            <div className="chart-stage space-y-4">
+        {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
+        <DailyTransitBar
+          dateStr={transitDate}
+          scope={transitScope}
+          onChangeDate={(nextDate) => {
+            manualTransitDateRef.current = true;
+            setTransitDate(nextDate);
+            onUpdateSession({ ...session, analysisDate: nextDate, analysisScope: transitScope });
+          }}
+          onChangeScope={(nextScope) => {
+            setTransitScope(nextScope);
+            onUpdateSession({ ...session, analysisDate: transitDate, analysisScope: nextScope });
+          }}
+        />
+
+        {/* Vedic North / South Indian Chart */}
+        {session.skillId.startsWith("vedic") && Boolean((session.contextJson as any)?.chart_a) && (
+          <VedicChartView chart={(session.contextJson as any).chart_a} onLookup={handleLookupTerms} />
+        )}
+
+        {/* Qizheng Siyu Concentric Chart (果老星宗) */}
+        {session.skillId === "qizheng-siyu" && Boolean((session.contextJson as any)?.eleven_bodies) && (
+          <QizhengChartView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
+
+        {/* Western Astro Circular Chart (测测风格) */}
+        {session.skillId === "western-astro" && Boolean((session.contextJson as any)?.natal_planets) && (
+          <AstroChartView data={session.contextJson} transitDate={transitDate} onLookup={handleLookupTerms} />
+        )}
+
+        {/* Standalone Bazi Chart */}
+        {session.skillId === "bazi" && Boolean((session.contextJson as any)?.bazi) && (
+          <BaziChartView onPillar={setDetails}
+            tstInfo={(session.contextJson as any).true_solar_time_info}
+            bazi={(session.contextJson as any).bazi}
+            transitDate={transitDate}
+            onLookup={handleLookupTerms}
+          />
+        )}
+
+        {/* Standalone Ziwei 4x4 Chart */}
+        {session.skillId === "ziwei" && Boolean((session.contextJson as any)?.ziwei) && (
+          <ZiweiChartView
+            ziwei={(session.contextJson as any).ziwei}
+            tstInfo={(session.contextJson as any).true_solar_time_info}
+            onLookup={handleLookupTerms}
+          />
+        )}
+
+        {/* Visual Professional Charts (Combined Legacy / Mingyu) */}
+        {(session.skillId === "bazi-ziwei" || session.skillId === "mingyu") &&
+          Boolean((session.contextJson as any)?.bazi) &&
+          Boolean((session.contextJson as any)?.ziwei) && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setChartTab("bazi")}
+                  className={`py-2 rounded-xl text-xs font-semibold border btn-press ${
+                    chartTab === "bazi"
+                      ? "bg-gold text-btnInk border-gold shadow-sm"
+                      : "bg-panel text-inkMuted border-line"
+                  }`}
+                >
+                  问真八字专业细盘
+                </button>
+                <button
+                  onClick={() => setChartTab("ziwei")}
+                  className={`py-2 rounded-xl text-xs font-semibold border btn-press ${
+                    chartTab === "ziwei"
+                      ? "bg-gold text-btnInk border-gold shadow-sm"
+                      : "bg-panel text-inkMuted border-line"
+                  }`}
+                >
+                  吉真紫微 4×4 方盘
+                </button>
+              </div>
+              <div key={chartTab} className="animate-fade-up">
+                {chartTab === "bazi" ? (
+                  <BaziChartView onPillar={setDetails}
+                    tstInfo={(session.contextJson as any).true_solar_time_info}
+                    bazi={(session.contextJson as any).bazi}
+                    transitDate={transitDate}
+                    onLookup={handleLookupTerms}
+                  />
+                ) : (
+                  <ZiweiChartView
+                    ziwei={(session.contextJson as any).ziwei}
+                    tstInfo={(session.contextJson as any).true_solar_time_info}
+                    onLookup={handleLookupTerms}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+        {session.skillId === "qimen-forecast" && Boolean((session.contextJson as any)?.palaces) && (
+          <QimenGridView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
+
+        {session.skillId === "liuyao-divination" && Boolean((session.contextJson as any)?.yao_rows) && (
+          <LiuyaoChartView data={session.contextJson} onLookup={handleLookupTerms} />
+        )}
+
+        {NEW_SYSTEM_IDS.has(session.skillId) && (
+          <NewSystemChartView
+            skillId={session.skillId}
+            data={session.contextJson}
+            onLookup={handleLookupTerms}
+          />
+        )}
+
+        {/* V3: 本盘重点结构可点关键字（与本体系古籍直接联动） */}
+        {chartFocuses.length > 0 && (
+          <section
+            aria-label="本盘重点结构与古籍联动"
+            className="rounded-2xl bg-panel border border-gold/30 p-3.5 space-y-2.5 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-gold">
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>本盘重点结构 · 点选查本体系古籍</span>
+              </div>
+              <span className="text-[11px] text-inkMuted">按盘面结构动态排序</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {chartFocuses.map((focus) => (
+                <button
+                  key={focus.id}
+                  type="button"
+                  onClick={() => void handleOpenFocusClassic(focus)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-obsidian border border-line hover:border-gold text-xs text-ink btn-press"
+                >
+                  <span className="text-[10px] text-gold font-medium">{focus.category}</span>
+                  <span className="font-medium">{focus.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {localImages.length > 0 && (
+          <div className="space-y-3">
+            {localImages.map((b64, idx) => (
+              <div key={idx} className="rounded-2xl bg-panel border border-line overflow-hidden">
+                <div className="relative cursor-zoom-in" onClick={() => setZoomImg(b64)}>
+                  <img src={`data:image/jpeg;base64,${b64}`} alt={`结果图 ${idx + 1}`} className="w-full h-auto block" />
+                  <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-xs text-white">
+                    <ZoomIn className="w-3.5 h-3.5 text-[#d4b483]" />
+                    点击放大
+                  </div>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2 border-t border-line text-xs">
+                  <button onClick={() => handleDownloadImage(b64, idx)} className="flex items-center gap-1 text-gold hover:underline">
+                    <Download className="w-3.5 h-3.5" />
+                    保存图片
+                  </button>
+                  {session.isPrivatePhoto && (
+                    <button onClick={handleClearPhotos} className="flex items-center gap-1 text-[#c83e37]">
+                      <Trash2 className="w-3.5 h-3.5" />
+                      阅后清除标注图
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Tarot interactive 3D flip cards + live offline card artwork */}
+        {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (
+          <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-medium text-gold">单牌原图与 3D 翻面（轻点翻转，再点查《塔罗图钥》）</div>
+              {(session.contextJson as any)?.seed && (
+                <span className="text-[10px] font-mono text-inkMuted">
+                  #{String((session.contextJson as any).seed).slice(0, 6)}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {((session.contextJson as any).cards as any[]).map((c, idx) => {
+                const flipped = Boolean(flippedCards[idx]);
+                const imgSrc = c.image_url || (c.id ? `./tarot/${c.id}.webp` : "");
+                const isReversed = c.rotation_degrees === 180 || c.orientation === "逆位";
+                return (
+                  <div key={`${session.id}_${c.id || idx}_${idx}`} className="tarot-3d-scene h-64">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                        if (flipped) {
+                          handleLookupTerms(`单牌典籍 · ${c.name_zh || c.card}（${c.orientation || "正位"}）`, [
+                            c.name_zh || c.card || "",
+                            c.orientation || "",
+                            "塔罗",
+                          ]);
+                        }
+                      }}
+                      className={`relative w-full h-full tarot-3d-card ${flipped ? "is-flipped" : ""}`}
+                    >
+                      <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2 flex flex-col justify-between text-left shadow-sm overflow-hidden">
+                        <div className="text-[10px] text-gold font-medium truncate">
+                          {idx + 1}. {c.position || "指引位"}
+                        </div>
+                        <div className="relative flex-1 my-1.5 rounded-lg overflow-hidden bg-[#121420] border border-gold/25 flex items-center justify-center">
+                          {imgSrc ? (
+                            <img
+                              src={imgSrc}
+                              alt={c.name_zh || c.card}
+                              className={`w-full h-full object-contain ${isReversed ? "rotate-180" : ""}`}
+                            />
+                          ) : (
+                            <span className="text-xs font-bold text-gold">{c.name_zh || c.card}</span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className="font-bold text-ink truncate">{c.name_zh || c.card}</span>
+                          <span className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}>
+                            {c.orientation || "正位"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-3 flex flex-col items-center justify-center text-center shadow-md">
+                        <span className="text-[#d4b483] text-lg">✦</span>
+                        <span className="text-xs font-semibold text-[#ede9e0] mt-1.5">
+                          {c.name_zh || c.card}（{c.orientation || "正位"}）
+                        </span>
+                        <span className="text-[10px] text-[#b4adc8] mt-1">{c.position || "指引位"}</span>
+                        <span className="text-[10px] text-[#d4b483] mt-2 px-2 py-0.5 rounded-full border border-[#d4b483]/40">
+                          再点查《塔罗图钥》
+                        </span>
+                      </div>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {session.features && session.features.length > 0 && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
+            <div className="text-xs font-medium text-gold">部位特征定位明细</div>
+            {session.features.map((f, i) => (
+              <div key={i} className="text-xs bg-obsidian rounded-xl p-2.5 border border-line">
+                <span className="font-semibold text-gold mr-2">
+                  {i + 1}. {f.label}
+                </span>
+                <span className="text-inkMuted">{f.detail}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+
+            </div>
+          {quickChartFactors.length > 0 && (
+            <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-gold">点选盘面重点加入提示词（已选 {attachedItems.length} 项）</span>
+                {attachedItems.length > 0 && (
+                  <button type="button" onClick={() => switchPage(1)} className="text-gold underline">
+                    去提示词查看
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {quickChartFactors.map((f) => {
+                  const active = attachedIdSet.has(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => toggleAttachedItem(f)}
+                      className={`min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs border btn-press ${
+                        active
+                          ? "border-gold bg-gold/15 text-gold font-semibold"
+                          : "border-line bg-obsidian text-inkMuted hover:text-ink"
+                      }`}
+                    >
+                      {active ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                      <span>{f.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {!session.aiInterpreted && (
+            <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body shadow-sm">
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+            </article>
+          )}
+          </div>
+        </div>
+        {!full && (
+          <div className="report-dock">
+            <button type="button" className="bg-gold text-btnInk" onClick={() => switchPage(1)}>
+              生成 AI 提示词
+            </button>
+            <button type="button" className="border border-line text-ink" onClick={() => switchPage(2)}>
+              AI 解读
+            </button>
+          </div>
+        )}
+      </section>
+      <section
+        role="tabpanel"
+        hidden={page !== 1}
+        ref={pane1WrapRef}
+        onScrollCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.classList?.contains("report-scroll")) {
+            scrollTopsRef.current[1] = target.scrollTop;
+            persistSnapshot();
+          }
+        }}
+      >
+        <PromptExportSheet
+          key={session.id}
+          skillId={session.skillId}
+          skillName={session.skillName}
+          defaultQuestion={session.question}
+          defaultTone={tone}
+          contextJson={session.contextJson}
+          transitDate={transitDate}
+          transitScope={transitScope}
+          initialState={promptDraftRef.current}
+          onStateChange={(st) => {
+            promptDraftRef.current = st;
+            persistSnapshot({ promptDraft: st });
+          }}
+          attachedItems={attachedItems}
+          onRemoveAttachedItem={removeAttachedItem}
+          onSendPromptToAi={(edited) => {
+            switchPage(2);
+            void handleOneClickAiInterpret(edited);
+          }}
+        />
+      </section>
+      <section role="tabpanel" hidden={page !== 2}>
+        <div
+          className="report-scroll space-y-4"
+          ref={pane2ScrollRef}
+          onScroll={(e) => {
+            scrollTopsRef.current[2] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => void handleOneClickAiInterpret()}
+            disabled={isBusy}
+            className="w-full min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-base disabled:opacity-60 shadow-sm btn-press"
+          >
+            {interpreting ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+            ) : (
+              <Sparkles className="w-4 h-4 shrink-0" />
+            )}
+            <span className="truncate">
+              {interpreting
+                ? "解读中..."
+                : sending
+                ? "追问中..."
+                : session.aiInterpreted
+                ? "重新生成 AI 深度解读"
+                : "AI 深度解读"}
+            </span>
+          </button>
+        {interpreting && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-2xl bg-panel border border-gold/40 p-4 space-y-3 shadow-sm animate-fade-up"
+          >
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-gold">
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>正在结合本盘数据与古籍出处生成 AI 深度解读，请稍候…</span>
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 rounded-full bg-panelLight animate-pulse w-3/4" />
+              <div className="h-3 rounded-full bg-panelLight animate-pulse w-full" />
+              <div className="h-3 rounded-full bg-panelLight animate-pulse w-5/6" />
+            </div>
+          </div>
+        )}
+
+        {session.aiInterpreted ? (
+          <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body text-sm shadow-sm">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+          </article>
+        ) : (
+          <div className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3 shadow-sm">
+            <div className="font-cn-serif font-bold text-base text-ink">尚未生成内置 AI 解读</div>
+            <p className="text-sm text-inkMuted leading-relaxed">
+              推荐先切到「提示词」一键复制本盘完整结构化提示词，粘贴到任意外部大模型免费精读；若已在设置中填写 API Key，也可直接点击上方按钮调用内置 AI 解读与多轮追问。
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => switchPage(1)}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gold/15 border border-gold/40 text-gold text-xs font-semibold btn-press"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                前往复制提示词
+              </button>
+              <button
+                type="button"
+                onClick={() => switchPage(3)}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-panelLight border border-line text-ink text-xs font-medium btn-press"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-gold" />
+                先看本盘古籍出处
+              </button>
+            </div>
+          </div>
+        )}
+        {/* Clickable [古籍: ...] & [知识库: ...] Citation Pills */}
+        {extractedCitations.length > 0 && (
+          <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2">
+            <div className="text-xs font-medium text-gold flex items-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5" />
+              本文引用出处（点击核对古籍原典与知识库原话）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {extractedCitations.map((item) => (
+                <button
+                  key={`${item.kind}:${item.label}`}
+                  type="button"
+                  onClick={() => handleLookupCitationTag(item.kind, item.label)}
+                  className={`px-2.5 py-1 rounded-full border text-[11px] transition ${
+                    item.kind === "古籍"
+                      ? "bg-[#b85a3a]/10 border-[#b85a3a]/40 text-[#b85a3a]"
+                      : "bg-panelLight border-line text-ink hover:border-gold"
+                  }`}
+                >
+                  {item.kind}：{item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(session.history.length > 0 || pendingFollowup) && (
+          <div className="space-y-3 pt-2">
+            <div className="text-xs text-inkMuted text-center font-cn-serif tracking-wider">
+              — 基于原盘的多轮追问 —
+            </div>
+            {session.history.map((m, i) => (
+              <div
+                key={i}
+                className={`rounded-2xl p-3.5 sm:p-4 text-sm ${
+                  m.role === "user"
+                    ? "bg-gold/14 border border-gold/35 text-ink ml-6 sm:ml-8"
+                    : "bg-panel border border-line markdown-body mr-2 sm:mr-4 shadow-sm"
+                }`}
+              >
+                {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
+              </div>
+            ))}
+            {pendingFollowup && (
+              <>
+                <div className="rounded-2xl p-3.5 sm:p-4 text-sm bg-gold/14 border border-gold/35 text-ink ml-6 sm:ml-8 opacity-90">
+                  {pendingFollowup}
+                </div>
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-2xl p-3.5 sm:p-4 bg-panel border border-gold/35 mr-2 sm:mr-4 space-y-2.5 shadow-sm animate-fade-up"
+                >
+                  <div className="flex items-center gap-2 text-xs font-medium text-gold">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>正在基于原盘推演回复…</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-2.5 rounded-full bg-panelLight animate-pulse w-4/5" />
+                    <div className="h-2.5 rounded-full bg-panelLight animate-pulse w-2/3" />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {errState && (
+          <div
+            role="alert"
+            className="rounded-2xl border p-3.5 space-y-2.5 alert-danger animate-fade-up"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="text-xs font-semibold">
+                  {errState.source === "interpret" ? "AI 深度解读失败" : "追问发送失败"}
+                </div>
+                <div className="text-xs leading-relaxed break-words opacity-95">{errState.message}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrState(null)}
+                aria-label="关闭错误提示"
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-black/10 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setErrState(null)}
+                className="min-h-[36px] px-3 rounded-xl bg-panel border border-line text-xs text-ink font-medium btn-press"
+              >
+                知道了
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  if (errState.source === "interpret") {
+                    void handleOneClickAiInterpret();
+                  } else if (errState.retryMessage) {
+                    void handleSend(errState.retryMessage);
+                  }
+                }}
+                className="min-h-[36px] flex items-center gap-1.5 px-3 rounded-xl bg-gold text-btnInk text-xs font-semibold disabled:opacity-60 btn-press"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {errState.source === "interpret" ? "重新解读" : "重试上一条"}
+              </button>
+            </div>
+          </div>
+        )}
+        </div>
+      <div className="shrink-0 bg-obsidian/95 backdrop-blur-md border-t border-line px-3.5 sm:px-4 pt-2.5 safe-bottom">
+        <div className="max-w-2xl mx-auto space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-inkMuted">
+            <span className="truncate">
+              {interpreting
+                ? "AI 深度解读进行中，完成后可继续追问"
+                : sending
+                ? "正在发送追问并等待回复…"
+                : "针对本盘面继续追问（手机直连 API，不重排）"}
+            </span>
+            <button
+              type="button"
+              onClick={cycleTone}
+              disabled={isBusy}
+              className="min-h-[28px] px-2.5 py-0.5 rounded-full bg-panel border border-gold/35 text-gold font-medium shrink-0 disabled:opacity-50 btn-press"
+            >
+              风格：{toneLabel}
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+              }}
+              onKeyDown={handleInputKeyDown}
+              placeholder={
+                interpreting
+                  ? "解读完成后可发送追问，当前可先输入草稿…"
+                  : "输入追问，例如：今年下半年适合跳槽吗？"
+              }
+              className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-panel border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-gold"
+            />
+            <button
+              type="button"
+              onClick={() => void handleSend()}
+              disabled={isBusy || !input.trim()}
+              aria-label="发送追问"
+              className="min-w-[48px] min-h-[44px] px-4 rounded-xl bg-gold text-btnInk font-medium flex items-center justify-center disabled:opacity-45 shrink-0 btn-press"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      </section>
+      <section role="tabpanel" hidden={page !== 3}>
+        <div
+          className="report-scroll space-y-4"
+          ref={pane3ScrollRef}
+          onScroll={(e) => {
+            scrollTopsRef.current[3] = e.currentTarget.scrollTop;
+            persistSnapshot();
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-cn-serif font-bold text-lg text-ink">本盘典籍</h2>
+            <span className="text-xs text-inkMuted">离线检索 · 精准溯源</span>
+          </div>
+
+          {liveCitations.fullBookExcerpts.length > 0 || liveCitations.classics.length > 0 ? (
+            <div className="rounded-2xl bg-panel border border-gold/30 p-3.5 sm:p-4 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-gold flex items-center gap-1.5 min-w-0">
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span className="truncate">本盘实时匹配典籍（全本原文与原典精解）</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="text-xs text-gold font-semibold underline shrink-0 min-h-[32px] px-1"
+                >
+                  全部 ({liveCitations.fullBookExcerpts.length + liveCitations.classics.length})
+                </button>
+              </div>
+
+              {liveCitations.fullBookExcerpts.slice(0, 4).map((ex) => (
+                <button
+                  key={ex.id}
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-gold truncate">
+                      《{ex.bookTitle}》· {ex.chapterTitle}
+                    </span>
+                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[11px]">
+                      命中 #{ex.matchedTerm}
+                    </span>
+                  </div>
+                  <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{ex.excerpt}」</p>
+                </button>
+              ))}
+
+              {liveCitations.classics.slice(0, 4).map((cl) => (
+                <button
+                  key={cl.id}
+                  type="button"
+                  onClick={handleOpenChartKnowledge}
+                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
+                >
+                  <div className="text-xs font-semibold text-gold">
+                    《{cl.book}》· {cl.chapter}
+                  </div>
+                  <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{cl.original_text}」</p>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-panel border border-line p-4 space-y-2 text-sm text-inkMuted">
+              <div className="font-medium text-ink">暂未自动命中特定卷章</div>
+              <p className="text-xs leading-relaxed">
+                可点击下方按钮打开离线典籍抽屉，按当前术数浏览相关全本古籍原文、原典精解与知识库规则。
+              </p>
+            </div>
+          )}
+
+          {/* Offline Knowledge Base Lookup Entry */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleOpenChartKnowledge}
+              className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-panelLight/80 border border-line text-sm font-medium text-ink hover:border-gold/50 btn-press"
+            >
+              <BookOpen className="w-4 h-4 text-gold shrink-0" />
+              <span>查阅本盘命中出处与原文</span>
+            </button>
+            {onOpenClassicsReader && (
+              <button
+                type="button"
+                onClick={() => onOpenClassicsReader(addAttachedItem)}
+                className="w-full min-h-[46px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gold/15 border border-gold/40 text-sm font-semibold text-gold btn-press"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>进入全本古籍选原文</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+      </div>
+      {details && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] animate-backdrop-in"
+          onClick={() => setDetails(null)}
+        >
+          <div
+            className="bg-panel w-full max-w-lg max-h-[82dvh] overflow-auto rounded-t-3xl p-4 sm:p-5 safe-bottom-sheet animate-sheet-up border-t border-line"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SheetGrip close={() => setDetails(null)} />
+            <div className="flex items-center justify-between gap-2 pb-2">
+              <h2 className="font-cn-serif font-bold text-lg text-ink truncate">{session.skillName}</h2>
+              <button
+                type="button"
+                aria-label="关闭详情"
+                onClick={() => setDetails(null)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-panelLight border border-line text-inkMuted hover:text-ink shrink-0 btn-press"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <dl className="my-2">
+              {Object.entries(details).map(([key, value]) => {
+                const factorId = `detail_${session.skillId}_${key}_${value}`;
+                const added = attachedIdSet.has(factorId);
+                return (
+                  <div key={key} className="flex items-center justify-between gap-2 border-t border-line py-3 text-sm">
+                    <div className="flex gap-3 min-w-0">
+                      <dt className="w-20 shrink-0 text-inkMuted">{key}</dt>
+                      <dd className="font-medium text-ink break-all">{value || "—"}</dd>
+                    </div>
+                    {value && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleAttachedItem({
+                            id: factorId,
+                            kind: "chart_factor",
+                            label: `${key}·${value.slice(0, 14)}`,
+                            detail: `${key}：${value}`,
+                            moduleId: session.skillId,
+                          })
+                        }
+                        className={`min-h-[32px] px-2 rounded-lg text-[11px] border shrink-0 btn-press ${
+                          added ? "border-gold bg-gold/15 text-gold font-semibold" : "border-line bg-obsidian text-inkMuted"
+                        }`}
+                      >
+                        {added ? "已加入" : "+提示词"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </dl>
+            <div className="rounded-2xl bg-obsidian/60 border border-line overflow-hidden mt-3">
+              <button
+                type="button"
+                onClick={() => setShowRaw(!showRaw)}
+                className="w-full min-h-[44px] flex items-center justify-between px-4 py-3 text-xs text-inkMuted hover:text-ink"
+              >
+                <span>查看底层确定性排盘 / 起卦原始数据（已锁定，追问不重排）</span>
+                {showRaw ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+              </button>
+              {showRaw && (
+                <pre className="p-3 pt-0 text-[11px] font-mono text-inkMuted overflow-x-auto max-h-72">
+                  {JSON.stringify(session.contextJson, null, 2)}
+                </pre>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {citationModal && (
+        <KnowledgeCitationSheet
+          title={citationModal.title}
+          classics={citationModal.classics}
+          skillQuotes={citationModal.skillQuotes}
+          fullBookExcerpts={citationModal.fullBookExcerpts}
+          initialTab={citationModal.initialTab}
+          matchReason={citationModal.matchReason}
+          structuralInterpretation={citationModal.structuralInterpretation}
+          noMatchNotice={citationModal.noMatchNotice}
+          jumpTarget={citationModal.jumpTarget}
+          onJumpToReader={
+            onOpenClassicsReader
+              ? (target) => {
+                  setCitationModal(null);
+                  onOpenClassicsReader(addAttachedItem, target);
+                }
+              : undefined
+          }
+          onClose={() => setCitationModal(null)}
+          onAttachToPrompt={toggleAttachedItem}
+          attachedIds={attachedIdSet}
+        />
+      )}
+
+      {zoomImg && (
+        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto" onClick={() => setZoomImg(null)}>
+          <button onClick={() => setZoomImg(null)} className="fixed top-4 right-4 p-2 rounded-full bg-panel text-ink">
+            <X className="w-5 h-5" />
+          </button>
+          <img
+            src={`data:image/jpeg;base64,${zoomImg}`}
+            alt="放大预览"
+            className="max-w-none w-full sm:w-auto sm:max-h-[92vh] rounded-lg"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+

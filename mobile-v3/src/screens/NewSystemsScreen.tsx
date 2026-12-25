@@ -1,0 +1,500 @@
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Loader2, Sparkles, Zap } from "lucide-react";
+import { castJinkoujueOffline, type EngineResult } from "../engines/chinese/jinkoujueEngine";
+import { calculateXuankongOffline, TWENTY_FOUR_MOUNTAINS } from "../engines/chinese/xuankongEngine";
+import { castLingqijingOffline } from "../engines/chinese/lingqijingEngine";
+import { calculateHeluoOffline } from "../engines/chinese/heluoEngine";
+import { calculateXiuyaoHehunOffline } from "../engines/chinese/xiuyaoHehunEngine";
+import { calculateZeriOffline, ZERI_EVENT_TYPES } from "../engines/chinese/zeriEngine";
+import { drawLenormandOffline } from "../engines/world/lenormandEngine";
+import { castRunesOffline } from "../engines/world/runesEngine";
+import { castGeomancyOffline } from "../engines/world/geomancyEngine";
+import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
+import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
+import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
+import { interpretChartOrCastDirect } from "../services/llmClient";
+import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+import { getDeviceToday } from "../utils/dateTime";
+
+interface Props {
+  skill: SkillMeta;
+  profile: BirthProfile;
+  profiles: BirthProfile[];
+  defaultTone: ToneMode;
+  onBack: () => void;
+  onComplete: (session: ReportSession) => void;
+}
+
+const LENORMAND_SPREAD_LABELS: Record<string, string> = {
+  three: "三牌连读（因果脉络）",
+  five: "五牌十字（全维剖析）",
+  nine: "九宫格牌阵（全景推演）",
+};
+
+const RUNE_SPREAD_LABELS: Record<string, string> = {
+  single: "单符神谕（当下核心）",
+  three: "诺恩三女神（过/现/未）",
+  five: "奥丁五符十字阵",
+};
+
+export const NewSystemsScreen: React.FC<Props> = ({
+  skill,
+  profile,
+  profiles,
+  defaultTone,
+  onBack,
+  onComplete,
+}) => {
+  const [question, setQuestion] = useState("");
+  const [tone, setTone] = useState<ToneMode>(defaultTone);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [lockedSummary, setLockedSummary] = useState("");
+  const mountedRef = useRef(true);
+  const reqSeqRef = useRef(0);
+  const lockedDraftRef = useRef<{
+    key: string;
+    reportId: string;
+    createdAt: string;
+    offline: EngineResult;
+  } | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Jinkoujue state
+  const [jkMode, setJkMode] = useState<"random" | "time" | "number">("random");
+  const [jkNum, setJkNum] = useState("");
+
+  // Xuankong state
+  const [period, setPeriod] = useState(9);
+  const [facingMountain, setFacingMountain] = useState("午");
+  const [targetYear, setTargetYear] = useState(new Date().getFullYear());
+
+  // Zeri state
+  const [zeriEvent, setZeriEvent] = useState<string>("开市");
+  const [zeriStartDate, setZeriStartDate] = useState(() => getDeviceToday());
+
+  // Lenormand / Runes spread
+  const [spread, setSpread] = useState<string>(skill.sub_options[0] || "three");
+
+  // Profile A / B (for Heluo, Xiuyao, Numerology, Mayan, Human Design)
+  const [profileAId, setProfileAId] = useState(profile.id);
+  const [profileBId, setProfileBId] = useState(profiles[1]?.id || profile.id);
+  const [customDateB, setCustomDateB] = useState("1996-08-18");
+  const [customNameB, setCustomNameB] = useState("对方");
+  const [useCustomB, setUseCustomB] = useState(profiles.length < 2);
+
+  const selectedProfileA = profiles.find((p) => p.id === profileAId) || profile;
+  const selectedProfileB: BirthProfile = useCustomB
+    ? {
+        ...profile,
+        id: "temp_b",
+        name: customNameB.trim() || "对方",
+        solar_date: customDateB || "1996-08-18",
+      }
+    : profiles.find((p) => p.id === profileBId) || profile;
+
+  const needsSingleProfile = ["heluo-lishu", "numerology", "mayan-tzolkin", "human-design"].includes(skill.id);
+  const needsYear = ["xuankong-feixing", "heluo-lishu", "numerology"].includes(skill.id);
+
+  const runEngine = (q: string): EngineResult => {
+    switch (skill.id) {
+      case "jinkoujue":
+        return castJinkoujueOffline({ question: q, cast_mode: jkMode, manual_input: jkNum });
+      case "xuankong-feixing":
+        return calculateXuankongOffline({ question: q, period, facing_mountain: facingMountain, year: targetYear });
+      case "lingqijing":
+        return castLingqijingOffline({ question: q });
+      case "heluo-lishu":
+        return calculateHeluoOffline({ profile: selectedProfileA, question: q, target_year: targetYear });
+      case "xiuyao-hehun":
+        return calculateXiuyaoHehunOffline({ profileA: selectedProfileA, profileB: selectedProfileB, question: q });
+      case "zeri-huangli":
+        return calculateZeriOffline({ question: q, event_type: zeriEvent, start_date: zeriStartDate, days: 30 });
+      case "lenormand":
+        return drawLenormandOffline({ question: q, spread: spread as "three" | "five" | "nine" });
+      case "runes":
+        return castRunesOffline({ question: q, spread: spread as "single" | "three" | "five" });
+      case "geomancy":
+        return castGeomancyOffline({ question: q });
+      case "numerology":
+        return calculateNumerologyOffline({ profile: selectedProfileA, question: q, target_year: targetYear });
+      case "mayan-tzolkin":
+        return calculateMayanTzolkinOffline({ profile: selectedProfileA, question: q });
+      case "human-design":
+        return calculateHumanDesignOffline({ profile: selectedProfileA, question: q });
+      default:
+        return castLingqijingOffline({ question: q });
+    }
+  };
+
+  const handleSubmit = async (withAi: boolean, forceRecast = false) => {
+    setError("");
+    // B10: 宿曜合婚双方为同一档案时明确提示，不静默默认自己与自己
+    if (skill.id === "xiuyao-hehun" && !useCustomB && selectedProfileA.id === selectedProfileB.id) {
+      setError("合婚双方当前为同一档案，请切换对方档案或勾选手动填写对方生辰后再推演。");
+      return;
+    }
+    const reqId = ++reqSeqRef.current;
+    if (forceRecast) {
+      lockedDraftRef.current = null;
+      setLockedSummary("");
+    }
+    setLoading(true);
+    try {
+      const q = question.trim() || `请为我做一份专业的${skill.name}分析与建议`;
+      const draftKey = `${skill.id}|${spread}|${jkMode}|${jkNum}|${period}|${facingMountain}|${targetYear}|${zeriEvent}|${zeriStartDate}|${profileAId}|${profileBId}|${useCustomB}|${customDateB}`;
+      let draft = lockedDraftRef.current?.key === draftKey ? lockedDraftRef.current : null;
+      if (!draft) {
+        draft = {
+          key: draftKey,
+          reportId: `sess_${Date.now()}`,
+          createdAt: new Date().toISOString(),
+          offline: runEngine(q),
+        };
+        // S1-RET-02 / S5.1: 锁定本次雷诺曼等随机起盘结果与报告 ID，AI 失败重试绝不重抽
+        lockedDraftRef.current = draft;
+        setLockedSummary(`${skill.name}（报告 ID ${draft.reportId}）`);
+      }
+
+      let readingMarkdown = draft.offline.offlineMarkdown;
+      let aiInterpreted = false;
+
+      if (withAi) {
+        readingMarkdown = await interpretChartOrCastDirect({
+          skillId: skill.id,
+          skillName: skill.name,
+          question: q,
+          contextJson: draft.offline.contextJson,
+          tone,
+        });
+        aiInterpreted = true;
+      }
+
+      // S1-RET-03 / S5.1: 若用户在首次请求途中返回卸载了页面，迟到响应严禁调用 onComplete 抢回报告
+      if (!mountedRef.current || reqId !== reqSeqRef.current) return;
+      lockedDraftRef.current = null;
+      setLockedSummary("");
+      onComplete({
+        id: draft.reportId,
+        createdAt: draft.createdAt,
+        skillId: skill.id,
+        skillName: skill.name,
+        tone,
+        question: q,
+        contextJson: draft.offline.contextJson,
+        readingMarkdown,
+        aiInterpreted,
+        imagesBase64: [],
+        analysisDate: getDeviceToday(),
+        analysisScope: "natal_only",
+        history: [],
+      });
+    } catch (e) {
+      if (mountedRef.current && reqId === reqSeqRef.current) setError((e as Error).message);
+    } finally {
+      if (mountedRef.current && reqId === reqSeqRef.current) setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-obsidian pb-10 animate-page-enter">
+      <header className="sticky top-0 z-20 flex items-center gap-3 bg-obsidian/95 backdrop-blur border-b border-line px-4 py-3">
+        <button onClick={onBack} className="p-1.5 rounded-lg bg-panel border border-line text-ink btn-press">
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-base font-semibold text-ink truncate">{skill.name}</h1>
+          <p className="text-xs text-inkMuted truncate">{skill.description}</p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4 max-w-xl mx-auto">
+        {/* Jinkoujue Mode */}
+        {skill.id === "jinkoujue" && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
+            <label className="text-xs font-medium text-gold block">立课方式</label>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { id: "random", label: "随机活时" },
+                { id: "time", label: "当前正时" },
+                { id: "number", label: "报数立课" },
+              ] as const).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setJkMode(m.id)}
+                  className={`py-2 rounded-xl text-xs border btn-press ${
+                    jkMode === m.id ? "bg-gold/15 border-gold text-gold font-semibold" : "bg-obsidian border-line text-inkMuted"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            {jkMode === "number" && (
+              <input
+                value={jkNum}
+                onChange={(e) => setJkNum(e.target.value)}
+                placeholder="输入任意正整数（如 18、66）"
+                className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Xuankong Feixing */}
+        {skill.id === "xuankong-feixing" && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
+            <div>
+              <label className="text-xs font-medium text-gold block mb-2">建宅元运（2024–2043 为下元九运）</label>
+              <div className="grid grid-cols-9 gap-1">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPeriod(p)}
+                    className={`py-2 rounded-lg text-xs font-semibold border ${
+                      period === p ? "bg-gold text-btnInk border-gold" : "bg-obsidian border-line text-inkMuted"
+                    }`}
+                  >
+                    {p}运
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gold block mb-2">选择向首（二十四山，自动配坐山）</label>
+              <div className="grid grid-cols-6 gap-1.5">
+                {TWENTY_FOUR_MOUNTAINS.map((m) => (
+                  <button
+                    key={m.name}
+                    type="button"
+                    onClick={() => setFacingMountain(m.name)}
+                    className={`py-1.5 rounded-lg text-xs border ${
+                      facingMountain === m.name
+                        ? "bg-gold/20 border-gold text-gold font-bold"
+                        : "bg-obsidian border-line text-inkMuted"
+                    }`}
+                  >
+                    坐{m.opposite}向{m.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Zeri Event Picker */}
+        {skill.id === "zeri-huangli" && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
+            <div>
+              <label className="text-xs font-medium text-gold block mb-2">选择择吉事项</label>
+              <div className="flex flex-wrap gap-1.5">
+                {ZERI_EVENT_TYPES.map((ev) => (
+                  <button
+                    key={ev}
+                    type="button"
+                    onClick={() => setZeriEvent(ev)}
+                    className={`px-3 py-1.5 rounded-xl text-xs border ${
+                      zeriEvent === ev ? "bg-gold text-btnInk border-gold font-semibold" : "bg-obsidian border-line text-inkMuted"
+                    }`}
+                  >
+                    {ev}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gold block mb-1.5">起始扫描日期（向后扫描 30 天）</label>
+              <input
+                type="date"
+                value={zeriStartDate}
+                onChange={(e) => setZeriStartDate(e.target.value)}
+                className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Lenormand / Runes Spread */}
+        {(skill.id === "lenormand" || skill.id === "runes") && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-2.5">
+            <label className="text-xs font-medium text-gold block">选择牌阵 / 符阵</label>
+            <div className="space-y-1.5">
+              {skill.sub_options.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => setSpread(opt)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs border btn-press ${
+                    spread === opt ? "bg-gold/15 border-gold text-gold font-semibold" : "bg-obsidian border-line text-inkMuted"
+                  }`}
+                >
+                  {skill.id === "lenormand" ? LENORMAND_SPREAD_LABELS[opt] || opt : RUNE_SPREAD_LABELS[opt] || opt}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Single Profile Picker */}
+        {(needsSingleProfile || skill.id === "xiuyao-hehun") && (
+          <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
+            <label className="text-xs font-medium text-gold block">
+              {skill.id === "xiuyao-hehun" ? "甲方生辰档案" : "选择命主档案"}
+            </label>
+            <select
+              value={profileAId}
+              onChange={(e) => setProfileAId(e.target.value)}
+              className="w-full rounded-xl bg-obsidian border border-line px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+            >
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}（{p.solar_date} {p.time_str} · {p.gender === "male" ? "男" : "女"}）
+                </option>
+              ))}
+            </select>
+
+            {skill.id === "xiuyao-hehun" && (
+              <div className="pt-2 border-t border-line space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-gold">乙方生辰信息</label>
+                  {profiles.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setUseCustomB((v) => !v)}
+                      className="text-[11px] text-gold underline"
+                    >
+                      {useCustomB ? "改从已有档案选择" : "改为手动输入生日"}
+                    </button>
+                  )}
+                </div>
+                {useCustomB ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      value={customNameB}
+                      onChange={(e) => setCustomNameB(e.target.value)}
+                      placeholder="对方称呼"
+                      className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+                    />
+                    <input
+                      type="date"
+                      value={customDateB}
+                      onChange={(e) => setCustomDateB(e.target.value)}
+                      className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+                ) : (
+                  <select
+                    value={profileBId}
+                    onChange={(e) => setProfileBId(e.target.value)}
+                    className="w-full rounded-xl bg-obsidian border border-line px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
+                  >
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}（{p.solar_date} · {p.gender === "male" ? "男" : "女"}）
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Target Year */}
+        {needsYear && (
+          <div className="rounded-2xl bg-panel border border-line p-4 flex items-center justify-between gap-3">
+            <label className="text-xs font-medium text-gold">流年推演年份</label>
+            <input
+              type="number"
+              value={targetYear}
+              onChange={(e) => setTargetYear(Number(e.target.value) || new Date().getFullYear())}
+              className="w-28 text-center rounded-xl bg-obsidian border border-line px-3 py-1.5 text-sm text-ink outline-none focus:border-gold"
+            />
+          </div>
+        )}
+
+        {/* Question */}
+        <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
+          <label className="text-xs font-medium text-gold block">占问 / 关注事项（选填）</label>
+          <textarea
+            rows={3}
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="例如：近期事业合作是否顺利？下半年财务与感情如何把握？"
+            className="w-full rounded-xl bg-obsidian border border-line p-3 text-sm text-ink outline-none focus:border-gold resize-none"
+          />
+        </div>
+
+        {/* Tone */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setTone("balanced")}
+            className={`py-2.5 rounded-xl text-xs border ${
+              tone === "balanced" ? "border-gold bg-gold/15 text-gold font-semibold" : "border-line bg-panel text-inkMuted"
+            }`}
+          >
+            平衡客观
+          </button>
+          <button
+            type="button"
+            onClick={() => setTone("brutal_honest")}
+            className={`py-2.5 rounded-xl text-xs border ${
+              tone === "brutal_honest" ? "border-gold bg-gold/15 text-gold font-semibold" : "border-line bg-panel text-inkMuted"
+            }`}
+          >
+            纯挑短板不画饼
+          </button>
+        </div>
+
+        {error && (
+          <div className="rounded-xl bg-[#c83e37]/10 border border-[#c83e37]/40 p-3 text-xs text-[#c83e37]">{error}</div>
+        )}
+
+        {lockedSummary && (
+          <div className="rounded-xl bg-gold/10 border border-gold/40 p-3 text-xs text-ink space-y-2">
+            <div className="font-medium text-gold">已锁定本次起盘结果（AI 重试将沿用同一盘面与报告 ID）</div>
+            <div className="text-inkMuted">{lockedSummary}</div>
+            <button
+              type="button"
+              onClick={() => handleSubmit(false, true)}
+              disabled={loading}
+              className="px-3 py-1.5 rounded-lg bg-panel border border-gold/50 text-gold text-xs font-semibold btn-press"
+            >
+              重新起盘 / 抽牌
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => handleSubmit(false)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
+          >
+            <Zap className="w-4 h-4" />
+            仅离线秒出盘
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSubmit(true)}
+            disabled={loading}
+            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+            {loading ? "推演中..." : "起盘 + AI 深解"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

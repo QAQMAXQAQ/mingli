@@ -1,0 +1,110 @@
+{
+  "deliverable": "mobile-v3",
+  "version": "3.0.0",
+  "generatedAt": "2026-12-25T12:46:00+08:00",
+  "scope": [
+    "S5.1 independent V3 isolation, 35-module late-response & retry-lock fixes, Playwright E2E, V3 CI workflow",
+    "Global font-size shortcut removal + Settings -> Appearance submenu exclusive 4-tier font-size persistence",
+    "35-system structured chart-to-classic direct linkage (dynamic extraction & ranking, clickable keywords + chart visuals, separated interpretation vs quotes, reader jump, scroll/zoom preservation, strict cross-system isolation, no-match guard)"
+  ],
+  "boundariesVerified": {
+    "mobileUntouched": true,
+    "mobileV2Untouched": true,
+    "legacyDocsAndWorkflowsUntouched": true,
+    "noGitCommitOrPush": true
+  },
+  "fontSizeRefactor": {
+    "homeHeaderShortcutRemoved": true,
+    "reportAndClassicsShortcutRemoved": true,
+    "settingsHomeFlattenedFontSizeRemoved": true,
+    "exclusiveLocation": "SettingsModal -> 外观显示 (submenu)",
+    "tiers": ["sm (小)", "md (标准)", "lg (大)", "xl (特大)"],
+    "persistenceKey": "shushu_v3_settings"
+  },
+  "chartClassicLinkage": {
+    "structuredRuleCoverage": "35 / 35 registered modules + cross-system",
+    "extractorFiles": [
+      "mobile-v3/src/services/chartFocusExtractors.ts",
+      "mobile-v3/src/services/chartClassicLinker.ts"
+    ],
+    "uiIntegration": [
+      "mobile-v3/src/screens/ReportChatScreen.tsx (clickable ranked focus chips + all 8 native chart views wired to resolveClassicForChartLookup)",
+      "mobile-v3/src/components/KnowledgeCitationSheet.tsx (matchReason + structuralInterpretation strictly separated from classic quotes + jumpTarget + noMatchNotice)",
+      "mobile-v3/src/screens/ClassicsLibraryScreen.tsx (initialJump auto-opens book, locates chapter, highlights matched term)",
+      "mobile-v3/src/App.tsx (z-[90] overlay preserves mounted ReportChatScreen scroll & zoom state)"
+    ],
+    "corpusCoverageAndHonestGaps": {
+      "fullTextChineseBooks": {
+        "count": 21,
+        "coveredSystems": [
+          "bazi", "ziwei", "bazi-ziwei", "mingyu", "qizheng-siyu",
+          "liuyao-divination", "meihua-yishu", "qimen-forecast", "liuren-skill",
+          "xiaoliuren-divination", "taiyi-skill", "dayan-yijing", "lianshan-yi",
+          "jinkoujue", "xuankong-feixing", "lingqijing", "heluo-lishu",
+          "xiuyao-hehun", "zeri-huangli", "tenpai-kanxiang"
+        ]
+      },
+      "digestClassicsOnlySystems": {
+        "count": 15,
+        "systems": [
+          "western-astro", "tarot", "lenormand", "runes", "geomancy",
+          "numerology", "mayan-tzolkin", "human-design",
+          "vedic-calculator", "vedic-reader", "vedic-core", "vedic-career",
+          "vedic-love", "vedic-prashna", "vedic-rectifier", "vedic-synastry"
+        ],
+        "gapNote": "These systems have no public-domain Chinese full-text books in public/books/; strict isolation returns 0 full-text hits (never falling back to Zhouyi) and matches only their dedicated entries in classics_db.json / knowledge_index.json, or shows explicit noMatchNotice when no reliable entry exists."
+      }
+    }
+  },
+  "verificationResults": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 45,
+      "passed": 45,
+      "failed": 0,
+      "durationMs": 946,
+      "addedQualitySuites": [
+        "V3-Q1: Cross-system chapter isolation across all 4 modes & <=4-column comparison table",
+        "V3-Q2: Classic citation verbatim accuracy against public/books/*.json and classics_db.json",
+        "V3-Q3: 6-dimension 100-point prompt quality scoring (>=90 Grade A across all 35 modules) + dynamic domain depth + 5-year trend + core advice + school rule annotations",
+        "V3-Q4: Multi-model offline compatibility (OpenAI-compat + Gemini native + Vision + error codes)",
+        "V3-Q5: 35-module standardized reference chart DB (original 7 + remaining 28) + algorithm before/after diff checker",
+        "V3-Q6: Boundary dates (leap day, Lichun, 23:00 rollover) & special timezones (+14, -11, +5:30, +5:45, DST)"
+      ]
+    },
+    "playwrightE2E": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "durationSec": 16.7,
+      "cases": [
+        "Tarot auto-draw locks spread & report ID on AI failure retry, changes only on explicit redraw (6.7s)",
+        "Vedic Prashna late AI response after navigating back must NOT hijack screen (3.1s)",
+        "ChartForm Vedic image reader late response after navigating back must NOT hijack screen (3.6s)",
+        "Lenormand AI failure retry locks spread & report ID and keeps strict v3 storage isolation (2.1s)",
+        "Font-size is absent on home/report/settings-home and works strictly inside Settings -> Appearance submenu with persistence (1.8s)",
+        "Bazi chart keywords link to same-system classics popover with reason, separated interpretation/quote, reader jump, and scroll preservation (2.9s)",
+        "Same-system chart swap (Bazi) dynamically updates primary Day-Master/Month classic focus (2.1s)"
+      ]
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "modulesTransformed": 2159,
+      "durationSec": 3.79
+    }
+  },
+  "remainingGapsAndUnverified": [
+    "Local Android APK compilation skipped due to missing JAVA_HOME and ANDROID_HOME on Windows host; enforced via .github/workflows/build-android-apk-v3.yml.",
+    "Real Android device UAT (coexistence of com.shushu.pocket.v3, touch pinch-zoom + popover close, system back button, 320-430px narrow screens) pending CI APK install.",
+    "Full-text book corpus does not include translated full books for Vedic/Western/World Oracle systems; those rely on classics_db.json digests and show explicit no-match notices rather than fabricating or cross-linking."
+  ]
+}
