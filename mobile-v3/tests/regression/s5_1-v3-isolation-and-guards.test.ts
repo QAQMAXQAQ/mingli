@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { installOfflineTestEnv } from "../helpers/offlineEnv.ts";
+import { DEFAULT_SETTINGS, saveHistoryItem, saveSettings } from "../../src/storage.ts";
 
 const ROOT = process.cwd();
 
@@ -38,9 +39,8 @@ test("S5.1-ISO-01: V3 uses independent packageId, appName, version 3.0.0 and v3 
   assert.ok(capJson.includes('"术数口袋 V3"'));
 
   const env = installOfflineTestEnv(path.join(ROOT, "public"));
-  const storageMod = await import("../../src/storage.ts");
-  storageMod.saveSettings({ ...storageMod.DEFAULT_SETTINGS, theme: "obsidian" });
-  storageMod.saveHistoryItem({
+  saveSettings({ ...DEFAULT_SETTINGS, theme: "obsidian" });
+  saveHistoryItem({
     id: "v3_iso_1",
     createdAt: new Date().toISOString(),
     skillId: "bazi",
