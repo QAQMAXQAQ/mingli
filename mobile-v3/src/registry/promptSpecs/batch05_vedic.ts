@@ -64,7 +64,7 @@ export const BATCH_05_SPECS: Record<string, SkillPromptSpec> = {
       "## 三、情感大运窗口与相处边界（客观指出关系中的阻力与沟通要点）",
       "## 四、末尾摘要与务实建议（短段落、重点加粗）",
     ],
-    boundaryNote: "聚焦感情与婚姻专题，不编造配偶具体姓名或未给出的流年数据。",
+    boundaryNote: "聚焦感情与婚姻专题，不编造配偶具体姓名或未给出的运限数据。",
   },
   "vedic-prashna": {
     id: "vedic-prashna",
@@ -77,7 +77,7 @@ export const BATCH_05_SPECS: Record<string, SkillPromptSpec> = {
       "## 三、阻力条件与应期窗口（结合近期月亮过境推演，缺项标缺）",
       "## 四、末尾摘要与现实行动建议（短段落、重点加粗）",
     ],
-    boundaryNote: "紧扣当次提问盘，标明起盘基准，不重起盘，不与本命盘混写。",
+    boundaryNote: "紧扣当次提问盘，标明起盘基准，不重起盘，聚焦所问事项成败与应期。",
   },
   "vedic-rectifier": {
     id: "vedic-rectifier",

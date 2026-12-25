@@ -90,7 +90,7 @@ export const BATCH_06_SPECS: Record<string, SkillPromptSpec> = {
       "## 三、现实运用与所问事项建议（短段落、重点加粗，落地可执行）",
       "## 四、末尾摘要",
     ],
-    boundaryNote: "严格基于固定 Kin 与五大神谕结果，不编造未给出的流年城堡。",
+    boundaryNote: "严格基于固定 Kin 与五大神谕结果，不编造未给出的周期信息。",
   },
   "human-design": {
     id: "human-design",

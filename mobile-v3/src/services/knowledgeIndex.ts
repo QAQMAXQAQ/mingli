@@ -222,13 +222,64 @@ const QUESTION_TOPIC_TERMS: ReadonlyArray<[RegExp, string[]]> = [
   [/学业|考试|升学|考公/, ["学业", "印", "文昌", "父母"]],
 ];
 
-export function extractQuestionTerms(question?: string): string[] {
+const NON_CHINESE_SKILLS = new Set([
+  "western-astro",
+  "tarot",
+  "lenormand",
+  "runes",
+  "geomancy",
+  "numerology",
+  "mayan-tzolkin",
+  "human-design",
+]);
+
+export function extractQuestionTerms(question?: string, skillId?: string): string[] {
   if (!question) return [];
+  if (skillId === "vedic-prashna") return [];
+  if (skillId && (skillId.startsWith("vedic") || NON_CHINESE_SKILLS.has(skillId))) {
+    return [];
+  }
   const out: string[] = [];
   for (const [re, words] of QUESTION_TOPIC_TERMS) {
     if (re.test(question)) out.push(...words);
   }
   return Array.from(new Set(out));
+}
+
+/**
+ * 按模块用途筛选古籍条目，拒绝用途错配（如印度问卜混入本命大运事业跃升），严禁篡改原文
+ */
+export function isClassicAllowedForSkill(skillId: string, entry: ClassicEntry): boolean {
+  const text = `${entry.book} ${entry.chapter} ${entry.original_text} ${entry.explanation}`;
+
+  if (skillId === "vedic-prashna") {
+    if (/120年大运|一百二十年大运|大运引动|事业跃升|王权格|早年大运|伴侣契合|婚恋添丁|一生反复/.test(text)) {
+      return false;
+    }
+    return /五十六颂|提问之道|卜卦|子主星|入相|出相|过境/.test(text);
+  }
+
+  if (skillId === "vedic-career") {
+    if (/五十六颂|提问之道|印度卜卦|报数定宫|伴侣契合|婚恋添丁/.test(text)) return false;
+    return true;
+  }
+
+  if (skillId === "vedic-love" || skillId === "vedic-synastry") {
+    if (/五十六颂|提问之道|印度卜卦|报数定宫|王权格与财富格|事业跃升/.test(text)) return false;
+    return true;
+  }
+
+  if (
+    skillId === "vedic-core" ||
+    skillId === "vedic-calculator" ||
+    skillId === "vedic-reader" ||
+    skillId === "vedic-rectifier"
+  ) {
+    if (/五十六颂|提问之道|印度卜卦|报数定宫/.test(text)) return false;
+    return true;
+  }
+
+  return true;
 }
 
 export async function searchFullBooks(
@@ -333,12 +384,12 @@ export async function searchClassics(
 ): Promise<ClassicEntry[]> {
   const db = await loadClassicsDb();
   const cats = new Set(mapSkillToClassicCategories(skillId));
-  const pool = db.filter((c) => cats.has(c.category));
-  // U07 strict mode: strictly isolate by system category, never leak other systems
-  const target = options?.strict ? pool : pool.length > 0 ? pool : db;
+  const pool = db.filter((c) => cats.has(c.category) && isClassicAllowedForSkill(skillId, c));
+  // U07 strict mode: strictly isolate by system category and module purpose, never leak other systems or mismatched purpose
+  const target = options?.strict ? pool : pool.length > 0 ? pool : db.filter((c) => isClassicAllowedForSkill(skillId, c));
   if (target.length === 0) return [];
 
-  const qTerms = extractQuestionTerms(options?.question);
+  const qTerms = extractQuestionTerms(options?.question, skillId);
   const cleanTerms = Array.from(
     new Set(
       [...terms, ...qTerms]
@@ -388,7 +439,7 @@ export async function searchKnowledge(
   options?: CitationSearchOptions
 ): Promise<KnowledgeEntry[]> {
   const index = await loadKnowledgeIndex();
-  const qTerms = extractQuestionTerms(options?.question);
+  const qTerms = extractQuestionTerms(options?.question, skillId);
   const cleanTerms = Array.from(
     new Set(
       [...terms, ...qTerms]
@@ -433,7 +484,7 @@ export async function searchDualCitations(
   options?: CitationSearchOptions
 ): Promise<DualCitationResult> {
   const combinedTerms = options?.question
-    ? Array.from(new Set([...terms, ...extractQuestionTerms(options.question)]))
+    ? Array.from(new Set([...terms, ...extractQuestionTerms(options.question, skillId)]))
     : terms;
   const [classics, skillQuotes, fullBookExcerpts] = await Promise.all([
     searchClassics(skillId, combinedTerms, 6, options),
@@ -518,6 +569,9 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
       if (c.name) terms.push(c.name);
       if (c.card) terms.push(c.card);
     });
+  }
+  if (skillId === "vedic-prashna") {
+    terms.push("卜卦", "提问", "子主星", "过境");
   }
   if (anyCtx?.chart_a?.lagna_ascendant?.sign) terms.push(anyCtx.chart_a.lagna_ascendant.sign);
   if (anyCtx?.chart_a?.planets?.moon?.nakshatra) terms.push(anyCtx.chart_a.planets.moon.nakshatra);

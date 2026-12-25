@@ -10,7 +10,10 @@ import {
   type CrossSystemPromptSegment,
   type RuleInjectionMode,
 } from "../services/promptBuilder";
-import { detectDomainsFromQuestion } from "../services/promptEnhancements";
+import {
+  detectDomainsFromQuestion,
+  resolvePromptCapabilities,
+} from "../services/promptEnhancements";
 import { estimatePromptStats, mapToneToDefaults } from "../services/promptWorkspaceUtils";
 import {
   deleteUserPromptTemplate,
@@ -126,24 +129,42 @@ export const PromptExportSheet: React.FC<Props> = ({
   const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
   const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
   const [question, setQuestion] = useState(initialState?.question ?? defaultQuestion);
+  const anchorYear = useMemo(
+    () => Number((transitDate || "").slice(0, 4)) || new Date().getFullYear(),
+    [transitDate]
+  );
+  const capabilities = useMemo(
+    () => resolvePromptCapabilities(skillId, contextJson, { anchorYear, question }),
+    [skillId, contextJson, anchorYear, question]
+  );
   const [manualDomains, setManualDomains] = useState<LifeDomainKey[] | null>(() => {
-    if (initialState?.isAutoDomains === false && initialState.selectedDomains) {
+    if (capabilities.allowLifeDomains && initialState?.isAutoDomains === false && initialState.selectedDomains) {
       return initialState.selectedDomains;
     }
     return null;
   });
   const autoDomains = useMemo<LifeDomainKey[]>(
-    () => detectDomainsFromQuestion(skillId, question, selectedDirections).map((d) => d.key),
-    [skillId, question, selectedDirections]
+    () =>
+      capabilities.allowLifeDomains
+        ? detectDomainsFromQuestion(skillId, question, selectedDirections, undefined, contextJson).map((d) => d.key)
+        : [],
+    [capabilities.allowLifeDomains, skillId, question, selectedDirections, contextJson]
   );
-  const effectiveDomains = manualDomains ?? autoDomains;
+  const effectiveDomains = capabilities.allowLifeDomains ? manualDomains ?? autoDomains : [];
   const isAutoDomains = manualDomains === null;
-  const [includeFiveYearTrend, setIncludeFiveYearTrend] = useState<boolean>(
-    initialState?.includeFiveYearTrend ?? true
-  );
+  const [manualFiveYearTrend, setManualFiveYearTrend] = useState<boolean | null>(() => {
+    if (capabilities.allowFiveYearTrend && initialState?.includeFiveYearTrend !== undefined) {
+      return initialState.includeFiveYearTrend;
+    }
+    return null;
+  });
   const [includeCoreAdvice, setIncludeCoreAdvice] = useState<boolean>(
-    initialState?.includeCoreAdvice ?? true
+    capabilities.allowCoreAdvice ? initialState?.includeCoreAdvice ?? true : false
   );
+  const effectiveIncludeFiveYear = capabilities.allowFiveYearTrend
+    ? manualFiveYearTrend ?? capabilities.defaultFiveYearTrend
+    : false;
+  const effectiveIncludeCoreAdvice = capabilities.allowCoreAdvice ? includeCoreAdvice : false;
   const [crossMode, setCrossMode] = useState<CrossSystemMode>(
     initialState?.crossSystemMode ?? "independent_then_compare"
   );
@@ -185,16 +206,17 @@ export const PromptExportSheet: React.FC<Props> = ({
       depth,
       citationMode,
       selectedDirections,
-      selectedDomains: effectiveDomains,
-      isAutoDomains,
-      includeFiveYearTrend,
-      includeCoreAdvice,
+      selectedDomains: capabilities.allowLifeDomains ? effectiveDomains : undefined,
+      isAutoDomains: capabilities.allowLifeDomains ? isAutoDomains : true,
+      includeFiveYearTrend: effectiveIncludeFiveYear,
+      includeCoreAdvice: effectiveIncludeCoreAdvice,
       editedPrompt,
     });
   }, [
     tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question,
     crossMode, stance, expression, depth, citationMode, selectedDirections,
-    effectiveDomains, isAutoDomains, includeFiveYearTrend, includeCoreAdvice, editedPrompt, onStateChange,
+    capabilities.allowLifeDomains, effectiveDomains, isAutoDomains,
+    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, editedPrompt, onStateChange,
   ]);
 
   useEffect(() => {
@@ -225,9 +247,9 @@ export const PromptExportSheet: React.FC<Props> = ({
       depth,
       citationMode,
       selectedDirections,
-      selectedDomains: manualDomains ?? undefined,
-      includeFiveYearTrend,
-      includeCoreAdvice,
+      selectedDomains: capabilities.allowLifeDomains ? manualDomains ?? undefined : undefined,
+      includeFiveYearTrend: effectiveIncludeFiveYear,
+      includeCoreAdvice: effectiveIncludeCoreAdvice,
       attachedItems,
     })
       .then((res) => {
@@ -250,7 +272,8 @@ export const PromptExportSheet: React.FC<Props> = ({
   }, [
     retry, skillId, skillName, question, contextJson, tone, ruleMode,
     includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode,
-    selectedDirections, manualDomains, includeFiveYearTrend, includeCoreAdvice, attachedItems,
+    selectedDirections, capabilities.allowLifeDomains, manualDomains,
+    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, attachedItems,
   ]);
 
   const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
@@ -388,10 +411,11 @@ export const PromptExportSheet: React.FC<Props> = ({
           citationMode={citationMode}
           availableDirections={availableDirections}
           selectedDirections={selectedDirections}
+          capabilities={capabilities}
           selectedDomains={effectiveDomains}
           isAutoDomains={isAutoDomains}
-          includeFiveYearTrend={includeFiveYearTrend}
-          includeCoreAdvice={includeCoreAdvice}
+          includeFiveYearTrend={effectiveIncludeFiveYear}
+          includeCoreAdvice={effectiveIncludeCoreAdvice}
           templates={templates}
           onChangeStance={(v) =>
             guardOptionChange(() => {
@@ -437,7 +461,7 @@ export const PromptExportSheet: React.FC<Props> = ({
           }
           onChangeIncludeFiveYearTrend={(v) =>
             guardOptionChange(() => {
-              setIncludeFiveYearTrend(v);
+              setManualFiveYearTrend(v);
             })
           }
           onChangeIncludeCoreAdvice={(v) =>
@@ -454,9 +478,9 @@ export const PromptExportSheet: React.FC<Props> = ({
               depth,
               citationMode,
               crossSystemMode: skillId === "cross-system" ? crossMode : undefined,
-              selectedDomains: manualDomains ?? undefined,
-              includeFiveYearTrend,
-              includeCoreAdvice,
+              selectedDomains: capabilities.allowLifeDomains ? manualDomains ?? undefined : undefined,
+              includeFiveYearTrend: capabilities.allowFiveYearTrend ? effectiveIncludeFiveYear : undefined,
+              includeCoreAdvice: capabilities.allowCoreAdvice ? effectiveIncludeCoreAdvice : undefined,
               createdAt: new Date().toISOString(),
             });
             setTemplates(next);
@@ -468,9 +492,15 @@ export const PromptExportSheet: React.FC<Props> = ({
               setDepth(tpl.depth);
               setCitationMode(tpl.citationMode);
               setIncludeClassics(tpl.citationMode !== "none");
-              if (tpl.selectedDomains !== undefined) setManualDomains(tpl.selectedDomains);
-              if (tpl.includeFiveYearTrend !== undefined) setIncludeFiveYearTrend(tpl.includeFiveYearTrend);
-              if (tpl.includeCoreAdvice !== undefined) setIncludeCoreAdvice(tpl.includeCoreAdvice);
+              if (capabilities.allowLifeDomains && tpl.selectedDomains !== undefined) {
+                setManualDomains(tpl.selectedDomains);
+              }
+              if (capabilities.allowFiveYearTrend && tpl.includeFiveYearTrend !== undefined) {
+                setManualFiveYearTrend(tpl.includeFiveYearTrend);
+              }
+              if (capabilities.allowCoreAdvice && tpl.includeCoreAdvice !== undefined) {
+                setIncludeCoreAdvice(tpl.includeCoreAdvice);
+              }
               if (tpl.crossSystemMode && skillId === "cross-system") {
                 setCrossMode(tpl.crossSystemMode);
               }

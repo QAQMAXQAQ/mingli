@@ -141,13 +141,19 @@ test.describe("V3 Font-Size Submenu & Chart-Classic Linkage E2E", () => {
 
     const preview = page.getByLabel("提示词预览与编辑");
     await expect(preview).toHaveValue(/领域深度解析/);
-    await expect(preview).toHaveValue(/距今前后 5 年走势解读/);
+    await expect(preview).toHaveValue(/距今前后 5 年大运与流年走势解读/);
     await expect(preview).toHaveValue(/核心建议与风险规避/);
 
     // Typing a focused question auto-matches domains (婚恋 + 健康)
     const questionInput = page.getByPlaceholder("补充你的具体提问（选填）");
     await questionInput.fill("请问近期婚恋感情和身体健康走势？");
     await expect(preview).toHaveValue(/领域深度解析（根据所问自动匹配：婚恋 \/ 健康）/);
+    // Short-term single question ("近期") does NOT default-expand into 10-year trend
+    await expect(preview).not.toHaveValue(/距今前后 5 年/);
+
+    // Manually checking 5-year trend enables it again, then unchecking removes it
+    await page.getByLabel("距今前后 5 年走势解读").check();
+    await expect(preview).toHaveValue(/距今前后 5 年大运与流年走势解读/);
 
     // Manually toggling 子女 switches to manual mode and adds 子女 into preview
     await page.getByRole("button", { name: "子女" }).click();
@@ -157,6 +163,33 @@ test.describe("V3 Font-Size Submenu & Chart-Classic Linkage E2E", () => {
 
     // Unchecking 5-year trend removes it from preview
     await page.getByLabel("距今前后 5 年走势解读").uncheck();
-    await expect(preview).not.toHaveValue(/## 距今前后 5 年走势解读/);
+    await expect(preview).not.toHaveValue(/距今前后 5 年/);
+  });
+
+  test("Ordinary divination (Liuyao) hides natal 3-item options and never leaks them or unrelated destiny terms into copied preview", async ({
+    page,
+  }) => {
+    await clearV3Storage(page);
+
+    await page.getByRole("tab", { name: /周易三式/ }).click();
+    await page.getByText("六爻纳甲占卜").click();
+    await page.getByRole("button", { name: "仅离线起卦" }).click();
+
+    await page.getByRole("tab", { name: "提示词" }).click();
+
+    // Natal-only 3-item controls must NOT appear on Liuyao divination
+    await expect(page.getByText(/领域深度解析（已选/)).toHaveCount(0);
+    await expect(page.getByLabel("距今前后 5 年走势解读")).toHaveCount(0);
+    await expect(page.getByLabel("核心建议与风险规避")).toHaveCount(0);
+
+    const questionInput = page.getByPlaceholder("补充你的具体提问（选填）");
+    await questionInput.fill("请分析这次合作的事业、财运、婚恋和健康结果");
+
+    const preview = page.getByLabel("提示词预览与编辑");
+    await expect(preview).toHaveValue(/六爻纳甲/);
+    await expect(preview).not.toHaveValue(/领域深度解析/);
+    await expect(preview).not.toHaveValue(/距今前后 5 年/);
+    await expect(preview).not.toHaveValue(/核心建议与风险规避/);
+    await expect(preview).not.toHaveValue(/大运流年|生年四化|长期本命|长期宿命/);
   });
 });

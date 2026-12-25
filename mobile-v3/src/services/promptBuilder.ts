@@ -21,7 +21,11 @@ import type {
 } from "../types";
 import { formatByLocale } from "../utils/i18nScript";
 import { getDeviceToday } from "../utils/dateTime";
-import { buildStructuredEnhancementBlock, buildStructuredOutputFormatExtras } from "./promptEnhancements";
+import {
+  buildStructuredEnhancementBlock,
+  buildStructuredOutputFormatExtras,
+  resolvePromptCapabilities,
+} from "./promptEnhancements";
 import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 
 export type RuleInjectionMode = "matched" | "full";
@@ -393,8 +397,8 @@ function buildRoleAndFormatHeader(
       "## 分析要求",
       `- 合参模式：${modeLabel}。`,
       "- 严格以提供的固定多盘数据为准，严禁重排、不得篡改盘面、不编造未给出的古籍原句；全程仅用简体中文直接输出正式结论，不要夹杂英文或内部思考过程。",
-      "- 必须先逐体系独立分析并各自匹配本体系古籍，每个体系只出现一次独立结论；长期本命趋势（如八字、紫微）与当次占卜问事（如六爻、奇门）必须区分时间尺度，不得强行混同。",
-      "- 未提供的流年、四化或细节资料必须明确标缺，严禁补造数据或跨体系借用古籍引文。",
+      "- 必须先逐体系独立分析并各自匹配本体系古籍，每个体系只出现一次独立结论；不同体系的时间尺度与推演口径必须严格区分，不得强行混同。",
+      "- 盘面未提供的数据或细节资料必须明确标缺，严禁补造数据或跨体系借用古籍引文。",
       "- 论断须由各盘特征与古籍理法自然推导出结论，给出明确的时间范围、吉凶属性与影响程度。",
       mobileMarkdownRule,
       getStyleLine(tone),
@@ -412,7 +416,7 @@ function buildRoleAndFormatHeader(
       "1. 盘面核心结构与理法解析",
       "2. 针对所问事项的深度推演",
       "3. 关键时间节点与趋势研判",
-      "4. 核心建议与风险规避",
+      "4. 务实行动建议与风险提醒",
     ],
   };
 
@@ -427,7 +431,7 @@ function buildRoleAndFormatHeader(
     ...(spec
       ? [
           `- 专业边界：${spec.boundaryNote}`,
-          "- 未提供的流年、四化、神煞或细节资料必须明确标缺，严禁补造数据或伪造引文。",
+          "- 盘面未提供的数据或细节资料必须明确标缺，严禁补造数据或伪造引文。",
           mobileMarkdownRule,
         ]
       : []),
@@ -811,6 +815,7 @@ function buildPersonalizationLines(opts: {
   citationMode?: ClassicCitationMode;
   selectedDirections?: string[];
   perSystemDirections?: Record<string, string[]>;
+  allowLifeDomains?: boolean;
 }): string[] {
   const lines: string[] = [];
 
@@ -857,7 +862,9 @@ function buildPersonalizationLines(opts: {
 
   if (opts.selectedDirections && opts.selectedDirections.length > 0) {
     lines.push(
-      `- 选定分析方向（结合下方已选领域重点展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
+      opts.allowLifeDomains
+        ? `- 选定分析方向（结合下方已选领域重点展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
+        : `- 选定分析方向（紧扣以下方向展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
     );
   }
 
@@ -1033,9 +1040,14 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
 
   const tDate = opts.transitDate || getDeviceToday();
   const anchorYear = Number(tDate.slice(0, 4)) || new Date().getFullYear();
+  const cap = resolvePromptCapabilities(opts.skillId, opts.contextJson, {
+    anchorYear,
+    question: opts.question,
+  });
   const enhancementArgs = {
     skillId: opts.skillId,
     question: opts.question,
+    contextJson: opts.contextJson,
     selectedDirections: opts.selectedDirections,
     selectedDomains: opts.selectedDomains,
     includeFiveYearTrend: opts.includeFiveYearTrend,
@@ -1051,7 +1063,10 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     formatExtras
   );
   const enhancementBlock = buildStructuredEnhancementBlock(enhancementArgs);
-  const personalizationLines = buildPersonalizationLines(opts);
+  const personalizationLines = buildPersonalizationLines({
+    ...opts,
+    allowLifeDomains: cap.allowLifeDomains,
+  });
   const headerWithPersonalization =
     opts.stance || opts.expression || opts.depth || opts.citationMode || opts.selectedDirections?.length
       ? `${baseHeaderBlock}\n\n## 个性化分析配置\n${personalizationLines.join("\n")}`
@@ -1145,6 +1160,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
       const subEnhArgs = {
         skillId: card.system_id,
         question: opts.question,
+        contextJson: { summary_zh: card.summary_zh || "" },
         selectedDirections: opts.perSystemDirections?.[card.system_id] ?? opts.selectedDirections,
         selectedDomains: opts.selectedDomains,
         includeFiveYearTrend: opts.includeFiveYearTrend,

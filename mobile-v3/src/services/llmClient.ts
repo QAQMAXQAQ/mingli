@@ -400,6 +400,7 @@ export async function analyzeKanxiangDirect(params: {
   const kanxiangEnhancement = buildStructuredEnhancementBlock({
     skillId: "tenpai-kanxiang",
     question: params.focus || "综合观察",
+    contextJson: { type: params.type },
     anchorYear: new Date().getFullYear(),
   });
   const sysPrompt =
@@ -453,6 +454,7 @@ export async function analyzeVedicImageDirect(params: {
   const vedicEnhancement = buildStructuredEnhancementBlock({
     skillId: "vedic-reader",
     question: params.question || "请做全面专业解析",
+    contextJson: { source: "uploaded_chart_image" },
     anchorYear: new Date().getFullYear(),
   });
   const sysPrompt =

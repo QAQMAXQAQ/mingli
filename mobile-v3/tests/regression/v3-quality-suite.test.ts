@@ -10,7 +10,13 @@ import {
 } from "../helpers/algorithmDiffChecker.ts";
 import { SKILL_CATALOG } from "../../src/registry/skillRegistry.ts";
 import { buildUnifiedPrompt } from "../../src/services/promptBuilder.ts";
-import { SKILL_SCHOOL_RULES, detectDomainsFromQuestion } from "../../src/services/promptEnhancements.ts";
+import {
+  SKILL_CAPABILITY_WHITELIST,
+  SKILL_SCHOOL_RULES,
+  detectDomainsFromQuestion,
+  resolvePromptCapabilities,
+} from "../../src/services/promptEnhancements.ts";
+import { buildExternalFollowupPrompt } from "../../src/services/promptWorkspaceUtils.ts";
 import { scorePromptResult } from "../../src/services/promptQualityScorer.ts";
 import { searchDualCitations } from "../../src/services/knowledgeIndex.ts";
 import { calculateBaziZiweiOffline } from "../../src/engines/baziZiweiEngine.ts";
@@ -119,29 +125,99 @@ test("V3-Q2: Classic citation accuracy — every returned excerpt exists verbati
   env.reset();
 });
 
-test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core advice + school rules across all 35 modules", async () => {
+test("V3-Q3: 35-module capability whitelist, actual chart-data gating, positive/negative scope, legacy-draft guard & mixed cross-system isolation", async () => {
   const env = installOfflineTestEnv(path.join(ROOT, "public"));
+  const db = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/baseline/standard_charts_db_35.json"), "utf8"));
+  const pA = db.profiles.std_male_1992;
+  const pB = db.profiles.std_female_1996;
+  const bzZw = calculateBaziZiweiOffline({
+    solar_date: pA.solar_date,
+    time_str: pA.time_str,
+    longitude: pA.longitude,
+    gender: pA.gender,
+    use_true_solar_time: true,
+  });
+  const vedA = calculateVedicChartOffline({
+    solar_date: pA.solar_date,
+    time_str: pA.time_str,
+    latitude: pA.latitude,
+    longitude: pA.longitude,
+    timezone: pA.timezone,
+  });
+  const vedB = calculateVedicChartOffline({
+    solar_date: pB.solar_date,
+    time_str: pB.time_str,
+    latitude: pB.latitude,
+    longitude: pB.longitude,
+    timezone: pB.timezone,
+  });
 
-  // Dynamic domain selection check
-  const careerOnly = detectDomainsFromQuestion("bazi", "明年适合跳槽还是创业合伙？");
+  const realCharts: Record<string, Record<string, unknown>> = {
+    bazi: { bazi: bzZw.contextJson.bazi, true_solar_time_info: bzZw.contextJson.true_solar_time_info },
+    ziwei: { ziwei: bzZw.contextJson.ziwei, true_solar_time_info: bzZw.contextJson.true_solar_time_info },
+    "qizheng-siyu": calculateQizhengOffline({ solar_date: pA.solar_date, time_str: pA.time_str, longitude: pA.longitude }).contextJson,
+    "western-astro": calculateWesternAstroOffline({ solar_date: pA.solar_date, time_str: pA.time_str, longitude: pA.longitude, transit_date: "2026-12-25" }).contextJson,
+    mingyu: bzZw.contextJson,
+    "liuyao-divination": castDivinationOffline({ skill_id: "liuyao-divination", question: "标准样本", manual_input: "7,8,9,7,8,6" }).contextJson,
+    "dayan-yijing": castDivinationOffline({ skill_id: "dayan-yijing", question: "标准样本", manual_input: "7,8,9,7,8,6" }).contextJson,
+    "lianshan-yi": castDivinationOffline({ skill_id: "lianshan-yi", question: "标准样本", manual_input: "7,8,9,7,8,6" }).contextJson,
+    "meihua-yishu": castDivinationOffline({ skill_id: "meihua-yishu", question: "标准样本", cast_mode: "num", manual_input: "6,8,9" }).contextJson,
+    "xiaoliuren-divination": castDivinationOffline({ skill_id: "xiaoliuren-divination", question: "标准样本", manual_input: "3,5,7" }).contextJson,
+    "qimen-forecast": castDivinationOffline({ skill_id: "qimen-forecast", question: "标准样本", cast_mode: "time" }).contextJson,
+    "liuren-skill": castDivinationOffline({ skill_id: "liuren-skill", question: "标准样本", cast_mode: "time" }).contextJson,
+    "taiyi-skill": castDivinationOffline({ skill_id: "taiyi-skill", question: "标准样本", year: 2026 }).contextJson,
+    tarot: (await drawTarotOffline("three", "莱德·韦特（1909 公版）")) as unknown as Record<string, unknown>,
+    "tenpai-kanxiang": { type: "face", features: [{ label: "印堂", x: 500, y: 320 }] },
+    jinkoujue: castJinkoujueOffline({ question: "标准样本", cast_mode: "number", manual_input: "18" }).contextJson,
+    "xuankong-feixing": calculateXuankongOffline({ question: "标准样本", period: 9, facing_mountain: "午", year: 2026 }).contextJson,
+    lingqijing: castLingqijingOffline({ question: "标准样本" }).contextJson,
+    "heluo-lishu": calculateHeluoOffline({ profile: pA, question: "标准样本", target_year: 2026 }).contextJson,
+    "xiuyao-hehun": calculateXiuyaoHehunOffline({ profileA: pA, profileB: pB, question: "标准样本" }).contextJson,
+    "zeri-huangli": calculateZeriOffline({ question: "标准样本", event_type: "开市", start_date: "2026-12-25", days: 30 }).contextJson,
+    lenormand: drawLenormandOffline({ question: "标准样本", spread: "three" }).contextJson,
+    runes: castRunesOffline({ question: "标准样本", spread: "three" }).contextJson,
+    geomancy: castGeomancyOffline({ question: "标准样本" }).contextJson,
+    numerology: calculateNumerologyOffline({ profile: pA, question: "标准样本", target_year: 2026 }).contextJson,
+    "mayan-tzolkin": calculateMayanTzolkinOffline({ profile: pA, question: "标准样本" }).contextJson,
+    "human-design": calculateHumanDesignOffline({ profile: pA, question: "标准样本" }).contextJson,
+    "vedic-calculator": { chart_a: vedA.chart },
+    "vedic-reader": { source: "uploaded_chart_image" },
+    "vedic-core": { chart_a: vedA.chart },
+    "vedic-career": { chart_a: vedA.chart },
+    "vedic-love": { chart_a: vedA.chart },
+    "vedic-prashna": { chart_a: vedA.chart, tajika_contact: "Ithasala" },
+    "vedic-rectifier": { chart_a: vedA.chart, life_events: "2018毕业" },
+    "vedic-synastry": { chart_a: vedA.chart, chart_b: vedB.chart },
+  };
+
+  // 1. Dynamic domain selection on natal charts (requires actual chart data)
+  const careerOnly = detectDomainsFromQuestion("bazi", "明年适合跳槽还是创业合伙？", undefined, undefined, realCharts.bazi);
   assert.deepEqual(careerOnly.map((d) => d.key), ["career"]);
 
-  const loveAndHealth = detectDomainsFromQuestion("ziwei", "近期感情婚恋和身体健康怎么样？");
+  const loveAndHealth = detectDomainsFromQuestion("ziwei", "近期感情婚恋和身体健康怎么样？", undefined, undefined, realCharts.ziwei);
   assert.deepEqual(loveAndHealth.map((d) => d.key), ["love", "health"]);
 
   const fullNatal = detectDomainsFromQuestion(
     "bazi",
     "请做全面综合命盘分析",
-    ["性格特质与日主强弱", "事业方向与行业适配", "财运结构与消费特征"]
+    ["性格特质与日主强弱", "事业方向与行业适配", "财运结构与消费特征"],
+    undefined,
+    realCharts.bazi
   );
-  assert.equal(fullNatal.length, 6, "Natal comprehensive query should automatically include all 6 domains even with default selectedDirections");
+  assert.equal(fullNatal.length, 6, "Natal comprehensive query with real chart data should include all 6 domains");
 
-  // Explicit manual domain selection & toggle switches check
+  // Non-natal divination MUST return [] even if explicitDomains are forced
+  assert.deepEqual(
+    detectDomainsFromQuestion("liuyao-divination", "全面分析事业财运婚恋子女六亲健康", undefined, ["career", "wealth", "love"], realCharts["liuyao-divination"]),
+    []
+  );
+
+  // 2. Natal manual toggle & missing timing-data guard (bazi without da_yun must NOT force 5-year trend)
   const manualBuilt = await buildUnifiedPrompt({
     skillId: "bazi",
     skillName: "四柱八字",
     question: "请做全面分析",
-    contextJson: { sample_skill: "bazi" },
+    contextJson: realCharts.bazi,
     tone: "balanced",
     ruleMode: "matched",
     transitDate: "2026-12-25",
@@ -150,14 +226,96 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
     includeCoreAdvice: true,
   });
   assert.ok(manualBuilt.fullStandalonePrompt.includes("领域深度解析（已勾选领域：子女 / 六亲 / 健康）"));
-  assert.ok(manualBuilt.fullStandalonePrompt.includes("距今前后 5 年走势解读"));
+  assert.ok(manualBuilt.fullStandalonePrompt.includes("距今前后 5 年大运与流年走势解读"));
   assert.ok(manualBuilt.fullStandalonePrompt.includes("核心建议与风险规避"));
+
+  const baziNoTiming = await buildUnifiedPrompt({
+    skillId: "bazi",
+    skillName: "四柱八字",
+    question: "请做全面分析",
+    contextJson: { bazi: { day_master: "甲" } },
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+    includeFiveYearTrend: true,
+    includeCoreAdvice: true,
+  });
+  assert.ok(baziNoTiming.fullStandalonePrompt.includes("领域深度解析"));
+  assert.ok(!baziNoTiming.fullStandalonePrompt.includes("距今前后 5 年"), "Bazi without da_yun must NOT force 5-year trend");
+
+  // S6.1: Bazi gapped / insufficient da_yun & Ziwei age-only without birth year must NOT enable 5-year trend
+  const baziGappedCap = resolvePromptCapabilities(
+    "bazi",
+    { bazi: { day_master: "甲", da_yun: [{ start_year: 2020, end_year: 2024 }, { start_year: 2027, end_year: 2032 }] } },
+    { anchorYear: 2026 }
+  );
+  assert.equal(baziGappedCap.allowFiveYearTrend, false, "Gapped da_yun (missing 2025-2026) must NOT pass");
+
+  const baziTitleOnlyCap = resolvePromptCapabilities(
+    "bazi",
+    { summary_zh: "八字四柱：壬申 乙巳 甲寅 己巳\n大运排布：" },
+    { anchorYear: 2026 }
+  );
+  assert.equal(baziTitleOnlyCap.allowFiveYearTrend, false, "Title-only 大运排布 must NOT pass");
+
+  const ziweiAgeOnlyCap = resolvePromptCapabilities(
+    "ziwei",
+    { ziwei: { palaces: [{ name: "命宫", decadal: { range: [26, 35] } }] } },
+    { anchorYear: 2026 }
+  );
+  assert.equal(ziweiAgeOnlyCap.allowFiveYearTrend, false, "Ziwei age-only decadal without birth year must NOT pass");
+
+  // S6.1: Single short-term question on full natal chart must NOT default-expand into 10-year trend
+  const baziShortTerm = await buildUnifiedPrompt({
+    skillId: "bazi",
+    skillName: "四柱八字",
+    question: "今天下午这场面试能顺利通过吗？",
+    contextJson: realCharts.bazi,
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+  });
+  assert.ok(!baziShortTerm.fullStandalonePrompt.includes("距今前后 5 年"), "Short-term single question must NOT default-expand 10-year trend");
+
+  // S6.1: No duplicate tasks between ## 输出格式 and ## 本命盘面细化要求
+  assert.equal(
+    (manualBuilt.systemPrompt.match(/领域深度解析/g) || []).length,
+    1,
+    "领域深度解析 should appear once (no directory/body duplication)"
+  );
+  assert.equal(
+    (manualBuilt.systemPrompt.match(/距今前后 5 年/g) || []).length,
+    1,
+    "距今前后 5 年 should appear once (no directory/body duplication)"
+  );
+  assert.equal(
+    (manualBuilt.systemPrompt.match(/核心建议与风险规避/g) || []).length,
+    1,
+    "核心建议与风险规避 should appear once (no directory/body duplication)"
+  );
+
+  // S6.1: Vedic Prashna classics must filter out natal dasha / career-jump entries without altering quotes
+  const prashnaPrompt = await buildUnifiedPrompt({
+    skillId: "vedic-prashna",
+    skillName: "吠陀卜卦（Prashna）",
+    question: "这次跳槽求职事业能否顺利拿到 offer？",
+    contextJson: realCharts["vedic-prashna"],
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+  });
+  assert.ok(!prashnaPrompt.fullStandalonePrompt.includes("大运引动"), "Vedic Prashna must NOT pull natal dasha classics");
+  assert.ok(!prashnaPrompt.fullStandalonePrompt.includes("事业跃升"), "Vedic Prashna must NOT pull natal career-jump classics");
+  assert.ok(
+    prashnaPrompt.classics.some((c) => /五十六颂|提问之道/.test(c.book)),
+    "Vedic Prashna should match authentic horary classics"
+  );
 
   const toggledOffBuilt = await buildUnifiedPrompt({
     skillId: "bazi",
     skillName: "四柱八字",
     question: "请分析事业",
-    contextJson: { sample_skill: "bazi" },
+    contextJson: realCharts.bazi,
     tone: "balanced",
     ruleMode: "matched",
     transitDate: "2026-12-25",
@@ -166,10 +324,10 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
     includeCoreAdvice: false,
   });
   assert.ok(toggledOffBuilt.fullStandalonePrompt.includes("领域深度解析（已勾选领域：事业）"));
-  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("## 距今前后 5 年走势解读"));
-  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("## 核心建议与风险规避"));
+  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("距今前后 5 年"));
+  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("### 核心建议与风险规避"));
 
-  // Cross-system per-system segments must also include domain depth + 5-year trend + core advice
+  // 3. Mixed cross-system isolation: bazi + liuyao-divination + tarot (synthesis must NOT force the 3 items)
   const crossBuilt = await buildUnifiedPrompt({
     skillId: "cross-system",
     skillName: "跨术数多盘合参",
@@ -177,54 +335,98 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
     contextJson: {
       target_date: "2026-12-25",
       evidence_cards: [
-        { system_id: "bazi", system_name: "四柱八字", summary_zh: "日元甲木，月令寅月，正官透干" },
+        {
+          system_id: "bazi",
+          system_name: "四柱八字",
+          summary_zh:
+            "八字四柱：壬申年 乙巳月 甲寅日 己巳时\n大运排布：1996年5岁丙午、2006年15岁丁未、2016年25岁戊申、2026年35岁己酉",
+        },
         { system_id: "liuyao-divination", system_name: "六爻纳甲", summary_zh: "本卦乾为天，变卦天风姤，初爻动" },
+        { system_id: "tarot", system_name: "塔罗抽牌", summary_zh: "第1位：愚者（正位）" },
       ],
     },
     tone: "balanced",
     ruleMode: "matched",
     transitDate: "2026-12-25",
+    selectedDomains: ["career", "wealth", "love", "children", "family", "health"],
+    includeFiveYearTrend: true,
+    includeCoreAdvice: true,
   });
-  assert.ok(crossBuilt.crossSystemSegments && crossBuilt.crossSystemSegments.length >= 2);
-  for (const seg of crossBuilt.crossSystemSegments.filter((s) => s.id !== "cross-synthesis")) {
-    assert.ok(seg.prompt.includes("领域深度解析"), `Cross segment ${seg.id} missing 领域深度解析`);
-    assert.ok(seg.prompt.includes("距今前后 5 年"), `Cross segment ${seg.id} missing 距今前后 5 年`);
-    assert.ok(seg.prompt.includes("核心建议与风险规避"), `Cross segment ${seg.id} missing 核心建议与风险规避`);
-  }
+  assert.ok(!crossBuilt.fullStandalonePrompt.includes("领域深度解析"), "Cross-system synthesis must NOT force generic life domains");
+  assert.ok(!crossBuilt.fullStandalonePrompt.includes("距今前后 5 年"), "Cross-system synthesis must NOT force generic 5-year trend");
+  assert.ok(!crossBuilt.fullStandalonePrompt.includes("核心建议与风险规避"), "Cross-system synthesis must NOT force generic core advice");
 
-  // All 35 modules must have explicit school rules and score >= 90 (Grade A)
+  const segBazi = crossBuilt.crossSystemSegments?.find((s) => s.id === "bazi");
+  const segLiuyao = crossBuilt.crossSystemSegments?.find((s) => s.id === "liuyao-divination");
+  const segTarot = crossBuilt.crossSystemSegments?.find((s) => s.id === "tarot");
+  const segSynth = crossBuilt.crossSystemSegments?.find((s) => s.id === "cross-synthesis");
+  assert.ok(segBazi && segLiuyao && segTarot && segSynth);
+  assert.ok(segBazi.prompt.includes("领域深度解析") && segBazi.prompt.includes("距今前后 5 年大运与流年走势"));
+  assert.ok(!segLiuyao.prompt.includes("领域深度解析") && !segLiuyao.prompt.includes("距今前后 5 年") && !segLiuyao.prompt.includes("核心建议与风险规避"));
+  assert.ok(!segTarot.prompt.includes("领域深度解析") && !segTarot.prompt.includes("距今前后 5 年") && !segTarot.prompt.includes("核心建议与风险规避"));
+  assert.ok(!segSynth.prompt.includes("领域深度解析") && !segSynth.prompt.includes("距今前后 5 年"));
+
+  // 4. External follow-up must NOT leak unrelated Bazi/Ziwei terms
+  const extFollowup = buildExternalFollowupPrompt({
+    kind: "check_errors",
+    skillName: "塔罗抽牌与高清合图",
+    originalQuestion: "这周面试结果如何",
+  });
+  assert.ok(!/流年|四化|干支|动爻/.test(extFollowup), "External follow-up must not leak unrelated destiny terms");
+
+  // 5. All 35 registered modules: explicit whitelist, real chart output, legacy-draft force-on guard, Grade A score
   assert.equal(SKILL_CATALOG.length, 35);
   for (const skill of SKILL_CATALOG) {
     assert.ok(SKILL_SCHOOL_RULES[skill.id], `Missing school rule annotation for ${skill.id}`);
-    const built = await buildUnifiedPrompt({
+    assert.ok(SKILL_CAPABILITY_WHITELIST[skill.id], `Missing capability whitelist entry for ${skill.id}`);
+    const ctx = realCharts[skill.id];
+    assert.ok(ctx, `Missing real chart fixture for ${skill.id}`);
+    const cap = resolvePromptCapabilities(skill.id, ctx);
+
+    const promptOpts = {
       skillId: skill.id,
       skillName: skill.name,
       question: "请结合事业、财运、婚恋、子女、六亲与健康给出详细分析与建议",
-      contextJson: { sample_skill: skill.id, note: "标准匿名测试盘面数据" },
-      tone: "balanced",
-      ruleMode: "matched",
+      contextJson: ctx,
+      tone: "balanced" as const,
+      ruleMode: "matched" as const,
       transitDate: "2026-12-25",
+      // Simulate legacy draft forcing all 3 items ON
+      selectedDomains: ["career", "wealth", "love", "children", "family", "health"] as const,
+      includeFiveYearTrend: true,
+      includeCoreAdvice: true,
+    };
+    const built = await buildUnifiedPrompt({
+      ...promptOpts,
+      selectedDomains: [...promptOpts.selectedDomains],
     });
-
-    const report = scorePromptResult(
-      {
-        skillId: skill.id,
-        skillName: skill.name,
-        question: "请结合事业、财运、婚恋、子女、六亲与健康给出详细分析与建议",
-        contextJson: { sample_skill: skill.id },
-        tone: "balanced",
-        ruleMode: "matched",
-      },
-      built
-    );
+    const report = scorePromptResult({ ...promptOpts, selectedDomains: [...promptOpts.selectedDomains] }, built);
     assert.ok(
       report.totalScore >= 90 && report.grade === "A",
       `Prompt score too low for ${skill.id}: ${report.totalScore} (${JSON.stringify(report.dimensions)})`
     );
-    assert.ok(built.fullStandalonePrompt.includes("领域深度解析"));
-    assert.ok(built.fullStandalonePrompt.includes("2021") && built.fullStandalonePrompt.includes("2031"));
-    assert.ok(built.fullStandalonePrompt.includes("核心建议与风险规避"));
-    assert.ok(built.fullStandalonePrompt.includes("子女：") && built.fullStandalonePrompt.includes("六亲：") && built.fullStandalonePrompt.includes("健康："));
+
+    if (cap.allowLifeDomains) {
+      assert.ok(built.fullStandalonePrompt.includes("领域深度解析"), `${skill.id} should include 领域深度解析`);
+      assert.ok(built.fullStandalonePrompt.includes("核心建议与风险规避"), `${skill.id} should include 核心建议与风险规避`);
+    } else {
+      assert.ok(!built.fullStandalonePrompt.includes("领域深度解析"), `${skill.id} must NOT leak 领域深度解析`);
+      assert.ok(!built.fullStandalonePrompt.includes("距今前后 5 年"), `${skill.id} must NOT leak 距今前后 5 年`);
+      assert.ok(!built.fullStandalonePrompt.includes("核心建议与风险规避"), `${skill.id} must NOT leak 核心建议与风险规避`);
+      assert.ok(!built.fullStandalonePrompt.includes("发展方向：适合的城市"), `${skill.id} must NOT leak generic life advice`);
+      assert.ok(!/长期本命|长期宿命|长期命理|大运流年|生年四化|紫微大限|洞微大限/.test(built.systemPrompt), `${skill.id} leaked unrelated destiny terms`);
+    }
+
+    if (cap.allowFiveYearTrend) {
+      assert.ok(built.fullStandalonePrompt.includes("距今前后 5 年"), `${skill.id} with timing data should include 距今前后 5 年`);
+      assert.ok(built.fullStandalonePrompt.includes(cap.timingTerm || ""), `${skill.id} should use system timing term`);
+    } else {
+      assert.ok(!built.fullStandalonePrompt.includes("距今前后 5 年"), `${skill.id} without timing data must NOT force 距今前后 5 年`);
+    }
+
+    // Ensure no duplicate top-level ## headings in systemPrompt
+    const h2List = built.systemPrompt.split(/\r?\n/).filter((l) => /^##\s+/.test(l.trim())).map((l) => l.trim());
+    assert.equal(new Set(h2List).size, h2List.length, `${skill.id} has duplicate ## headings: ${h2List.join(", ")}`);
   }
   env.reset();
 });
