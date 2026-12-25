@@ -1,5 +1,6 @@
 import { loadSettings } from "../storage";
 import { buildUnifiedPrompt } from "./promptBuilder";
+import { buildStructuredEnhancementBlock } from "./promptEnhancements";
 import { loadSkillSystemPrompt } from "./skillLoader";
 import type {
   AppSettings,
@@ -7,6 +8,7 @@ import type {
   ClassicCitationMode,
   CrossSystemMode,
   KanxiangFeature,
+  LifeDomainKey,
   PromptAttachedItem,
   PromptDepth,
   PromptExpression,
@@ -181,6 +183,9 @@ export async function interpretChartOrCastDirect(params: {
   citationMode?: ClassicCitationMode;
   selectedDirections?: string[];
   perSystemDirections?: Record<string, string[]>;
+  selectedDomains?: LifeDomainKey[];
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
   crossSystemMode?: CrossSystemMode;
   attachedItems?: PromptAttachedItem[];
   /** U08: 用户在提示词工作区编辑后的稿件，直接原样发送给内置 AI */
@@ -212,6 +217,9 @@ export async function interpretChartOrCastDirect(params: {
     citationMode: params.citationMode,
     selectedDirections: params.selectedDirections,
     perSystemDirections: params.perSystemDirections,
+    selectedDomains: params.selectedDomains,
+    includeFiveYearTrend: params.includeFiveYearTrend,
+    includeCoreAdvice: params.includeCoreAdvice,
     crossSystemMode: params.crossSystemMode,
     attachedItems: params.attachedItems,
   });
@@ -389,10 +397,15 @@ export async function analyzeKanxiangDirect(params: {
       : "kanxiang-palm";
 
   const baseSysPrompt = await loadSkillSystemPrompt("tenpai-kanxiang", params.tone, refKey);
+  const kanxiangEnhancement = buildStructuredEnhancementBlock({
+    skillId: "tenpai-kanxiang",
+    question: params.focus || "综合观察",
+    anchorYear: new Date().getFullYear(),
+  });
   const sysPrompt =
     s.language === "zh-TW"
-      ? `${baseSysPrompt}\n\n【輸出語言要求】JSON 中的 label、detail、retake_advice、report_markdown 全部使用規範繁體中文撰寫。`
-      : baseSysPrompt;
+      ? `${baseSysPrompt}\n\n${kanxiangEnhancement}\n\n【輸出語言要求】JSON 中的 label、detail、retake_advice、report_markdown 全部使用規範繁體中文撰寫。`
+      : `${baseSysPrompt}\n\n${kanxiangEnhancement}`;
   const instruction = [
     `分析类型：${params.type}`,
     `图片数量：${params.imagesBase64.length}`,
@@ -437,10 +450,15 @@ export async function analyzeVedicImageDirect(params: {
 }): Promise<string> {
   const s = loadSettings();
   const baseSysPrompt = await loadSkillSystemPrompt("vedic-reader", params.tone);
+  const vedicEnhancement = buildStructuredEnhancementBlock({
+    skillId: "vedic-reader",
+    question: params.question || "请做全面专业解析",
+    anchorYear: new Date().getFullYear(),
+  });
   const sysPrompt =
     s.language === "zh-TW"
-      ? `${baseSysPrompt}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫完整解讀。`
-      : baseSysPrompt;
+      ? `${baseSysPrompt}\n\n${vedicEnhancement}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫完整解讀。`
+      : `${baseSysPrompt}\n\n${vedicEnhancement}`;
   const text = `用户需求：${params.question}\n请提取该吠陀星盘截图中的上升、行星落座、星宿、D1/D9 与大运信息并给出结构化中文解读。`;
 
   const target = resolveVisionTarget(s);

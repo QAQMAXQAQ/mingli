@@ -126,4 +126,37 @@ test.describe("V3 Font-Size Submenu & Chart-Classic Linkage E2E", () => {
     const label2 = await focusSection.locator("button").first().innerText();
     expect(label2).not.toBe(label1);
   });
+
+  test("Prompt tab renders 6 life-domain options with auto-match, 5-year trend & core advice in live preview", async ({
+    page,
+  }) => {
+    await clearV3Storage(page);
+
+    await page.getByText("四柱八字（问真细盘）").click();
+    await page.getByRole("button", { name: "仅离线秒出盘" }).click();
+
+    // Switch to Prompt tab (提示词)
+    await page.getByRole("tab", { name: "提示词" }).click();
+    await expect(page.getByText(/领域深度解析（已选/)).toBeVisible();
+
+    const preview = page.getByLabel("提示词预览与编辑");
+    await expect(preview).toHaveValue(/领域深度解析/);
+    await expect(preview).toHaveValue(/距今前后 5 年走势解读/);
+    await expect(preview).toHaveValue(/核心建议与风险规避/);
+
+    // Typing a focused question auto-matches domains (婚恋 + 健康)
+    const questionInput = page.getByPlaceholder("补充你的具体提问（选填）");
+    await questionInput.fill("请问近期婚恋感情和身体健康走势？");
+    await expect(preview).toHaveValue(/领域深度解析（根据所问自动匹配：婚恋 \/ 健康）/);
+
+    // Manually toggling 子女 switches to manual mode and adds 子女 into preview
+    await page.getByRole("button", { name: "子女" }).click();
+    await expect(page.getByText("手动定制")).toBeVisible();
+    await expect(preview).toHaveValue(/领域深度解析（已勾选领域：婚恋 \/ 子女 \/ 健康）/);
+    await expect(preview).toHaveValue(/子女：/);
+
+    // Unchecking 5-year trend removes it from preview
+    await page.getByLabel("距今前后 5 年走势解读").uncheck();
+    await expect(preview).not.toHaveValue(/## 距今前后 5 年走势解读/);
+  });
 });

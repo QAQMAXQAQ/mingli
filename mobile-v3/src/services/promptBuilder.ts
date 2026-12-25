@@ -12,6 +12,7 @@ import type {
   ChatMessage,
   ClassicCitationMode,
   CrossSystemMode,
+  LifeDomainKey,
   PromptAttachedItem,
   PromptDepth,
   PromptExpression,
@@ -20,7 +21,7 @@ import type {
 } from "../types";
 import { formatByLocale } from "../utils/i18nScript";
 import { getDeviceToday } from "../utils/dateTime";
-import { buildStructuredEnhancementBlock } from "./promptEnhancements";
+import { buildStructuredEnhancementBlock, buildStructuredOutputFormatExtras } from "./promptEnhancements";
 import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 
 export type RuleInjectionMode = "matched" | "full";
@@ -43,6 +44,10 @@ export interface BuildPromptOptions {
   /** U05: 所选分析方向与合参逐体系独立方向 */
   selectedDirections?: string[];
   perSystemDirections?: Record<string, string[]>;
+  /** V3: 领域深度解析多选、距今前后5年走势、核心建议与风险规避开关 */
+  selectedDomains?: LifeDomainKey[];
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
   /** U06: 四档详细程度与古籍引用模式 */
   depth?: PromptDepth;
   citationMode?: ClassicCitationMode;
@@ -347,7 +352,8 @@ function buildRoleAndFormatHeader(
   skillId: string,
   skillName: string,
   tone: ToneMode,
-  crossSystemMode: CrossSystemMode = "independent_then_compare"
+  crossSystemMode: CrossSystemMode = "independent_then_compare",
+  formatExtras: string[] = []
 ): string {
   const mobileMarkdownRule =
     "- 排版要求：使用清晰 Markdown 分级标题、短段落、重点加粗，体系间使用 `---` 分隔；对照表不超过 4 列，文末附简短摘要，方便手机阅读。";
@@ -395,6 +401,7 @@ function buildRoleAndFormatHeader(
       "",
       "## 输出格式（先独立分析，再横向对照）",
       ...formatSteps,
+      ...formatExtras,
     ].join("\n");
   }
 
@@ -428,6 +435,7 @@ function buildRoleAndFormatHeader(
     "",
     "## 输出格式",
     ...profile.format,
+    ...formatExtras,
   ].join("\n");
 }
 
@@ -849,7 +857,7 @@ function buildPersonalizationLines(opts: {
 
   if (opts.selectedDirections && opts.selectedDirections.length > 0) {
     lines.push(
-      `- 选定分析方向（仅围绕已选方向重点展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
+      `- 选定分析方向（结合下方已选领域重点展开，未选领域不得擅自扩写长章节）：${opts.selectedDirections.join("、")}。`
     );
   }
 
@@ -1023,15 +1031,26 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
       .join("\n\n");
   }
 
-  const baseHeaderBlock = buildRoleAndFormatHeader(opts.skillId, opts.skillName, opts.tone, crossMode);
   const tDate = opts.transitDate || getDeviceToday();
   const anchorYear = Number(tDate.slice(0, 4)) || new Date().getFullYear();
-  const enhancementBlock = buildStructuredEnhancementBlock({
+  const enhancementArgs = {
     skillId: opts.skillId,
     question: opts.question,
     selectedDirections: opts.selectedDirections,
+    selectedDomains: opts.selectedDomains,
+    includeFiveYearTrend: opts.includeFiveYearTrend,
+    includeCoreAdvice: opts.includeCoreAdvice,
     anchorYear,
-  });
+  };
+  const formatExtras = buildStructuredOutputFormatExtras(enhancementArgs);
+  const baseHeaderBlock = buildRoleAndFormatHeader(
+    opts.skillId,
+    opts.skillName,
+    opts.tone,
+    crossMode,
+    formatExtras
+  );
+  const enhancementBlock = buildStructuredEnhancementBlock(enhancementArgs);
   const personalizationLines = buildPersonalizationLines(opts);
   const headerWithPersonalization =
     opts.stance || opts.expression || opts.depth || opts.citationMode || opts.selectedDirections?.length
@@ -1123,13 +1142,30 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   let crossSystemSegments: CrossSystemPromptSegment[] | undefined;
   if (evidenceCards && evidenceCards.length > 0) {
     crossSystemSegments = evidenceCards.map((card) => {
-      const subHeader = buildRoleAndFormatHeader(card.system_id, card.system_name, opts.tone);
+      const subEnhArgs = {
+        skillId: card.system_id,
+        question: opts.question,
+        selectedDirections: opts.perSystemDirections?.[card.system_id] ?? opts.selectedDirections,
+        selectedDomains: opts.selectedDomains,
+        includeFiveYearTrend: opts.includeFiveYearTrend,
+        includeCoreAdvice: opts.includeCoreAdvice,
+        anchorYear,
+      };
+      const subFormatExtras = buildStructuredOutputFormatExtras(subEnhArgs);
+      const subHeader = buildRoleAndFormatHeader(
+        card.system_id,
+        card.system_name,
+        opts.tone,
+        "independent_then_compare",
+        subFormatExtras
+      );
+      const subEnhancement = buildStructuredEnhancementBlock(subEnhArgs);
       const subRef = perCardRefMap.get(card.system_id) || "";
       const subPrompt = formatByLocale(
         [
           `你是一位资深中文命理与术数分析师，现在请你仅基于以下【${card.system_name}】固定盘面数据独立分析，严禁混入其他体系。`,
           "",
-          `${subHeader}${langInstruction}`,
+          `${subHeader}\n\n${subEnhancement}${langInstruction}`,
           "",
           "---",
           `所问事项：${opts.question || "请做全面专业解析"}`,

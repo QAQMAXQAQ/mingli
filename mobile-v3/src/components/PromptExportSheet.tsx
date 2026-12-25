@@ -10,6 +10,7 @@ import {
   type CrossSystemPromptSegment,
   type RuleInjectionMode,
 } from "../services/promptBuilder";
+import { detectDomainsFromQuestion } from "../services/promptEnhancements";
 import { estimatePromptStats, mapToneToDefaults } from "../services/promptWorkspaceUtils";
 import {
   deleteUserPromptTemplate,
@@ -22,6 +23,7 @@ import {
 import type {
   ClassicCitationMode,
   CrossSystemMode,
+  LifeDomainKey,
   PromptAttachedItem,
   PromptDepth,
   PromptExpression,
@@ -43,6 +45,10 @@ export interface PromptDraftState {
   depth?: PromptDepth;
   citationMode?: ClassicCitationMode;
   selectedDirections?: string[];
+  selectedDomains?: LifeDomainKey[];
+  isAutoDomains?: boolean;
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
   editedPrompt?: string | null;
 }
 
@@ -120,6 +126,24 @@ export const PromptExportSheet: React.FC<Props> = ({
   const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
   const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
   const [question, setQuestion] = useState(initialState?.question ?? defaultQuestion);
+  const [manualDomains, setManualDomains] = useState<LifeDomainKey[] | null>(() => {
+    if (initialState?.isAutoDomains === false && initialState.selectedDomains) {
+      return initialState.selectedDomains;
+    }
+    return null;
+  });
+  const autoDomains = useMemo<LifeDomainKey[]>(
+    () => detectDomainsFromQuestion(skillId, question, selectedDirections).map((d) => d.key),
+    [skillId, question, selectedDirections]
+  );
+  const effectiveDomains = manualDomains ?? autoDomains;
+  const isAutoDomains = manualDomains === null;
+  const [includeFiveYearTrend, setIncludeFiveYearTrend] = useState<boolean>(
+    initialState?.includeFiveYearTrend ?? true
+  );
+  const [includeCoreAdvice, setIncludeCoreAdvice] = useState<boolean>(
+    initialState?.includeCoreAdvice ?? true
+  );
   const [crossMode, setCrossMode] = useState<CrossSystemMode>(
     initialState?.crossSystemMode ?? "independent_then_compare"
   );
@@ -161,11 +185,16 @@ export const PromptExportSheet: React.FC<Props> = ({
       depth,
       citationMode,
       selectedDirections,
+      selectedDomains: effectiveDomains,
+      isAutoDomains,
+      includeFiveYearTrend,
+      includeCoreAdvice,
       editedPrompt,
     });
   }, [
     tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question,
-    crossMode, stance, expression, depth, citationMode, selectedDirections, editedPrompt, onStateChange,
+    crossMode, stance, expression, depth, citationMode, selectedDirections,
+    effectiveDomains, isAutoDomains, includeFiveYearTrend, includeCoreAdvice, editedPrompt, onStateChange,
   ]);
 
   useEffect(() => {
@@ -196,6 +225,9 @@ export const PromptExportSheet: React.FC<Props> = ({
       depth,
       citationMode,
       selectedDirections,
+      selectedDomains: manualDomains ?? undefined,
+      includeFiveYearTrend,
+      includeCoreAdvice,
       attachedItems,
     })
       .then((res) => {
@@ -217,7 +249,8 @@ export const PromptExportSheet: React.FC<Props> = ({
     };
   }, [
     retry, skillId, skillName, question, contextJson, tone, ruleMode,
-    includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode, selectedDirections, attachedItems,
+    includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode,
+    selectedDirections, manualDomains, includeFiveYearTrend, includeCoreAdvice, attachedItems,
   ]);
 
   const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
@@ -355,6 +388,10 @@ export const PromptExportSheet: React.FC<Props> = ({
           citationMode={citationMode}
           availableDirections={availableDirections}
           selectedDirections={selectedDirections}
+          selectedDomains={effectiveDomains}
+          isAutoDomains={isAutoDomains}
+          includeFiveYearTrend={includeFiveYearTrend}
+          includeCoreAdvice={includeCoreAdvice}
           templates={templates}
           onChangeStance={(v) =>
             guardOptionChange(() => {
@@ -388,6 +425,26 @@ export const PromptExportSheet: React.FC<Props> = ({
               saveModuleDirections(skillId, def);
             })
           }
+          onChangeDomains={(next) =>
+            guardOptionChange(() => {
+              setManualDomains(next);
+            })
+          }
+          onResetAutoDomains={() =>
+            guardOptionChange(() => {
+              setManualDomains(null);
+            })
+          }
+          onChangeIncludeFiveYearTrend={(v) =>
+            guardOptionChange(() => {
+              setIncludeFiveYearTrend(v);
+            })
+          }
+          onChangeIncludeCoreAdvice={(v) =>
+            guardOptionChange(() => {
+              setIncludeCoreAdvice(v);
+            })
+          }
           onSaveTemplate={(name) => {
             const next = saveUserPromptTemplate({
               id: `tpl_${Date.now()}`,
@@ -397,6 +454,9 @@ export const PromptExportSheet: React.FC<Props> = ({
               depth,
               citationMode,
               crossSystemMode: skillId === "cross-system" ? crossMode : undefined,
+              selectedDomains: manualDomains ?? undefined,
+              includeFiveYearTrend,
+              includeCoreAdvice,
               createdAt: new Date().toISOString(),
             });
             setTemplates(next);
@@ -408,6 +468,9 @@ export const PromptExportSheet: React.FC<Props> = ({
               setDepth(tpl.depth);
               setCitationMode(tpl.citationMode);
               setIncludeClassics(tpl.citationMode !== "none");
+              if (tpl.selectedDomains !== undefined) setManualDomains(tpl.selectedDomains);
+              if (tpl.includeFiveYearTrend !== undefined) setIncludeFiveYearTrend(tpl.includeFiveYearTrend);
+              if (tpl.includeCoreAdvice !== undefined) setIncludeCoreAdvice(tpl.includeCoreAdvice);
               if (tpl.crossSystemMode && skillId === "cross-system") {
                 setCrossMode(tpl.crossSystemMode);
               }

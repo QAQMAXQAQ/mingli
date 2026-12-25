@@ -129,8 +129,68 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
   const loveAndHealth = detectDomainsFromQuestion("ziwei", "近期感情婚恋和身体健康怎么样？");
   assert.deepEqual(loveAndHealth.map((d) => d.key), ["love", "health"]);
 
-  const fullNatal = detectDomainsFromQuestion("bazi", "请做全面综合命盘分析");
-  assert.equal(fullNatal.length, 6, "Natal comprehensive query should automatically include all 6 domains");
+  const fullNatal = detectDomainsFromQuestion(
+    "bazi",
+    "请做全面综合命盘分析",
+    ["性格特质与日主强弱", "事业方向与行业适配", "财运结构与消费特征"]
+  );
+  assert.equal(fullNatal.length, 6, "Natal comprehensive query should automatically include all 6 domains even with default selectedDirections");
+
+  // Explicit manual domain selection & toggle switches check
+  const manualBuilt = await buildUnifiedPrompt({
+    skillId: "bazi",
+    skillName: "四柱八字",
+    question: "请做全面分析",
+    contextJson: { sample_skill: "bazi" },
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+    selectedDomains: ["children", "family", "health"],
+    includeFiveYearTrend: true,
+    includeCoreAdvice: true,
+  });
+  assert.ok(manualBuilt.fullStandalonePrompt.includes("领域深度解析（已勾选领域：子女 / 六亲 / 健康）"));
+  assert.ok(manualBuilt.fullStandalonePrompt.includes("距今前后 5 年走势解读"));
+  assert.ok(manualBuilt.fullStandalonePrompt.includes("核心建议与风险规避"));
+
+  const toggledOffBuilt = await buildUnifiedPrompt({
+    skillId: "bazi",
+    skillName: "四柱八字",
+    question: "请分析事业",
+    contextJson: { sample_skill: "bazi" },
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+    selectedDomains: ["career"],
+    includeFiveYearTrend: false,
+    includeCoreAdvice: false,
+  });
+  assert.ok(toggledOffBuilt.fullStandalonePrompt.includes("领域深度解析（已勾选领域：事业）"));
+  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("## 距今前后 5 年走势解读"));
+  assert.ok(!toggledOffBuilt.fullStandalonePrompt.includes("## 核心建议与风险规避"));
+
+  // Cross-system per-system segments must also include domain depth + 5-year trend + core advice
+  const crossBuilt = await buildUnifiedPrompt({
+    skillId: "cross-system",
+    skillName: "跨术数多盘合参",
+    question: "请全面解析我的事业、财运与婚恋",
+    contextJson: {
+      target_date: "2026-12-25",
+      evidence_cards: [
+        { system_id: "bazi", system_name: "四柱八字", summary_zh: "日元甲木，月令寅月，正官透干" },
+        { system_id: "liuyao-divination", system_name: "六爻纳甲", summary_zh: "本卦乾为天，变卦天风姤，初爻动" },
+      ],
+    },
+    tone: "balanced",
+    ruleMode: "matched",
+    transitDate: "2026-12-25",
+  });
+  assert.ok(crossBuilt.crossSystemSegments && crossBuilt.crossSystemSegments.length >= 2);
+  for (const seg of crossBuilt.crossSystemSegments.filter((s) => s.id !== "cross-synthesis")) {
+    assert.ok(seg.prompt.includes("领域深度解析"), `Cross segment ${seg.id} missing 领域深度解析`);
+    assert.ok(seg.prompt.includes("距今前后 5 年"), `Cross segment ${seg.id} missing 距今前后 5 年`);
+    assert.ok(seg.prompt.includes("核心建议与风险规避"), `Cross segment ${seg.id} missing 核心建议与风险规避`);
+  }
 
   // All 35 modules must have explicit school rules and score >= 90 (Grade A)
   assert.equal(SKILL_CATALOG.length, 35);
@@ -139,7 +199,7 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
     const built = await buildUnifiedPrompt({
       skillId: skill.id,
       skillName: skill.name,
-      question: "请结合事业、财运与感情给出详细分析与建议",
+      question: "请结合事业、财运、婚恋、子女、六亲与健康给出详细分析与建议",
       contextJson: { sample_skill: skill.id, note: "标准匿名测试盘面数据" },
       tone: "balanced",
       ruleMode: "matched",
@@ -150,7 +210,7 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
       {
         skillId: skill.id,
         skillName: skill.name,
-        question: "请结合事业、财运与感情给出详细分析与建议",
+        question: "请结合事业、财运、婚恋、子女、六亲与健康给出详细分析与建议",
         contextJson: { sample_skill: skill.id },
         tone: "balanced",
         ruleMode: "matched",
@@ -161,8 +221,10 @@ test("V3-Q3: Prompt scoring system + dynamic domain depth + 5-year trend + core 
       report.totalScore >= 90 && report.grade === "A",
       `Prompt score too low for ${skill.id}: ${report.totalScore} (${JSON.stringify(report.dimensions)})`
     );
+    assert.ok(built.fullStandalonePrompt.includes("领域深度解析"));
     assert.ok(built.fullStandalonePrompt.includes("2021") && built.fullStandalonePrompt.includes("2031"));
     assert.ok(built.fullStandalonePrompt.includes("核心建议与风险规避"));
+    assert.ok(built.fullStandalonePrompt.includes("子女：") && built.fullStandalonePrompt.includes("六亲：") && built.fullStandalonePrompt.includes("健康："));
   }
   env.reset();
 });

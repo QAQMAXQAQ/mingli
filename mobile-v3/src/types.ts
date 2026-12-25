@@ -16,6 +16,7 @@ export type PromptExpression =
   | "deep_research";
 export type PromptDepth = "brief" | "standard" | "pro" | "deep_research";
 export type ClassicCitationMode = "none" | "moderate" | "strict_cited";
+export type LifeDomainKey = "career" | "wealth" | "love" | "children" | "family" | "health";
 export type ExternalFollowupKind =
   | "deep_explain"
   | "verify_classics"
@@ -36,6 +37,9 @@ export interface UserPromptTemplate {
   depth: PromptDepth;
   citationMode: ClassicCitationMode;
   crossSystemMode?: CrossSystemMode;
+  selectedDomains?: LifeDomainKey[];
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
   createdAt: string;
 }
 

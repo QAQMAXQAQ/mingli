@@ -512,14 +512,24 @@ export const ReportChatScreen: React.FC<Props> = ({
     setErrState(null);
     setInterpreting(true);
     try {
+      const draft = promptDraftRef.current;
       const md = await interpretChartOrCastDirect({
         skillId: targetSession.skillId,
         skillName: targetSession.skillName,
-        question: targetSession.question,
+        question: draft?.question?.trim() || targetSession.question,
         contextJson: targetSession.contextJson,
         tone: targetTone,
         transitDate,
         transitScope,
+        stance: draft?.stance,
+        expression: draft?.expression,
+        depth: draft?.depth,
+        citationMode: draft?.citationMode,
+        selectedDirections: draft?.selectedDirections,
+        selectedDomains: draft?.isAutoDomains === false ? draft?.selectedDomains : undefined,
+        includeFiveYearTrend: draft?.includeFiveYearTrend,
+        includeCoreAdvice: draft?.includeCoreAdvice,
+        crossSystemMode: draft?.crossSystemMode,
         attachedItems,
         customEditedPrompt,
       });

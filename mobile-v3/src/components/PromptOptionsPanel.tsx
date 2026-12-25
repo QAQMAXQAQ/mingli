@@ -7,8 +7,13 @@ import {
   EXPRESSION_OPTIONS,
   STANCE_OPTIONS,
 } from "../services/promptWorkspaceUtils";
+import {
+  ALL_LIFE_DOMAIN_KEYS,
+  LIFE_DOMAIN_SPECS,
+} from "../services/promptEnhancements";
 import type {
   ClassicCitationMode,
+  LifeDomainKey,
   PromptDepth,
   PromptExpression,
   PromptStance,
@@ -22,6 +27,10 @@ interface Props {
   citationMode: ClassicCitationMode;
   availableDirections: string[];
   selectedDirections: string[];
+  selectedDomains: LifeDomainKey[];
+  isAutoDomains: boolean;
+  includeFiveYearTrend: boolean;
+  includeCoreAdvice: boolean;
   templates: UserPromptTemplate[];
   onChangeStance: (v: PromptStance) => void;
   onChangeExpression: (v: PromptExpression) => void;
@@ -29,6 +38,10 @@ interface Props {
   onChangeCitationMode: (v: ClassicCitationMode) => void;
   onChangeDirections: (next: string[]) => void;
   onResetDirections: () => void;
+  onChangeDomains: (next: LifeDomainKey[]) => void;
+  onResetAutoDomains: () => void;
+  onChangeIncludeFiveYearTrend: (v: boolean) => void;
+  onChangeIncludeCoreAdvice: (v: boolean) => void;
   onSaveTemplate: (name: string) => void;
   onApplyTemplate: (tpl: UserPromptTemplate) => void;
   onDeleteTemplate: (id: string) => void;
@@ -41,6 +54,10 @@ export const PromptOptionsPanel: React.FC<Props> = ({
   citationMode,
   availableDirections,
   selectedDirections,
+  selectedDomains,
+  isAutoDomains,
+  includeFiveYearTrend,
+  includeCoreAdvice,
   templates,
   onChangeStance,
   onChangeExpression,
@@ -48,6 +65,10 @@ export const PromptOptionsPanel: React.FC<Props> = ({
   onChangeCitationMode,
   onChangeDirections,
   onResetDirections,
+  onChangeDomains,
+  onResetAutoDomains,
+  onChangeIncludeFiveYearTrend,
+  onChangeIncludeCoreAdvice,
   onSaveTemplate,
   onApplyTemplate,
   onDeleteTemplate,
@@ -61,6 +82,13 @@ export const PromptOptionsPanel: React.FC<Props> = ({
         ? selectedDirections.filter((d) => d !== dir)
         : [...selectedDirections, dir]
     );
+  };
+
+  const toggleDomain = (key: LifeDomainKey) => {
+    const next = selectedDomains.includes(key)
+      ? selectedDomains.filter((k) => k !== key)
+      : [...selectedDomains, key];
+    onChangeDomains(next);
   };
 
   return (
@@ -153,6 +181,83 @@ export const PromptOptionsPanel: React.FC<Props> = ({
             <span>{conflictMsg}</span>
           </div>
         )}
+      </div>
+
+      {/* V3: 领域深度解析多选（根据所问自动勾选，支持手动增删） + 5年走势 & 核心建议 */}
+      <div className="space-y-2.5 rounded-2xl bg-panel border border-gold/30 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs font-semibold text-ink">
+              领域深度解析（已选 {selectedDomains.length}/6）
+            </span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gold/10 text-gold border border-gold/25 shrink-0">
+              {isAutoDomains ? "随提问自动匹配" : "手动定制"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 text-[11px] shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeDomains([...ALL_LIFE_DOMAIN_KEYS])}
+              className="text-gold underline"
+            >
+              全选
+            </button>
+            <button
+              type="button"
+              onClick={onResetAutoDomains}
+              className="text-inkMuted underline"
+            >
+              自动匹配
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDomains([])}
+              className="text-inkMuted underline"
+            >
+              清空
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {LIFE_DOMAIN_SPECS.map((d) => {
+            const active = selectedDomains.includes(d.key);
+            return (
+              <button
+                key={d.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleDomain(d.key)}
+                className={`min-h-[38px] px-2 py-1 rounded-xl text-xs border btn-press ${
+                  active
+                    ? "border-gold bg-gold/15 text-gold font-semibold"
+                    : "border-line bg-obsidian text-inkMuted"
+                }`}
+              >
+                {active ? `✓ ${d.label}` : d.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 border-t border-line/60">
+          <label className="min-h-[38px] flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-obsidian border border-line cursor-pointer text-xs">
+            <input
+              type="checkbox"
+              checked={includeFiveYearTrend}
+              onChange={(e) => onChangeIncludeFiveYearTrend(e.target.checked)}
+              className="w-4 h-4 accent-[#b85a3a] shrink-0"
+            />
+            <span className="text-ink">距今前后 5 年走势解读</span>
+          </label>
+          <label className="min-h-[38px] flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-obsidian border border-line cursor-pointer text-xs">
+            <input
+              type="checkbox"
+              checked={includeCoreAdvice}
+              onChange={(e) => onChangeIncludeCoreAdvice(e.target.checked)}
+              className="w-4 h-4 accent-[#b85a3a] shrink-0"
+            />
+            <span className="text-ink">核心建议与风险规避</span>
+          </label>
+        </div>
       </div>
 
       {/* U05: 专属分析方向多选 */}
