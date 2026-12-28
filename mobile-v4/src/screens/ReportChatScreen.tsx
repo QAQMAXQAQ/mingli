@@ -46,6 +46,7 @@ import {
   type ClassicEntry,
   type FullBookExcerpt,
   type KnowledgeEntry,
+  type ProjectRuleNote,
 } from "../services/knowledgeIndex";
 import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
 import { buildOneClickSummaryCopy } from "../services/promptBuilder";
@@ -343,6 +344,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     classics: ClassicEntry[];
     skillQuotes: KnowledgeEntry[];
     fullBookExcerpts: FullBookExcerpt[];
+    projectRules?: ProjectRuleNote[];
     initialTab?: "fulltext" | "classics" | "quotes";
     matchReason?: string;
     structuralInterpretation?: string;
@@ -353,7 +355,8 @@ export const ReportChatScreen: React.FC<Props> = ({
     classics: ClassicEntry[];
     fullBookExcerpts: FullBookExcerpt[];
     skillQuotes: KnowledgeEntry[];
-  }>({ classics: [], fullBookExcerpts: [], skillQuotes: [] });
+    projectRules: ProjectRuleNote[];
+  }>({ classics: [], fullBookExcerpts: [], skillQuotes: [], projectRules: [] });
 
   const chartFocuses = useMemo(
     () => extractChartClassicFocuses(session.skillId, session.contextJson),
@@ -365,7 +368,11 @@ export const ReportChatScreen: React.FC<Props> = ({
     let active = true;
     const focusTerms = chartFocuses.flatMap((f) => f.searchTerms).slice(0, 10);
     const terms = focusTerms.length > 0 ? focusTerms : extractChartTerms(session.skillId, session.contextJson);
-    searchDualCitations(session.skillId, terms, { strict: true }).then((res) => {
+    searchDualCitations(session.skillId, terms, {
+      strict: true,
+      question: session.question,
+      contextJson: session.contextJson,
+    }).then((res) => {
       if (!active) return;
       setLiveCitations(res);
     });
@@ -402,13 +409,14 @@ export const ReportChatScreen: React.FC<Props> = ({
   const handleLookupTerms = async (title: string, terms: string[]) => {
     const seq = ++lookupSeqRef.current;
     const targetSessionId = session.id;
-    const res = await resolveClassicForChartLookup(session.skillId, title, terms, session.contextJson);
+    const res = await resolveClassicForChartLookup(session.skillId, title, terms, session.contextJson, session.question);
     if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: res.title,
       classics: res.classics,
       skillQuotes: res.skillQuotes,
       fullBookExcerpts: res.fullBookExcerpts,
+      projectRules: res.projectRules,
       matchReason: res.matchReason,
       structuralInterpretation: res.structuralInterpretation,
       noMatchNotice: res.noMatchNotice,
@@ -419,13 +427,14 @@ export const ReportChatScreen: React.FC<Props> = ({
   const handleOpenFocusClassic = async (focus: ChartClassicFocus) => {
     const seq = ++lookupSeqRef.current;
     const targetSessionId = session.id;
-    const res = await resolveClassicForFocus(session.skillId, focus);
+    const res = await resolveClassicForFocus(session.skillId, focus, session.contextJson, session.question);
     if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: res.title,
       classics: res.classics,
       skillQuotes: res.skillQuotes,
       fullBookExcerpts: res.fullBookExcerpts,
+      projectRules: res.projectRules,
       matchReason: res.matchReason,
       structuralInterpretation: res.structuralInterpretation,
       noMatchNotice: res.noMatchNotice,
@@ -443,6 +452,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       classics: res.classics,
       skillQuotes: res.skillQuotes,
       fullBookExcerpts: res.fullBookExcerpts,
+      projectRules: res.projectRules,
       initialTab: kind === "知识库" ? "quotes" : res.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
     });
   };
@@ -451,13 +461,18 @@ export const ReportChatScreen: React.FC<Props> = ({
     const seq = ++lookupSeqRef.current;
     const targetSessionId = session.id;
     const terms = extractChartTerms(session.skillId, session.contextJson);
-    const res = await searchDualCitations(session.skillId, terms);
+    const res = await searchDualCitations(session.skillId, terms, {
+      strict: true,
+      question: session.question,
+      contextJson: session.contextJson,
+    });
     if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: `${session.skillName} · 全本古籍与典籍出处`,
       classics: res.classics,
       skillQuotes: res.skillQuotes,
       fullBookExcerpts: res.fullBookExcerpts,
+      projectRules: res.projectRules,
     });
   };
 
@@ -754,7 +769,12 @@ export const ReportChatScreen: React.FC<Props> = ({
 
         {/* Vedic North / South Indian Chart */}
         {session.skillId.startsWith("vedic") && Boolean((session.contextJson as any)?.chart_a) && (
-          <VedicChartView chart={(session.contextJson as any).chart_a} onLookup={handleLookupTerms} />
+          <VedicChartView
+            chart={(session.contextJson as any).chart_a}
+            kpMapping={(session.contextJson as any).kp_mapping}
+            instantAscendant={(session.contextJson as any).instant_ascendant}
+            onLookup={handleLookupTerms}
+          />
         )}
 
         {/* Qizheng Siyu Concentric Chart (果老星宗) */}
@@ -1389,8 +1409,40 @@ export const ReportChatScreen: React.FC<Props> = ({
             <div className="rounded-2xl bg-panel border border-line p-4 space-y-2 text-sm text-inkMuted">
               <div className="font-medium text-ink">暂未自动命中特定卷章</div>
               <p className="text-xs leading-relaxed">
-                可点击下方按钮打开离线典籍抽屉，按当前术数浏览相关全本古籍原文、原典精解与知识库规则。
+                当前盘面暂未检索到直接对应的公版古籍原典出处；已按严格隔离原则不硬配其他体系典籍，亦不编造引文。
               </p>
+            </div>
+          )}
+
+          {liveCitations.projectRules.length > 0 && (
+            <div
+              data-testid="report-project-rules-card"
+              className="rounded-2xl bg-panel border border-line p-3.5 sm:p-4 space-y-2.5 shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="px-2 py-0.5 rounded bg-panelLight text-ink text-[11px] font-semibold">
+                  项目整理规则 · 非古籍原典
+                </span>
+                <span className="text-[11px] text-inkMuted">不作为古籍引文引用</span>
+              </div>
+              {liveCitations.projectRules.map((rule) => (
+                <div key={rule.id} className="rounded-xl bg-obsidian border border-line p-3 space-y-1.5 text-xs">
+                  <div className="font-semibold text-ink">
+                    {rule.dimension ? `[${rule.dimension}] ` : ""}
+                    {rule.title}
+                  </div>
+                  {rule.matched_reason && (
+                    <div className="text-[11px] text-gold/95 leading-relaxed">命中依据：{rule.matched_reason}</div>
+                  )}
+                  <p className="text-inkMuted leading-relaxed">{rule.summary}</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-inkMuted leading-relaxed">
+                    {rule.rule_points.map((pt, idx) => (
+                      <li key={idx}>{pt}</li>
+                    ))}
+                  </ul>
+                  <div className="text-[10px] text-gold/90">{rule.disclaimer}</div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -1496,6 +1548,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           classics={citationModal.classics}
           skillQuotes={citationModal.skillQuotes}
           fullBookExcerpts={citationModal.fullBookExcerpts}
+          projectRules={citationModal.projectRules}
           initialTab={citationModal.initialTab}
           matchReason={citationModal.matchReason}
           structuralInterpretation={citationModal.structuralInterpretation}

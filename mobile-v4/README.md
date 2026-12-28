@@ -1,6 +1,6 @@
 # 术数口袋 V4（`mobile-v4`）
 
-> 独立演进版本：`4.0.0` ｜ 包名：`com.shushu.pocket.v4` ｜ 应用名：`术数口袋 V4` ｜ 存储命名空间：`shushu_v4_*` ｜ 开发/测试端口：`5174` / `4189`
+> 独立演进版本：`4.1.2`（`versionCode 5`） ｜ 包名：`com.shushu.pocket.v4` ｜ 应用名：`术数口袋 V4` ｜ 存储命名空间：`shushu_v4_*` ｜ 开发/测试端口：`5174` / `4189`
 > 只读基线：`mobile-v3` @ `26ed329`（零修改 `mobile`、`mobile-v2`、`mobile-v3` 与旧工作流）
 
 ---

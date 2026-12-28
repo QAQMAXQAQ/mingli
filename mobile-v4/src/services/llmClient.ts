@@ -1,6 +1,6 @@
 import { loadSettings } from "../storage";
 import { buildUnifiedPrompt } from "./promptBuilder";
-import { buildStructuredEnhancementBlock } from "./promptEnhancements";
+import { buildStructuredEnhancementBlock, resolvePromptCapabilities } from "./promptEnhancements";
 import { loadSkillSystemPrompt } from "./skillLoader";
 import type {
   AppSettings,
@@ -336,10 +336,22 @@ export async function sendFollowupDirect(params: {
   const s = loadSettings();
   const baseSysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
   const toneConstraint = getFollowupToneConstraint(params.tone);
+  const anchorYear = Number((params.transitDate || "").slice(0, 4)) || new Date().getFullYear();
+  const cap = resolvePromptCapabilities(params.skillId, params.contextJson, {
+    anchorYear,
+    question: params.message || params.originalQuestion,
+  });
+  const timingGuard = !cap.allowFiveYearTrend
+    ? cap.purpose === "natal_birth"
+      ? "【运限边界约束】当前盘面运限区间未完整覆盖基准年前后 5 年，追问中严禁强行推演或补造前后 5 年走势。"
+      : "【适用范围约束】本模块非本人出生本命综合分析，严禁擅自扩写人生六领域或大运流年前后 5 年走势，亦不得混入无关体系术语。"
+    : cap.shortTermQuestionDetected
+    ? "【时间尺度约束】本轮追问偏向单一短期事件，请聚焦所问事项与当下节点，不要默认发散至前后 10 年。"
+    : "";
   const sysPrompt =
     s.language === "zh-TW"
-      ? `${baseSysPrompt}\n\n${toneConstraint}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫回覆。`
-      : `${baseSysPrompt}\n\n${toneConstraint}`;
+      ? `${baseSysPrompt}\n\n${toneConstraint}${timingGuard ? `\n${timingGuard}` : ""}\n\n【輸出語言要求】請全程使用規範繁體中文（繁體中文）撰寫回覆。`
+      : `${baseSysPrompt}\n\n${toneConstraint}${timingGuard ? `\n${timingGuard}` : ""}`;
   const histText = params.history
     .slice(-10)
     .map((m) => `${m.role === "user" ? "用户" : "命理师"}：${m.content}`)

@@ -1,0 +1,166 @@
+{
+  "version": "4.1.2-kp249-and-six-rare-knowledge",
+  "baseline_commit": "05b71f6",
+  "generated_at": "2026-12-28T13:16:00+08:00",
+  "scope_compliance": {
+    "modified_directory": "mobile-v4/",
+    "other_directories_untouched": true,
+    "workflows_untouched": true,
+    "committed_or_pushed": false,
+    "preserved_invariants": [
+      "S6.1_capability_whitelist_and_five_year_strict_validation",
+      "strict_prompt_constraints_and_truncation_limits",
+      "offline_first_and_builtin_api",
+      "cross_system_per_section_isolation",
+      "no_fabricated_classics_or_licenses"
+    ]
+  },
+  "verification_gates": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 59,
+      "passed": 59,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS"
+    },
+    "e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 15,
+      "passed": 15,
+      "failed": 0
+    }
+  },
+  "kp249_algorithm_and_citation_fix": {
+    "status": "PASS",
+    "engine_file": "src/engines/vedic/kp249Engine.ts",
+    "chosen_ascendant_rule": "区间起点（start_arcsec / start_dms）作为 KP 第一宫报数上升；起盘时刻即时上升单独存为 instant_ascendant，禁止替代或混淆 KP 报数上升。",
+    "independent_source_verification": {
+      "source": "The Times Horary Astrology KP 1-249 Table (https://astrofoxx.wordpress.com/wp-content/uploads/2018/11/jyotish-kp-the-times-horary-astrology.pdf#page=184)",
+      "test_id": "V4.1-KP-01",
+      "verified_anchors": [
+        "#42: Gemini 0°00′00″–1°53′20″, Sign Lord Mercury, Nakshatra Mrigashira, Star Lord Mars, Sub Lord Mercury",
+        "#1/#2 (Aries Ashwini Ketu/Ketu & Ketu/Venus)",
+        "#22/#23 (First 30° sign-boundary split inside Krittika/Sun/Rahu)",
+        "#41 (60° exact sign boundary without split: Taurus 27°53′20″–30°00′00″)",
+        "#249 (Pisces 27°53′20″–30°00′00″, Revati/Mercury/Saturn)"
+      ],
+      "gaps": "外部来源对照核验了上述关键锚点，未将 PDF 全 249 行 OCR 录入为独立外部静态对照表。"
+    },
+    "algorithm_self_check": {
+      "test_id": "V4.1-KP-02",
+      "coverage": "全 1–249 逐号校验纯整数角秒、连续无断档、总和=1,296,000″(360°)、单号不跨座不跨宿、恰好 6 处跨座切分为 12 半段、非法输入(0/-1/250/1.5/NaN/空串/非数字)严格拦截。"
+    },
+    "v4_vedic_kp249_1_separation": {
+      "test_ids": ["V4.1-KP-03", "V4.1-RULE-01", "V4.1-E2E-03"],
+      "outcome": "v4-vedic-kp249-1 已从古籍原典层移入独立 PROJECT_COMPILED_RULES (source_type: project_compiled_rule)，KP249 无大运时古籍返回 0 条、全链路不输出【参考古籍原典精解】与【参考古籍原典】，严禁伪造原文/版本/章节，保持古典 Prashna 与 KP249 隔离且无大运许可及否定式大运术语泄漏。",
+      "gaps": "本地无开源授权版 K.S. Krishnamurti 原著《KP Reader》文本，故 KP249 仅展示项目整理规则说明，不输出古籍引文。"
+    }
+  },
+  "old_classics_audit_and_fixes": [
+    {
+      "id": "v4-xct-1",
+      "status": "VERIFIED_AUTHENTIC_KEPT",
+      "source": "《周易·说卦传》第五章（通行十三经注疏本，公有领域）"
+    },
+    {
+      "id": "v4-xct-2",
+      "status": "VERIFIED_AUTHENTIC_KEPT",
+      "source": "《周易·系辞上》第十一章（通行十三经注疏本，公有领域）"
+    },
+    {
+      "id": "v4-hjgc-1",
+      "status": "VERIFIED_AUTHENTIC_KEPT",
+      "source": "《周易·系辞上》第九章（通行十三经注疏本，公有领域）"
+    },
+    {
+      "id": "v4-hjjs-1",
+      "status": "FIXED_TO_VERIFIED_VERBATIM",
+      "before": "旧条目含改写句「月纬地之会…一元统十二会…十二万九千六百年」",
+      "after": "修正为北宋·邵雍《皇极经世书·观物内篇·观物篇第六十》（四库全书/ctext 通行校本）可核对原文：「日经天之元，月经天之会，星经天之运，辰经天之世。元之元一，元之会十二，元之运三百六十，元之世四千三百二十。」"
+    },
+    {
+      "id": "v4-cz-1",
+      "status": "FIXED_TO_VERIFIED_VERBATIM",
+      "before": "旧条目为现代转述总结「字有装头、接脚…活变断之」",
+      "after": "修正为清·程省《测字秘牒·卷一·测字十法·装头测法》（维基文库/清原刊校本）可核对原文：「字从太极出，各具首尾，各有结构。测字之法不离羲画之理，生生化化，变幻万端，因其所问之事而推之，据吾所触之几而断之，百不失一。」"
+    },
+    {
+      "id": "v4-yq-1",
+      "status": "REMOVED_FROM_CLASSICS_MIGRATED_TO_PROJECT_RULES",
+      "reason": "旧条目「二十八宿分属七曜…」属现代口诀汇总，非可逐句核对的《禽星易见》原书卷章原文；已从古籍原典层移除，改由演禽 8 条结构化项目整理释义承接。"
+    }
+  ],
+  "six_new_modules_offline_knowledge": {
+    "knowledge_file": "src/services/rareTreasuryKnowledge.ts",
+    "total_structured_entries": 43,
+    "trigger_mechanism": "严格先按本盘真实引擎字段（或合参 summary_zh 真实字段）触发并生成显式「命中依据」，再结合用户提问意图加权排序；空盘 {} 与跨体系 contextJson 严格返回 0 条古籍与 0 条规则，严禁仅凭提问编造盘面。",
+    "synced_surfaces": [
+      "单盘提示词与复制预览 (buildUnifiedPrompt)",
+      "多盘合参分体系隔离 (cross-system evidence_cards)",
+      "一键摘要复制 (buildOneClickSummaryCopy)",
+      "内置 AI 请求 (interpretChartOrCastDirect)",
+      "关键词与盘面焦点弹窗 (KnowledgeCitationSheet，支持以 chart_factor 而非 classic_quote 附加)",
+      "报告页古籍分栏与徽章 (ReportChatScreen，古籍徽章严格不含项目整理规则)"
+    ],
+    "per_module_summary": [
+      {
+        "skill_id": "xiaochengtu",
+        "structured_rule_entries": 9,
+        "covered_fields": ["中宫合枢", "四正宫位", "四隅宫位", "阖/辟/往/来四象", "动爻与静卦", "天地盘五行生克"],
+        "verified_classics": ["v4-xct-1 (周易·说卦传)", "v4-xct-2 (周易·系辞上)", "公版《周易》全本检索"],
+        "gaps": "霍斐然《周易小成图》现代专著受著作权保护未收录原文，仅引用公版《周易》本源与项目整理释义。"
+      },
+      {
+        "skill_id": "yapai-shenshu",
+        "structured_rule_entries": 8,
+        "covered_fields": ["多副成局(>=2)", "一副得助(1/3)", "三副俱散(0/3)", "特格(不同/五子/分相/合巧)", "文武对副/二三靠", "九牌总点数", "文武比例", "125签文献标缺边界"],
+        "verified_classics": [],
+        "gaps": "无开源授权版《牙牌神数》125 签全本古诗，严禁伪造签诗；本模块古籍层始终返回 0 条。"
+      },
+      {
+        "skill_id": "huangji-jingshi",
+        "structured_rule_entries": 6,
+        "covered_fields": ["1984入鼎历元与支持范围(公元1-3000)", "超支持范围越界警戒", "元会运世会运世层级", "60年大世卦", "十年旬卦顺推口径", "值年卦与前后年衔接"],
+        "verified_classics": ["v4-hjjs-1 (皇极经世书·观物篇第六十，已修正为核验原文)"],
+        "gaps": "未内置《皇极经世书》全本电子书，仅保留可核对核心原句与结构化项目整理释义。"
+      },
+      {
+        "skill_id": "huangji-guice",
+        "structured_rule_entries": 6,
+        "covered_fields": ["四柱天干天数与地支地数对比", "偏阳高策(>=192)", "阴阳均衡(180策)", "偏阴敛策(<=168)", "先天体用卦五行生克与轨数", "声音唱和图标缺边界"],
+        "verified_classics": ["v4-hjgc-1 (周易·系辞上)", "公版《周易》全本检索"],
+        "gaps": "明清《声音唱和图》古音三十六字母反切全表无公版结构化数据，已明确标缺。"
+      },
+      {
+        "skill_id": "yanqin",
+        "structured_rule_entries": 8,
+        "covered_fields": ["值日宿(日禽)四象与栖息", "时禽(主禽)与翻禽(客禽)", "主克客", "客生主", "客克主", "主生客", "主客比和", "昼夜占时喜忌与倒将后势"],
+        "verified_classics": [],
+        "gaps": "已移除未逐句核验的旧条目 v4-yq-1；暂无可逐句校对的《禽星易见》公版电子底本，故古籍层返回 0 条，由 8 条结构化项目整理释义承接。"
+      },
+      {
+        "skill_id": "cezi",
+        "structured_rule_entries": 6,
+        "covered_fields": ["康熙笔画已核定与尾数五行", "未收录生僻字缺字边界(跳过起卦不猜笔画)", "梅花字卦起成", "单字测法", "多字首尾对关", "占时四柱观梅外应"],
+        "verified_classics": ["v4-cz-1 (测字秘牒·卷一·装头测法，已修正为核验原文)"],
+        "gaps": "仅内置高频字康熙笔画表，未收录八万字全量《康熙字典》部首拆解库；生僻字诚实跳过起卦。"
+      }
+    ],
+    "tests_added": [
+      "V4.1-KB-01: 6 modules entry richness + empty chart / cross-system / question-only zero-trigger guard",
+      "V4.1-KB-02: 6 modules chart-swap, question-swap, and verified-classic provenance checks",
+      "V4.1-KB-03: Actual single-system & cross-system prompt generation with hit reasons and S6.1 guards",
+      "V4.1-E2E-04: Browser UI test for Yanqin focus modal (0 classics, project rules with 命中依据, attach as chart_factor)"
+    ]
+  }
+}

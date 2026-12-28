@@ -8,4 +8,15 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5174,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom"],
+          "calendar-vendor": ["lunar-javascript", "iztro"],
+          "ui-icons": ["lucide-react"],
+        },
+      },
+    },
+  },
 });

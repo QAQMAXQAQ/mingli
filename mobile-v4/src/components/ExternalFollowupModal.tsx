@@ -9,15 +9,19 @@ import {
 import type { ExternalFollowupKind } from "../types";
 
 interface Props {
+  skillId?: string;
   skillName: string;
   originalQuestion: string;
+  contextJson?: Record<string, unknown>;
   transitDate?: string;
   onClose: () => void;
 }
 
 export const ExternalFollowupModal: React.FC<Props> = ({
+  skillId,
   skillName,
   originalQuestion,
+  contextJson,
   transitDate,
   onClose,
 }) => {
@@ -30,13 +34,15 @@ export const ExternalFollowupModal: React.FC<Props> = ({
     () =>
       buildExternalFollowupPrompt({
         kind,
+        skillId,
         skillName,
         originalQuestion,
+        contextJson,
         pastedAnswer,
         extraInput,
         transitDate,
       }),
-    [kind, skillName, originalQuestion, pastedAnswer, extraInput, transitDate]
+    [kind, skillId, skillName, originalQuestion, contextJson, pastedAnswer, extraInput, transitDate]
   );
 
   const stats = useMemo(() => estimatePromptStats(generated), [generated]);

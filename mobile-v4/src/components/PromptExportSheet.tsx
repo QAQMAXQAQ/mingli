@@ -714,8 +714,10 @@ export const PromptExportSheet: React.FC<Props> = ({
 
       {showExternalFollowup && (
         <ExternalFollowupModal
+          skillId={skillId}
           skillName={skillName}
           originalQuestion={question || defaultQuestion}
+          contextJson={contextJson}
           transitDate={transitDate}
           onClose={() => setShowExternalFollowup(false)}
         />

@@ -21,7 +21,7 @@ test.describe("V4 Rare Shushu Treasury, Dual-Layer Citation & Interactive Charts
     await page.getByRole("button", { name: /查双层出处/ }).click();
 
     // Verify Dual-Layer Citation structure
-    await expect(page.getByText("命中依据")).toBeVisible();
+    await expect(page.getByText("命中依据", { exact: true })).toBeVisible();
     await expect(page.getByText("第一层 · 原典原句").first()).toBeVisible();
     await expect(page.getByText("第二层 · 知识库释义与流派").first()).toBeVisible();
 

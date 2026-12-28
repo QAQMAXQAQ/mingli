@@ -1,13 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Compass, Dices, Loader2, Sparkles, Zap } from "lucide-react";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
+import { buildKp249Ascendant, lookupKp249, parseKp249Input } from "../engines/vedic/kp249Engine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
-
-const KP_SUB_LORDS = [
-  "Ketu (计都)", "Venus (金星)", "Sun (太阳)", "Moon (月亮)",
-  "Mars (火星)", "Rahu (罗睺)", "Jupiter (木星)", "Saturn (土星)", "Mercury (水星)",
-];
 
 const SIGNS_ZH = [
   "白羊", "金牛", "双子", "巨蟹", "狮子", "处女",
@@ -72,8 +68,8 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
 
   const handleCast = async (withAi: boolean, forceRecast = false) => {
     setError("");
-    const numVal = Number(kpNum);
-    if (mode === "kp249" && (!Number.isInteger(numVal) || numVal < 1 || numVal > 249)) {
+    const numVal = mode === "kp249" ? parseKp249Input(kpNum) : null;
+    if (mode === "kp249" && numVal === null) {
       setError("KP 报数须为 1 到 249 之间的整数");
       return;
     }
@@ -112,10 +108,9 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
             ? "Mutthashila 紧张接触（需克服阻力与延迟）"
             : "Easarapha（相位分离 · 宜转守或另择时机）";
 
-        // KP 1-249 deterministic Sub-Lord mapping
-        const kpDeg = ((numVal - 1) / 249) * 360;
-        const kpSign = SIGNS_ZH[Math.floor(kpDeg / 30) % 12];
-        const kpSubLord = KP_SUB_LORDS[(numVal - 1) % 9];
+        // KP 1-249 独立离线引擎（整数角秒 · 27 宿 · Vimshottari 不等比例子分区 · 星座边界切分）
+        const kpEntry = mode === "kp249" && numVal !== null ? lookupKp249(numVal) : null;
+        const kpAscendant = kpEntry ? buildKp249Ascendant(kpEntry) : null;
 
         // 7-day Moon Gochara transit window
         const timing7Days = Array.from({ length: 7 }, (_, i) => {
@@ -129,28 +124,46 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
           };
         });
 
+        const horaryChart = {
+          ...res.chart,
+          // KP 报数模式：第一宫上升必须使用报数上升（禁止把起盘时刻即时上升误作报数上升）
+          lagna_ascendant: kpAscendant ?? res.chart.lagna_ascendant,
+          // 即时卜卦盘不混入本命 120 年 Vimshottari 大运，避免误触发大运类释义
+          vimshottari_dasha: [],
+        };
+
         const ctx: Record<string, unknown> = {
           school: "vedic-prashna",
           prashna_mode: mode === "kp249" ? "KP 1-249 报数卜卦" : "古典即时提问盘 (Shatpanchasika + Tajika)",
           cast_time: `${nowDate} ${nowTime}`,
-          kp_number: mode === "kp249" ? numVal : null,
-          kp_mapping: mode === "kp249" ? { sign: kpSign + "座", sub_lord: kpSubLord, degree: Number(kpDeg.toFixed(2)) } : null,
-          tajika_contact: tajikaContact,
-          chart_a: res.chart,
+          kp_number: kpEntry ? kpEntry.number : null,
+          kp_mapping: kpEntry,
+          instant_ascendant: mode === "kp249" ? res.chart.lagna_ascendant : null,
+          tajika_contact: mode === "prashna" ? tajikaContact : null,
+          chart_a: horaryChart,
           timing_7_days: timing7Days,
         };
 
         const offlineMd = [
-          `## 离线印度占卜 · ${mode === "kp249" ? `KP 第 ${numVal} 号卜卦` : "Prashna 即时提问盘"}`,
+          `## 离线印度占卜 · ${kpEntry ? `KP 第 ${kpEntry.number} 号卜卦` : "Prashna 即时提问盘"}`,
           "",
           `- **起盘时刻**：\`${nowDate} ${nowTime}\`（${profile.city} ${profile.longitude.toFixed(1)}°E）`,
-          `- **提问上升（Prashna Lagna）**：**${res.chart.lagna_ascendant.sign}** ${res.chart.lagna_ascendant.degree_in_sign}°（${res.chart.lagna_ascendant.nakshatra}）`,
+          kpEntry
+            ? `- **KP 报数上升（第 ${kpEntry.number} 号）**：**${kpEntry.sign_zh} ${kpEntry.start_dms}**（子分区 \`${kpEntry.start_dms}–${kpEntry.end_dms}\`，取值：${kpEntry.chosen_rule}）`
+            : `- **提问上升（Prashna Lagna）**：**${res.chart.lagna_ascendant.sign}** ${res.chart.lagna_ascendant.degree_in_sign}°（${res.chart.lagna_ascendant.nakshatra}）`,
+          kpEntry
+            ? `- **KP 三级主星**：星座主 **${kpEntry.sign_lord}** ｜ 宿主 **${kpEntry.star_lord}**（${kpEntry.nakshatra}） ｜ 子主 **${kpEntry.sub_lord}**`
+            : "",
+          kpEntry
+            ? `- **起盘时刻即时上升（仅作时刻参考，非 KP 报数上升）**：${res.chart.lagna_ascendant.sign} ${res.chart.lagna_ascendant.degree_in_sign}°（${res.chart.lagna_ascendant.nakshatra}）`
+            : "",
           `- **月亮状态（Chandra）**：**${res.chart.planets.moon.sign}** ${res.chart.planets.moon.degree_in_sign}°（${res.chart.planets.moon.nakshatra}）`,
-          mode === "kp249" ? `- **KP 子主星（Sub-Lord）**：第 ${numVal} 号 → **${kpSign}座 · ${kpSubLord}**` : "",
-          `- **Tajika 接触相位**：**${tajikaContact}**`,
+          mode === "prashna" ? `- **Tajika 接触相位**：**${tajikaContact}**` : "",
           `- **未来 7 日月亮过境应期**：${timing7Days.map((t) => `${t.date.slice(5)}(${t.moon_sign}·${t.hint})`).join(" → ")}`,
           "",
-          "> 已在手机本地离线起盘，点击上方「一键生成 AI 提示词」或「AI 深度解读」可按《五十六颂》《提问之道》展开因果推演。",
+          kpEntry
+            ? "> 已在手机本地完成 KP 1–249 整数角秒离线起盘（报数上升与起盘即时上升严格分离），点击上方「提示词」或「AI 解读」可按 KP 报数规则展开推演。"
+            : "> 已在手机本地离线起盘，点击上方「提示词」或「AI 解读」可按《五十六颂》《提问之道》展开因果推演。",
         ]
           .filter(Boolean)
           .join("\n");

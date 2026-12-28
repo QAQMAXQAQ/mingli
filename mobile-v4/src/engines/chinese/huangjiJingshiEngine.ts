@@ -31,6 +31,12 @@ export const HUANGJI_60_HEXAGRAMS: string[] = [
 // 传统基准：1984 甲子年入午会大过运→鼎卦值世（1984-2043 为「火风鼎」值世/60年甲子周期），1984 值年卦起「火风鼎」（索引 32）
 const EPOCH_YEAR_1984 = 1984;
 const EPOCH_HEX_INDEX = 32; // 火风鼎
+export const HUANGJI_SUPPORTED_MIN_YEAR = 1;
+export const HUANGJI_SUPPORTED_MAX_YEAR = 3000;
+const WUHUI_START = -5596; // 近似传统推演午会起点（公元前 5597 年，天文年份 -5596），午会区间约 -5596..5203
+const HUI_YEARS = 10800;
+const YUN_YEARS = 360;
+const SHI_YEARS = 30;
 
 const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
 const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
@@ -45,17 +51,21 @@ export function calculateHuangjiJingshiOffline(params: {
   question: string;
 }): EngineResult {
   const year = Number.isFinite(params.target_year) ? Math.trunc(params.target_year) : new Date().getFullYear();
+  const inSupportedRange = year >= HUANGJI_SUPPORTED_MIN_YEAR && year <= HUANGJI_SUPPORTED_MAX_YEAR;
 
-  // 依邵雍《皇极经世书》：尧甲辰年（公元前 2357 年，天文年份 -2356）为午会第 10 运（大过运）初
-  // 午会起于公元前 5597 年（第 7 会，每会 10800 年，每运 360 年，每世 30 年）
-  const WUHUI_START = -5596; // 近似传统推演午会起点，使 1984 落入午会第 12 运（第 22 运段）
+  // 依邵雍《皇极经世书》：尧甲辰年（公元前 2357 年，天文年份 -2356）为午会基准，每会 10800 年、每运 360 年、每世 30 年
   const yearsSinceWuhui = year - WUHUI_START;
-  const huiIndex = 6; // 午会（第 7 会，公元前后万年内均在午会）
+  const huiDelta = Math.floor(yearsSinceWuhui / HUI_YEARS);
+  const huiIndex = ((6 + huiDelta) % 12 + 12) % 12;
   const huiInfo = TWELVE_HUI[huiIndex];
+  const yearsInCurrentHui = ((yearsSinceWuhui % HUI_YEARS) + HUI_YEARS) % HUI_YEARS;
 
-  const yunInHui = Math.floor(yearsSinceWuhui / 360) + 1;
-  const shiInYun = Math.floor((yearsSinceWuhui % 360 + 360) % 360 / 30) + 1;
-  const yearInShi = ((yearsSinceWuhui % 30) + 30) % 30 + 1;
+  const yunInHui = Math.floor(yearsInCurrentHui / YUN_YEARS) + 1; // 1..30
+  const shiInYun = Math.floor((yearsInCurrentHui % YUN_YEARS) / SHI_YEARS) + 1; // 1..12
+  const yearInShi = (yearsInCurrentHui % SHI_YEARS) + 1; // 1..30
+  const rangeWarning = inSupportedRange
+    ? null
+    : `输入年份 ${year} 超出已核验支持范围（公元 ${HUANGJI_SUPPORTED_MIN_YEAR}–${HUANGJI_SUPPORTED_MAX_YEAR} 年·午会区间），仅作周期推演参考，不作为历史历元标准。`;
 
   // 世卦（60年一大世/两世合卦，1984-2043 为「火风鼎」；1924-1983 为「泽风大过」；2044-2103 为「雷风恒」）
   const cycle60Delta = Math.floor((year - EPOCH_YEAR_1984) / 60);
@@ -76,21 +86,23 @@ export function calculateHuangjiJingshiOffline(params: {
   const gz = yearGanZhi(year);
 
   const summaryZh = [
-    `【皇极经世】推演年份：${year}年（${gz}年）｜历元基准：邵雍《皇极经世书》午会·1984甲子入鼎卦派`,
-    `元会运世：第${huiInfo.hui_no}会【${huiInfo.branch}会·${huiInfo.gua}】 → 午会第${yunInHui}运 → 第${shiInYun}世第${yearInShi}年`,
+    `【皇极经世】推演年份：${year}年（${gz}年）｜历元基准：邵雍《皇极经世书》午会·1984甲子入鼎卦派（支持范围：公元${HUANGJI_SUPPORTED_MIN_YEAR}–${HUANGJI_SUPPORTED_MAX_YEAR}年）`,
+    `元会运世：第${huiInfo.hui_no}会【${huiInfo.branch}会·${huiInfo.gua}】 → 第${yunInHui}运 → 第${shiInYun}世第${yearInShi}年`,
     `六十甲子世卦（${EPOCH_YEAR_1984 + cycle60Delta * 60}–${EPOCH_YEAR_1984 + cycle60Delta * 60 + 59}）：【${shiGua}】`,
-    `十年旬卦（第${xunIndex + 1}旬）：【${xunGua}】｜值年卦：【${yearGua}】（前年：${prevYearGua}，次年：${nextYearGua}）`,
+    `十年旬卦（第${xunIndex + 1}旬·顺推口径）：【${xunGua}】｜值年卦：【${yearGua}】（前年：${prevYearGua}，次年：${nextYearGua}）`,
+    ...(rangeWarning ? [`【范围提示】${rangeWarning}`] : []),
   ].join("\n");
 
   const offlineMarkdown = [
     `## 皇极经世 · 元会运世与值年卦`,
     ``,
     `- **推演年份**：${year} 年（干支：\`${gz}\`）`,
-    `- **历元与流派标注**：邵雍《皇极经世书》先天六十卦圆图去四正卦（乾坤坎离）法，以 1984 甲子年入「火风鼎」为六十甲子世卦基准。`,
-    `- **所属元会运世**：${huiInfo.branch}会（第 ${huiInfo.hui_no} 会，会卦：**${huiInfo.gua}**） · 午会第 ${yunInHui} 运 · 第 ${shiInYun} 世第 ${yearInShi} 年`,
+    `- **历元与支持范围**：邵雍《皇极经世书》先天六十卦圆图去四正卦（乾坤坎离）法，以 1984 甲子年入「火风鼎」为六十甲子世卦基准；已核验支持范围：**公元 ${HUANGJI_SUPPORTED_MIN_YEAR}–${HUANGJI_SUPPORTED_MAX_YEAR} 年（午会区间）**。`,
+    `- **所属元会运世**：${huiInfo.branch}会（第 ${huiInfo.hui_no} 会，会卦：**${huiInfo.gua}**） · 第 ${yunInHui} 运 · 第 ${shiInYun} 世第 ${yearInShi} 年`,
     `- **大世卦（60 年）**：**${shiGua}**（${EPOCH_YEAR_1984 + cycle60Delta * 60}–${EPOCH_YEAR_1984 + cycle60Delta * 60 + 59}）`,
     `- **十年旬卦**：**${xunGua}**（第 ${xunIndex + 1} 旬）`,
     `- **值年卦**：**${yearGua}**（前后衔接：${year - 1} 年 ${prevYearGua} → ${year} 年 **${yearGua}** → ${year + 1} 年 ${nextYearGua}）`,
+    ...(rangeWarning ? [``, `> **范围提示**：${rangeWarning}`] : []),
     ``,
     `> 注：皇极经世主论天地大运、时代气候与年度宏观态势，不强行替代个人八字本命细运。`,
   ].join("\n");
@@ -100,6 +112,15 @@ export function calculateHuangjiJingshiOffline(params: {
       system: "huangji-jingshi",
       system_name: "皇极经世",
       school: "邵雍《皇极经世书》先天六十卦值年派（1984甲子入鼎基准）",
+      epoch_meta: {
+        anchor_year: EPOCH_YEAR_1984,
+        anchor_hexagram: "火风鼎",
+        wuhui_start_astronomical: WUHUI_START,
+        supported_min_year: HUANGJI_SUPPORTED_MIN_YEAR,
+        supported_max_year: HUANGJI_SUPPORTED_MAX_YEAR,
+        in_supported_range: inSupportedRange,
+        range_warning: rangeWarning,
+      },
       target_year: year,
       year_ganzhi: gz,
       hui: { no: huiInfo.hui_no, branch: huiInfo.branch, gua: huiInfo.gua, note: huiInfo.years_range },

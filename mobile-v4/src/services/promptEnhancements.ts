@@ -77,20 +77,83 @@ export interface YearInterval {
   end: number;
 }
 
+const MIN_VALID_YEAR = 1800;
+const MAX_VALID_YEAR = 2200;
+const MAX_STANDARD_STEP_SPAN = 12;
+const MAX_VEDIC_DASHA_SPAN = 21;
+
 /**
- * 校验给定运限/周期时间区间是否连续、无断档地完整覆盖 [targetStart, targetEnd] 每一年
+ * 严格解析公历年份：拒绝 null / undefined / boolean / 空串 / 非法字符串 / NaN / 超出合理年份范围
+ */
+export function parseStrictYear(raw: unknown): number | null {
+  if (raw === null || raw === undefined || typeof raw === "boolean") return null;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw < MIN_VALID_YEAR || raw > MAX_VALID_YEAR) return null;
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed || !/^\d{4}(?:\.\d+)?$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n < MIN_VALID_YEAR || n > MAX_VALID_YEAR) return null;
+    return n;
+  }
+  return null;
+}
+
+function parseStrictAge(raw: unknown): number | null {
+  if (raw === null || raw === undefined || typeof raw === "boolean") return null;
+  if (typeof raw === "number") {
+    if (!Number.isInteger(raw) || raw < 1 || raw > 130) return null;
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!/^\d{1,3}$/.test(trimmed)) return null;
+    const n = Number(trimmed);
+    if (!Number.isInteger(n) || n < 1 || n > 130) return null;
+    return n;
+  }
+  return null;
+}
+
+function makeValidatedInterval(
+  rawStart: unknown,
+  rawEnd: unknown,
+  maxSpan = MAX_STANDARD_STEP_SPAN
+): YearInterval | null {
+  const start = parseStrictYear(rawStart);
+  const end = parseStrictYear(rawEnd);
+  if (start === null || end === null) return null;
+  if (end < start) return null;
+  if (end - start > maxSpan) return null;
+  return { start, end };
+}
+
+/**
+ * 校验给定运限/周期时间区间是否合法、连续、无断档地完整覆盖 [targetStart, targetEnd] 每一年
  */
 export function coversFullYearWindow(
   intervals: YearInterval[],
   targetStart: number,
-  targetEnd: number
+  targetEnd: number,
+  maxSpan = MAX_VEDIC_DASHA_SPAN
 ): boolean {
-  if (!Number.isFinite(targetStart) || !Number.isFinite(targetEnd) || targetStart > targetEnd) {
+  if (
+    !Number.isFinite(targetStart) ||
+    !Number.isFinite(targetEnd) ||
+    targetStart > targetEnd ||
+    targetStart < MIN_VALID_YEAR ||
+    targetEnd > MAX_VALID_YEAR
+  ) {
     return false;
   }
-  const valid = intervals
-    .filter((iv) => Number.isFinite(iv.start) && Number.isFinite(iv.end) && iv.start <= iv.end)
-    .map((iv) => ({ start: Math.floor(iv.start), end: Math.ceil(iv.end) }));
+  const valid: Array<{ start: number; end: number }> = [];
+  for (const iv of intervals) {
+    const checked = makeValidatedInterval((iv as any)?.start, (iv as any)?.end, maxSpan);
+    if (!checked) continue;
+    valid.push({ start: Math.floor(checked.start), end: Math.floor(checked.end) });
+  }
 
   if (valid.length === 0) return false;
 
@@ -131,6 +194,10 @@ export interface SkillCapabilityRule {
   hasNatalChartData?: (ctx: Record<string, unknown>) => boolean;
   /** 提取实际盘面中有效的公历年份运限区间，用于校验是否完整覆盖 [anchorYear-5, anchorYear+5] */
   extractTimingIntervals?: (ctx: Record<string, unknown>) => YearInterval[];
+  /** 单步运限允许的最大跨度（年），超限视为异常区间予以拒绝 */
+  maxIntervalSpan?: number;
+  /** 组合盘等需要多子盘各自校验覆盖时使用，避免子盘间互相填补断档 */
+  hasValidTimingCoverage?: (ctx: Record<string, unknown>, targetStart: number, targetEnd: number) => boolean;
   /** 缺少运限数据或未覆盖前后 5 年时的 UI 提示（仅用于前端展示，不注入提示词） */
   timingUnavailableReason?: string;
 }
@@ -201,31 +268,22 @@ function extractBaziTimingIntervals(ctx: Record<string, unknown>): YearInterval[
     const arr = c.bazi.da_yun;
     for (let i = 0; i < arr.length; i += 1) {
       const d = arr[i];
-      const sy = Number(d?.start_year);
-      if (!Number.isFinite(sy)) continue;
-      let ey = Number(d?.end_year);
-      if (!Number.isFinite(ey)) {
-        const nextSy = Number(arr[i + 1]?.start_year);
-        ey = Number.isFinite(nextSy) && nextSy > sy ? nextSy - 1 : sy + 9;
-      }
-      if (ey >= sy) out.push({ start: sy, end: ey });
+      // 严禁使用下一步 start_year 或默认 +9 填平缺失的 end_year；必须同时具备合法 start_year 与 end_year 且无倒序/异常跨度
+      const iv = makeValidatedInterval(d?.start_year, d?.end_year, MAX_STANDARD_STEP_SPAN);
+      if (iv) out.push(iv);
     }
-    if (out.length > 0) return out;
+    return out;
   }
 
   const s = getSummaryText(ctx);
   const dyLine = s.match(/大运排布[：:]([^\n]+)/);
   if (dyLine) {
-    const starts: number[] = [];
-    const re = /(\d{4})年\d+岁/g;
+    // 摘要路径同样严禁由单点起始年份向下一运反推填平断档，仅采信显式起止年份区间（如 2015-2024年）
+    const rangeRe = /(\d{4})\s*[-–~至]\s*(\d{4})年/g;
     let m: RegExpExecArray | null;
-    while ((m = re.exec(dyLine[1])) !== null) {
-      starts.push(Number(m[1]));
-    }
-    for (let i = 0; i < starts.length; i += 1) {
-      const sy = starts[i];
-      const ey = i + 1 < starts.length && starts[i + 1] > sy ? starts[i + 1] - 1 : sy + 9;
-      out.push({ start: sy, end: ey });
+    while ((m = rangeRe.exec(dyLine[1])) !== null) {
+      const iv = makeValidatedInterval(m[1], m[2], MAX_STANDARD_STEP_SPAN);
+      if (iv) out.push(iv);
     }
   }
   return out;
@@ -248,24 +306,26 @@ function extractZiweiTimingIntervals(ctx: Record<string, unknown>): YearInterval
     for (const p of c.ziwei.palaces) {
       const r = p?.decadal?.range;
       if (Array.isArray(r) && r.length === 2) {
-        const a1 = Number(r[0]);
-        const a2 = Number(r[1]);
-        if (Number.isFinite(a1) && Number.isFinite(a2) && a2 >= a1 && a1 >= 1) {
-          out.push({ start: birthYear + a1 - 1, end: birthYear + a2 - 1 });
+        const a1 = parseStrictAge(r[0]);
+        const a2 = parseStrictAge(r[1]);
+        if (a1 !== null && a2 !== null && a2 >= a1 && a2 - a1 <= MAX_STANDARD_STEP_SPAN) {
+          const iv = makeValidatedInterval(birthYear + a1 - 1, birthYear + a2 - 1, MAX_STANDARD_STEP_SPAN);
+          if (iv) out.push(iv);
         }
       }
     }
-    if (out.length > 0) return out;
+    return out;
   }
 
   const s = getSummaryText(ctx);
   const re = /大限[：:]\s*(\d+)~(\d+)虚岁/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(s)) !== null) {
-    const a1 = Number(m[1]);
-    const a2 = Number(m[2]);
-    if (Number.isFinite(a1) && Number.isFinite(a2) && a2 >= a1 && a1 >= 1) {
-      out.push({ start: birthYear + a1 - 1, end: birthYear + a2 - 1 });
+    const a1 = parseStrictAge(m[1]);
+    const a2 = parseStrictAge(m[2]);
+    if (a1 !== null && a2 !== null && a2 >= a1 && a2 - a1 <= MAX_STANDARD_STEP_SPAN) {
+      const iv = makeValidatedInterval(birthYear + a1 - 1, birthYear + a2 - 1, MAX_STANDARD_STEP_SPAN);
+      if (iv) out.push(iv);
     }
   }
   return out;
@@ -284,13 +344,10 @@ function extractVedicTimingIntervals(ctx: Record<string, unknown>): YearInterval
   const out: YearInterval[] = [];
   if (Array.isArray(c?.chart_a?.vimshottari_dasha)) {
     for (const d of c.chart_a.vimshottari_dasha) {
-      const sy = Number(d?.start_year);
-      const ey = Number(d?.end_year);
-      if (Number.isFinite(sy) && Number.isFinite(ey) && ey >= sy) {
-        out.push({ start: sy, end: ey });
-      }
+      const iv = makeValidatedInterval(d?.start_year, d?.end_year, MAX_VEDIC_DASHA_SPAN);
+      if (iv) out.push(iv);
     }
-    if (out.length > 0) return out;
+    return out;
   }
 
   const s = getSummaryText(ctx);
@@ -299,11 +356,8 @@ function extractVedicTimingIntervals(ctx: Record<string, unknown>): YearInterval
     const re = /\((\d{4}(?:\.\d+)?)-(\d{4}(?:\.\d+)?)\)/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(dashaLine[1])) !== null) {
-      const sy = Number(m[1]);
-      const ey = Number(m[2]);
-      if (Number.isFinite(sy) && Number.isFinite(ey) && ey >= sy) {
-        out.push({ start: sy, end: ey });
-      }
+      const iv = makeValidatedInterval(m[1], m[2], MAX_VEDIC_DASHA_SPAN);
+      if (iv) out.push(iv);
     }
   }
   return out;
@@ -313,18 +367,39 @@ function extractGenericYearIntervals(items: unknown): YearInterval[] {
   if (!Array.isArray(items)) return [];
   const out: YearInterval[] = [];
   for (const item of items) {
-    if (typeof item === "number" && Number.isFinite(item)) {
-      out.push({ start: item, end: item });
+    if (typeof item === "number") {
+      const iv = makeValidatedInterval(item, item, MAX_STANDARD_STEP_SPAN);
+      if (iv) out.push(iv);
     } else if (item && typeof item === "object") {
       const obj = item as any;
-      const sy = Number(obj.start_year ?? obj.year);
-      const ey = Number(obj.end_year ?? obj.year);
-      if (Number.isFinite(sy) && Number.isFinite(ey) && ey >= sy) {
-        out.push({ start: sy, end: ey });
-      }
+      const rawStart = obj.start_year !== undefined ? obj.start_year : obj.year;
+      const rawEnd = obj.end_year !== undefined ? obj.end_year : obj.start_year !== undefined ? undefined : obj.year;
+      const iv = makeValidatedInterval(rawStart, rawEnd, MAX_STANDARD_STEP_SPAN);
+      if (iv) out.push(iv);
     }
   }
   return out;
+}
+
+function hasCombinedBaziZiweiTimingCoverage(
+  ctx: Record<string, unknown>,
+  targetStart: number,
+  targetEnd: number
+): boolean {
+  const hasB = hasBaziChart(ctx);
+  const hasZ = hasZiweiChart(ctx);
+  if (!hasB && !hasZ) return false;
+  // 组合盘若双盘皆存在，禁止用一盘区间填平另一盘断档；必须各自连续覆盖目标窗口
+  if (hasB && hasZ) {
+    return (
+      coversFullYearWindow(extractBaziTimingIntervals(ctx), targetStart, targetEnd, MAX_STANDARD_STEP_SPAN) &&
+      coversFullYearWindow(extractZiweiTimingIntervals(ctx), targetStart, targetEnd, MAX_STANDARD_STEP_SPAN)
+    );
+  }
+  if (hasB) {
+    return coversFullYearWindow(extractBaziTimingIntervals(ctx), targetStart, targetEnd, MAX_STANDARD_STEP_SPAN);
+  }
+  return coversFullYearWindow(extractZiweiTimingIntervals(ctx), targetStart, targetEnd, MAX_STANDARD_STEP_SPAN);
 }
 
 function hasQizhengChart(ctx: Record<string, unknown>): boolean {
@@ -396,6 +471,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     usesFiveElements: true,
     hasNatalChartData: hasBaziChart,
     extractTimingIntervals: extractBaziTimingIntervals,
+    maxIntervalSpan: MAX_STANDARD_STEP_SPAN,
     timingUnavailableReason: "当前盘面大运区间未完整覆盖基准年前后 5 年，暂不启用五年走势",
   },
   ziwei: {
@@ -406,6 +482,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     usesFiveElements: false,
     hasNatalChartData: hasZiweiChart,
     extractTimingIntervals: extractZiweiTimingIntervals,
+    maxIntervalSpan: MAX_STANDARD_STEP_SPAN,
     timingUnavailableReason: "当前盘面缺少出生年份或大限公历区间未覆盖基准年前后 5 年，暂不启用五年走势",
   },
   "bazi-ziwei": {
@@ -415,7 +492,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     timingTerm: "大运、大限与流年",
     usesFiveElements: true,
     hasNatalChartData: (ctx) => hasBaziChart(ctx) || hasZiweiChart(ctx),
-    extractTimingIntervals: (ctx) => [...extractBaziTimingIntervals(ctx), ...extractZiweiTimingIntervals(ctx)],
+    hasValidTimingCoverage: hasCombinedBaziZiweiTimingCoverage,
     timingUnavailableReason: "当前双盘大运/大限区间未完整覆盖基准年前后 5 年，暂不启用五年走势",
   },
   "qizheng-siyu": {
@@ -445,7 +522,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     timingTerm: "大运、大限与流年",
     usesFiveElements: true,
     hasNatalChartData: hasMingyuNatalChart,
-    extractTimingIntervals: (ctx) => [...extractBaziTimingIntervals(ctx), ...extractZiweiTimingIntervals(ctx)],
+    hasValidTimingCoverage: hasCombinedBaziZiweiTimingCoverage,
     timingUnavailableReason: "当前盘面大运/大限区间未完整覆盖基准年前后 5 年，暂不启用五年走势",
   },
   "vedic-core": {
@@ -456,6 +533,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     usesFiveElements: false,
     hasNatalChartData: hasVedicNatalChart,
     extractTimingIntervals: extractVedicTimingIntervals,
+    maxIntervalSpan: MAX_VEDIC_DASHA_SPAN,
     timingUnavailableReason: "当前星盘 Vimshottari 大运区间未完整覆盖基准年前后 5 年，暂不启用五年走势",
   },
   "vedic-calculator": {
@@ -466,6 +544,7 @@ export const SKILL_CAPABILITY_WHITELIST: Record<string, SkillCapabilityRule> = {
     usesFiveElements: false,
     hasNatalChartData: hasVedicNatalChart,
     extractTimingIntervals: extractVedicTimingIntervals,
+    maxIntervalSpan: MAX_VEDIC_DASHA_SPAN,
     timingUnavailableReason: "当前星盘 Vimshottari 大运区间未完整覆盖基准年前后 5 年，暂不启用五年走势",
   },
   "heluo-lishu": {
@@ -540,11 +619,19 @@ export function resolvePromptCapabilities(
   const ctx = contextJson && typeof contextJson === "object" ? contextJson : {};
   const hasNatal = rule.hasNatalChartData ? rule.hasNatalChartData(ctx) : false;
   const anchorYear = options?.anchorYear ?? new Date().getFullYear();
-  const intervals = hasNatal && rule.extractTimingIntervals ? rule.extractTimingIntervals(ctx) : [];
+  const targetStart = anchorYear - 5;
+  const targetEnd = anchorYear + 5;
   const hasTiming =
     hasNatal &&
     rule.supportsTimingTrend &&
-    coversFullYearWindow(intervals, anchorYear - 5, anchorYear + 5);
+    (rule.hasValidTimingCoverage
+      ? rule.hasValidTimingCoverage(ctx, targetStart, targetEnd)
+      : coversFullYearWindow(
+          rule.extractTimingIntervals ? rule.extractTimingIntervals(ctx) : [],
+          targetStart,
+          targetEnd,
+          rule.maxIntervalSpan ?? MAX_STANDARD_STEP_SPAN
+        ));
   const shortTerm = isShortTermSingleQuestion(options?.question);
 
   return {
@@ -661,17 +748,31 @@ export function buildStructuredOutputFormatExtras(_opts: StructuredEnhancementOp
 }
 
 export function buildStructuredEnhancementBlock(opts: StructuredEnhancementOptions): string {
-  const rule = SKILL_SCHOOL_RULES[opts.skillId] || {
+  const baseRule = SKILL_SCHOOL_RULES[opts.skillId] || {
     school: "本体系传统原典规范",
     purpose: "divination" as const,
   };
+  let effectiveSchool = baseRule.school;
+  if (opts.skillId === "vedic-prashna") {
+    const cAny = (opts.contextJson && typeof opts.contextJson === "object" ? opts.contextJson : {}) as any;
+    const isKp249 =
+      Boolean(cAny?.kp_mapping) ||
+      (Number.isInteger(cAny?.kp_number) && cAny.kp_number >= 1 && cAny.kp_number <= 249) ||
+      /kp\s*1[-–]?249|报数编号[：:]\s*第\s*\d+\s*号/i.test(String(cAny?.prashna_mode || cAny?.summary_zh || ""));
+    if (isKp249) {
+      effectiveSchool =
+        "印度 KP 1–249 报数卜卦（27 星宿与 Vimshottari 不等比例子分区 · 报数上升与子主星裁决，独立于古典 Tajika）";
+    } else if (cAny?.tajika_contact || /古典|tajika|shatpanchasika|五十六颂/i.test(String(cAny?.prashna_mode || cAny?.summary_zh || ""))) {
+      effectiveSchool = "印度古典 Prashna（《五十六颂》Tajika 相位与即时提问上升，独立于 KP 1–249 报数）";
+    }
+  }
   const cap = resolvePromptCapabilities(opts.skillId, opts.contextJson, {
     anchorYear: opts.anchorYear,
     question: opts.question,
   });
   const lines: string[] = [
     "## 体系流派与定盘规则",
-    `- 本次采用流派规范：${rule.school}。请严格按本流派口径定盘取象，不要混用其他流派规则。`,
+    `- 本次采用流派规范：${effectiveSchool}。请严格按本流派口径定盘取象，不要混用其他流派规则。`,
   ];
 
   if (!cap.allowLifeDomains && !cap.allowFiveYearTrend && !cap.allowCoreAdvice) {

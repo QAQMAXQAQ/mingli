@@ -1,5 +1,5 @@
 import { SheetGrip } from "./components/SheetGrip";
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Camera,
@@ -31,17 +31,33 @@ import {
   saveProfiles,
   saveSettings,
 } from "./storage";
-import { CastScreen } from "./screens/CastScreen";
-import { ChartFormScreen } from "./screens/ChartFormScreen";
-import { ClassicsLibraryScreen } from "./screens/ClassicsLibraryScreen";
-import { CrossSystemScreen } from "./screens/CrossSystemScreen";
-import { KanxiangScreen } from "./screens/KanxiangScreen";
-import { NewSystemsScreen } from "./screens/NewSystemsScreen";
-import { QiuqianScreen } from "./screens/QiuqianScreen";
-import { ReportChatScreen } from "./screens/ReportChatScreen";
-import { SettingsModal } from "./screens/SettingsModal";
-import { TarotScreen } from "./screens/TarotScreen";
-import { VedicPrashnaScreen } from "./screens/VedicPrashnaScreen";
+const CastScreen = lazy(() => import("./screens/CastScreen").then((m) => ({ default: m.CastScreen })));
+const ChartFormScreen = lazy(() => import("./screens/ChartFormScreen").then((m) => ({ default: m.ChartFormScreen })));
+const ClassicsLibraryScreen = lazy(() =>
+  import("./screens/ClassicsLibraryScreen").then((m) => ({ default: m.ClassicsLibraryScreen }))
+);
+const CrossSystemScreen = lazy(() =>
+  import("./screens/CrossSystemScreen").then((m) => ({ default: m.CrossSystemScreen }))
+);
+const KanxiangScreen = lazy(() => import("./screens/KanxiangScreen").then((m) => ({ default: m.KanxiangScreen })));
+const NewSystemsScreen = lazy(() =>
+  import("./screens/NewSystemsScreen").then((m) => ({ default: m.NewSystemsScreen }))
+);
+const QiuqianScreen = lazy(() => import("./screens/QiuqianScreen").then((m) => ({ default: m.QiuqianScreen })));
+const ReportChatScreen = lazy(() =>
+  import("./screens/ReportChatScreen").then((m) => ({ default: m.ReportChatScreen }))
+);
+const SettingsModal = lazy(() => import("./screens/SettingsModal").then((m) => ({ default: m.SettingsModal })));
+const TarotScreen = lazy(() => import("./screens/TarotScreen").then((m) => ({ default: m.TarotScreen })));
+const VedicPrashnaScreen = lazy(() =>
+  import("./screens/VedicPrashnaScreen").then((m) => ({ default: m.VedicPrashnaScreen }))
+);
+
+const LazyFallback: React.FC = () => (
+  <div className="min-h-screen bg-obsidian text-inkMuted flex items-center justify-center text-xs">
+    正在加载离线模块…
+  </div>
+);
 import type { ClassicJumpTarget } from "./services/chartClassicLinker";
 import type { AppSettings, BirthProfile, PromptAttachedItem, ReportSession, SkillMeta } from "./types";
 import { exitAndroidApp, initAndroidBackButton, useBackHandler } from "./utils/backHandler";
@@ -620,15 +636,17 @@ export function App() {
       </main>
 
       {modalTab && (
-        <SettingsModal
-          initialTab={modalTab}
-          settings={settings}
-          profiles={profiles}
-          activeProfileId={activeProfileId}
-          onSaveSettings={handleSaveSettings}
-          onSaveProfiles={handleSaveProfiles}
-          onClose={() => setModalTab(null)}
-        />
+        <Suspense fallback={<LazyFallback />}>
+          <SettingsModal
+            initialTab={modalTab}
+            settings={settings}
+            profiles={profiles}
+            activeProfileId={activeProfileId}
+            onSaveSettings={handleSaveSettings}
+            onSaveProfiles={handleSaveProfiles}
+            onClose={() => setModalTab(null)}
+          />
+        </Suspense>
       )}
 
       {showHistory && (
@@ -758,16 +776,27 @@ export function App() {
         </div>
       )}
     </div>
-    {screen && <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-obsidian" ref={el => { if (el) el.inert = Boolean(report); }}>{screen}</div>}
-    {report}
+    {screen && (
+      <div
+        className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-obsidian"
+        ref={(el) => {
+          if (el) el.inert = Boolean(report);
+        }}
+      >
+        <Suspense fallback={<LazyFallback />}>{screen}</Suspense>
+      </div>
+    )}
+    {report && <Suspense fallback={<LazyFallback />}>{report}</Suspense>}
     {reportClassicsAttach && (
       <div className="fixed inset-0 z-[90] bg-obsidian">
-        <ClassicsLibraryScreen
-          onBack={() => setReportClassicsAttach(null)}
-          onAttachToPrompt={(item) => reportClassicsAttach.onAttach(item)}
-          returnLabel="返回当前报告"
-          initialJump={reportClassicsAttach.jumpTarget}
-        />
+        <Suspense fallback={<LazyFallback />}>
+          <ClassicsLibraryScreen
+            onBack={() => setReportClassicsAttach(null)}
+            onAttachToPrompt={(item) => reportClassicsAttach.onAttach(item)}
+            returnLabel="返回当前报告"
+            initialJump={reportClassicsAttach.jumpTarget}
+          />
+        </Suspense>
       </div>
     )}
     </>

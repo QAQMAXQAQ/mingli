@@ -3,6 +3,7 @@ import {
   type ClassicEntry,
   type FullBookExcerpt,
   type KnowledgeEntry,
+  type ProjectRuleNote,
 } from "./knowledgeIndex";
 import {
   extractBaziFocuses,
@@ -30,6 +31,7 @@ export interface LinkedClassicResolution {
   classics: ClassicEntry[];
   fullBookExcerpts: FullBookExcerpt[];
   skillQuotes: KnowledgeEntry[];
+  projectRules: ProjectRuleNote[];
   jumpTarget?: ClassicJumpTarget;
 }
 
@@ -248,7 +250,24 @@ function extractAstroAndQizhengFocuses(skillId: string, ctx: any): ChartClassicF
 function extractVedicFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
   const out: ChartClassicFocus[] = [];
   const chartA = ctx?.chart_a;
-  if (chartA?.lagna_ascendant?.sign) {
+  const isKpHorary = Boolean(ctx?.kp_mapping && ctx?.kp_number);
+
+  if (isKpHorary) {
+    const kp = ctx.kp_mapping;
+    const rangeLabel = kp.start_dms && kp.end_dms ? `${kp.start_dms}–${kp.end_dms}` : `${kp.degree ?? ""}°`;
+    out.push(
+      mk(
+        skillId,
+        `vedic_kp_${ctx.kp_number}`,
+        `KP #${ctx.kp_number} 报数上升·${kp.sign_zh || kp.sign} ${kp.start_dms || ""}`.trim(),
+        "KP 报数上升",
+        100,
+        `由当前 KP 报数 #${ctx.kp_number} 按 27 宿与 Vimshottari 不等比例子分区算得「${kp.sign_zh || kp.sign} ${rangeLabel}」，星座主 ${kp.sign_lord || "-"}、宿主 ${kp.star_lord || "-"}（${kp.nakshatra || "-"}）、子主 ${kp.sub_lord || "-"}，取区间起点为第一宫报数上升（独立于起盘时刻即时上升）。`,
+        `KP 报数体系以所报编号对应的第一宫起点与子主星（Sub-Lord）为裁决核心；本地古籍库暂未收录 KP 原著授权文本，本处仅提供项目整理规则说明，不伪造古籍原典引文。`,
+        ["KP", String(kp.sub_lord || ""), "报数", "子主星"]
+      )
+    );
+  } else if (chartA?.lagna_ascendant?.sign) {
     const lagna = chartA.lagna_ascendant;
     out.push(
       mk(
@@ -273,7 +292,9 @@ function extractVedicFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
         "月亮星宿",
         96,
         `由恒星盘月亮（Chandra）实算落「${moon.sign}」及 27 星宿「${moon.nakshatra || ""}」提取。`,
-        `月亮星宿（Janma Nakshatra）决定 Vimshottari 大运起运主星与内在情绪节律。`,
+        isKpHorary
+          ? `KP 报数卜卦盘中，月亮落座与 27 星宿主要用于观察近期过境应期与问事心境，不用于本命 120 年大运。`
+          : `月亮星宿（Janma Nakshatra）决定 Vimshottari 大运起运主星与内在情绪节律。`,
         [String(moon.nakshatra || ""), String(moon.sign), "月亮", "Nakshatra"]
       )
     );
@@ -290,20 +311,6 @@ function extractVedicFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
         `由当前 Prashna 即时提问盘月亮与木星 Tajika 接触相位实算判定。`,
         `Tajika 入相（Ithasala）主事易成，分离（Easarapha）主时机已过或需另择机缘。`,
         [tc.split("（")[0], "Tajika", "Prashna"]
-      )
-    );
-  }
-  if (ctx?.kp_mapping?.sub_lord) {
-    out.push(
-      mk(
-        skillId,
-        `vedic_kp_${ctx.kp_number}`,
-        `KP #${ctx.kp_number}·${ctx.kp_mapping.sub_lord}`,
-        "KP 子主星",
-        97,
-        `由当前 KP 报数 #${ctx.kp_number} 映射至「${ctx.kp_mapping.sign} · ${ctx.kp_mapping.sub_lord}」提取。`,
-        `KP 体系以子主星（Sub-Lord）为最终裁决基准，决定所占之事能否落地兑现。`,
-        ["KP", String(ctx.kp_mapping.sub_lord), "Prashna"]
       )
     );
   }
@@ -762,10 +769,16 @@ export function extractChartClassicFocuses(
 
 export async function resolveClassicForFocus(
   skillId: string,
-  focus: ChartClassicFocus
+  focus: ChartClassicFocus,
+  contextJson?: Record<string, unknown>,
+  question?: string
 ): Promise<LinkedClassicResolution> {
   const effectiveSkillId = focus.skillId || skillId;
-  const dual = await searchDualCitations(effectiveSkillId, focus.searchTerms, { strict: true });
+  const dual = await searchDualCitations(effectiveSkillId, focus.searchTerms, {
+    strict: true,
+    contextJson,
+    question,
+  });
   const matched = dual.fullBookExcerpts.length > 0 || dual.classics.length > 0;
   const firstFull = dual.fullBookExcerpts[0];
 
@@ -781,6 +794,7 @@ export async function resolveClassicForFocus(
     classics: dual.classics,
     fullBookExcerpts: dual.fullBookExcerpts,
     skillQuotes: dual.skillQuotes,
+    projectRules: dual.projectRules,
     jumpTarget: firstFull
       ? {
           bookId: firstFull.bookId,
@@ -796,7 +810,8 @@ export async function resolveClassicForChartLookup(
   skillId: string,
   title: string,
   terms: string[],
-  contextJson?: Record<string, unknown>
+  contextJson?: Record<string, unknown>,
+  question?: string
 ): Promise<LinkedClassicResolution> {
   const cleanTerms = Array.from(new Set(terms.map((t) => t.trim()).filter(Boolean)));
   const focuses = extractChartClassicFocuses(skillId, contextJson);
@@ -804,7 +819,11 @@ export async function resolveClassicForChartLookup(
     cleanTerms.some((t) => f.label.includes(t) || f.searchTerms.includes(t))
   );
 
-  const dual = await searchDualCitations(skillId, cleanTerms, { strict: true });
+  const dual = await searchDualCitations(skillId, cleanTerms, {
+    strict: true,
+    contextJson,
+    question,
+  });
   const matched = dual.fullBookExcerpts.length > 0 || dual.classics.length > 0;
   const firstFull = dual.fullBookExcerpts[0];
 
@@ -824,6 +843,7 @@ export async function resolveClassicForChartLookup(
     classics: dual.classics,
     fullBookExcerpts: dual.fullBookExcerpts,
     skillQuotes: dual.skillQuotes,
+    projectRules: dual.projectRules,
     jumpTarget: firstFull
       ? {
           bookId: firstFull.bookId,

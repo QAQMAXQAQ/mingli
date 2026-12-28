@@ -201,7 +201,7 @@ export const SettingsExtraGroups: React.FC<Props> = ({
     <div className="rounded-2xl border border-line bg-obsidian p-4 space-y-2.5 text-xs text-inkMuted leading-relaxed">
       <div className="flex items-center gap-1.5 font-cn-serif font-bold text-sm text-gold">
         <Info className="w-4 h-4" />
-        <span>术数口袋 V4 · 离线独立版（v4.0.0）</span>
+        <span>术数口袋 V4 · 离线独立版（v4.1.2）</span>
       </div>
       <p>零后端架构：含冷门术数藏经阁在内的全量离线排盘/起卦、双层古籍出处检索、提示词工作区与外部追问生成器均可 100% 离线运行。</p>
       <p>隐私红线：API Key、生辰档案、历史报告、古籍书签与批注均仅保存在你的手机本地；看相原图仅在内存处理，绝不写入历史存储。</p>

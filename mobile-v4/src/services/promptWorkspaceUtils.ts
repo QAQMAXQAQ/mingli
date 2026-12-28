@@ -1,3 +1,4 @@
+import { resolvePromptCapabilities } from "./promptEnhancements";
 import type {
   ClassicCitationMode,
   ExternalFollowupKind,
@@ -94,8 +95,10 @@ export const EXTERNAL_FOLLOWUP_PRESETS: ReadonlyArray<{
 
 export interface ExternalFollowupParams {
   kind: ExternalFollowupKind;
+  skillId?: string;
   skillName: string;
   originalQuestion: string;
+  contextJson?: Record<string, unknown>;
   pastedAnswer?: string;
   extraInput?: string;
   transitDate?: string;
@@ -107,6 +110,21 @@ export function buildExternalFollowupPrompt(params: ExternalFollowupParams): str
     EXTERNAL_FOLLOWUP_PRESETS.find((p) => p.id === params.kind) || EXTERNAL_FOLLOWUP_PRESETS[0];
   const pasted = (params.pastedAnswer || "").trim().slice(0, 3500);
   const extra = (params.extraInput || "").trim();
+  const anchorYear = Number((params.transitDate || "").slice(0, 4)) || new Date().getFullYear();
+  const cap = params.skillId
+    ? resolvePromptCapabilities(params.skillId, params.contextJson, {
+        anchorYear,
+        question: extra || params.originalQuestion,
+      })
+    : null;
+  const boundaryLine =
+    cap && !cap.allowFiveYearTrend
+      ? cap.purpose === "natal_birth"
+        ? "- 当前盘面运限区间未完整覆盖基准年前后 5 年，严禁补造或硬推前后 5 年走势。"
+        : "- 本模块非本人出生本命综合分析，严禁擅自扩写人生六领域或大运流年前后 5 年走势。"
+      : cap && cap.shortTermQuestionDetected
+      ? "- 本轮提问偏向单一短期事件，请聚焦当下事件与应期，勿默认发散至前后 10 年。"
+      : "";
 
   const lines: string[] = [
     `# 外部 AI 追问任务（${params.skillName} · ${preset.label}）`,
@@ -114,6 +132,7 @@ export function buildExternalFollowupPrompt(params: ExternalFollowupParams): str
     "## 强制约束",
     "- 严格以此前提供的固定原盘数据为准，严禁重排、不得篡改盘面、严禁编造未给出的古籍原文。",
     "- 缺少对应数据或细节资料时必须明确标缺；全程仅用规范中文回答，使用短段落与分级标题。",
+    boundaryLine,
     "",
     "## 追问指令",
     preset.instruction,

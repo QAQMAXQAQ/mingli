@@ -4,6 +4,7 @@ import {
   searchDualCitations,
   type ClassicEntry,
   type KnowledgeEntry,
+  type ProjectRuleNote,
 } from "./knowledgeIndex";
 import { loadSkillSystemPrompt } from "./skillLoader";
 import { getSkillPromptSpec } from "../registry/promptSpecs";
@@ -71,6 +72,7 @@ export interface BuiltPromptResult {
   fullStandalonePrompt: string;
   classics: ClassicEntry[];
   matchedEntries: KnowledgeEntry[];
+  projectRules?: ProjectRuleNote[];
   crossSystemSegments?: CrossSystemPromptSegment[];
   stats: PromptTextStats;
 }
@@ -357,7 +359,8 @@ function buildRoleAndFormatHeader(
   skillName: string,
   tone: ToneMode,
   crossSystemMode: CrossSystemMode = "independent_then_compare",
-  formatExtras: string[] = []
+  formatExtras: string[] = [],
+  contextJson?: Record<string, unknown>
 ): string {
   const mobileMarkdownRule =
     "- 排版要求：使用清晰 Markdown 分级标题、短段落、重点加粗，体系间使用 `---` 分隔；对照表不超过 4 列，文末附简短摘要，方便手机阅读。";
@@ -410,7 +413,23 @@ function buildRoleAndFormatHeader(
   }
 
   const spec = getSkillPromptSpec(skillId);
-  const profile = spec || SKILL_ROLE_CONFIG[skillId] || {
+  const cAny = (contextJson && typeof contextJson === "object" ? contextJson : {}) as any;
+  const isKp249Prashna =
+    skillId === "vedic-prashna" &&
+    (Boolean(cAny?.kp_mapping) ||
+      (Number.isInteger(cAny?.kp_number) && cAny.kp_number >= 1 && cAny.kp_number <= 249) ||
+      /kp\s*1[-–]?249|报数编号[：:]\s*第\s*\d+\s*号/i.test(String(cAny?.prashna_mode || cAny?.summary_zh || "")));
+  const profile = isKp249Prashna
+    ? {
+        role: "你是精通印度 KP 1–249 报数卜卦的资深占星师，专精报数第一宫上升（子分区起点）、星座主/宿主/子主星（Sub-Lord）三级裁决与短期月亮过境应期；严禁混淆起盘时刻即时上升，亦不跨体系借用其他典籍。",
+        format: [
+          "## 一、问事速览（紧扣原始提问给出成败与节奏定性，严禁扩写完整人生）",
+          "## 二、KP 报数上升与三级主星拆解（严格依据报数编号对应的星座主、宿主、子主星与起止度分秒分析，不得用起盘即时上升替代报数上升）",
+          "## 三、阻力条件与短期月亮过境应期（仅基于已提供的 7 日过境与当盘信息推演，缺项标缺）",
+          "## 四、末尾摘要与现实行动建议（短段落、重点加粗）",
+        ],
+      }
+    : spec || SKILL_ROLE_CONFIG[skillId] || {
     role: `你是精通【${skillName}】体系的资深中文术数分析师，严格依照本门典籍理法与固定盘面数据进行客观推演。`,
     format: [
       "1. 盘面核心结构与理法解析",
@@ -503,7 +522,11 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
         lines.push(
           `│ ├大运排布：${bz.da_yun
             .slice(0, 10)
-            .map((d: any) => `${d.start_year}年${d.start_age}岁${d.gan_zhi}`)
+            .map((d: any) =>
+              d.end_year !== undefined && d.end_year !== null && d.end_year !== ""
+                ? `${d.start_year}-${d.end_year}年${d.start_age}岁${d.gan_zhi}`
+                : `${d.start_year}年${d.start_age}岁${d.gan_zhi}`
+            )
             .join("、")}`
         );
       }
@@ -630,12 +653,39 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
   }
 
   if (skillId === "vedic-prashna" && c?.chart_a) {
+    if (c.kp_mapping) {
+      const kp = c.kp_mapping;
+      lines.push("├印度 KP 1–249 报数卜卦盘");
+      lines.push(`│ ├起盘时刻：${c.cast_time || "-"}`);
+      lines.push(`│ ├报数编号：第 ${c.kp_number} 号`);
+      lines.push(
+        `│ ├报数上升（第一宫起点）：${kp.sign_zh || kp.sign} ${kp.start_dms || `${kp.degree ?? "-"}°`}（取值：${kp.chosen_rule || "子分区起点"}）`
+      );
+      if (kp.start_dms && kp.end_dms) {
+        lines.push(
+          `│ ├子分区范围：${kp.sign_zh || kp.sign} ${kp.start_dms} 至 ${kp.end_dms}${kp.abs_start_dms && kp.abs_end_dms ? `（黄道 ${kp.abs_start_dms}–${kp.abs_end_dms}）` : ""}`
+        );
+      }
+      lines.push(
+        `│ ├三级主星：星座主 ${kp.sign_lord || "-"} ｜ 宿主 ${kp.star_lord || "-"}（${kp.nakshatra || "-"}） ｜ 子主 ${kp.sub_lord || "-"}`
+      );
+      if (c.instant_ascendant?.sign) {
+        lines.push(
+          `│ ├起盘时刻即时上升（仅作时刻参考，非 KP 报数上升）：${c.instant_ascendant.sign} ${c.instant_ascendant.degree_in_sign ?? "-"}°（星宿：${c.instant_ascendant.nakshatra || "-"}）`
+        );
+      }
+      lines.push(`│ ├月亮状态：${c.chart_a.planets?.moon?.sign}（星宿：${c.chart_a.planets?.moon?.nakshatra}）`);
+      if (Array.isArray(c.timing_7_days)) {
+        lines.push(`│ └未来 7 日月亮过境：${c.timing_7_days.map((t: any) => `${t.date}(${t.moon_sign}·${t.hint})`).join(" → ")}`);
+      }
+      return lines.join("\n");
+    }
+
     lines.push("├印度古典即时占卜盘");
     lines.push(`│ ├起盘时刻：${c.cast_time || "-"}`);
-    if (c.kp_mapping) {
-      lines.push(`│ ├报数编号：第 ${c.kp_number} 号（主星落${c.kp_mapping.sign} · 子主星${c.kp_mapping.sub_lord} · ${c.kp_mapping.degree}°）`);
+    if (c.tajika_contact) {
+      lines.push(`│ ├相位接触：${String(c.tajika_contact).replace(/[A-Za-z]+/g, "").replace(/（\s*）/g, "").trim()}`);
     }
-    lines.push(`│ ├相位接触：${String(c.tajika_contact || "-").replace(/[A-Za-z]+/g, "").replace(/（\s*）/g, "").trim()}`);
     lines.push(`│ ├提问上升：${c.chart_a.lagna_ascendant?.sign}（星宿：${c.chart_a.lagna_ascendant?.nakshatra}）`);
     lines.push(`│ ├月亮状态：${c.chart_a.planets?.moon?.sign}（星宿：${c.chart_a.planets?.moon?.nakshatra}）`);
     if (Array.isArray(c.timing_7_days)) {
@@ -890,6 +940,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
 
   let classics: ClassicEntry[] = [];
   let skillQuotes: KnowledgeEntry[] = [];
+  let projectRules: ProjectRuleNote[] = [];
   let refSections = "";
   const perCardRefMap = new Map<string, string>();
 
@@ -915,6 +966,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
       const res = await searchDualCitations(card.system_id, cardTerms, {
         strict: true,
         question: opts.question,
+        contextJson: { summary_zh: card.summary_zh || "" },
       });
 
       for (const cl of res.classics) {
@@ -967,8 +1019,20 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         subParts.length > 0
           ? `### 【${card.system_name}】专属参考古籍（仅限本体系使用）\n${subParts.join("\n")}`
           : `### 【${card.system_name}】专属参考古籍\n（当前盘面与所问主题暂未检索到直接匹配的本体系古籍原文，严禁编造或借用其他体系引文）`;
-      perCardRefMap.set(card.system_id, block);
-      perSystemBlocks.push(block);
+      const ruleNoteBlock =
+        res.projectRules.length > 0
+          ? `\n#### 【${card.system_name}】项目整理规则说明（非古籍原典，严禁当作古籍引文引用）\n${res.projectRules
+              .map(
+                (r, i) =>
+                  `${i + 1}. [${r.source_label}] ${r.title}${r.matched_reason ? `\n   命中依据：${r.matched_reason}` : ""}\n   ${r.rule_points.join("；")}\n   （${r.disclaimer}）`
+              )
+              .join("\n")}`
+          : "";
+      for (const pr of res.projectRules) {
+        if (!projectRules.some((x) => x.id === pr.id)) projectRules.push(pr);
+      }
+      perCardRefMap.set(card.system_id, `${block}${ruleNoteBlock}`);
+      perSystemBlocks.push(`${block}${ruleNoteBlock}`);
     }
 
     classics = allClassics;
@@ -982,9 +1046,11 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     const res = await searchDualCitations(opts.skillId, terms, {
       strict: hasRegisteredSpec,
       question: opts.question,
+      contextJson: opts.contextJson,
     });
     classics = res.classics;
     skillQuotes = res.skillQuotes;
+    projectRules = res.projectRules;
     const fullBookExcerpts = res.fullBookExcerpts;
 
     const fullBookBlock =
@@ -1028,10 +1094,21 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         ? "【古籍匹配说明】当前盘面与所问主题暂未检索到直接匹配的本门古籍原文，严禁编造或跨体系借用引文。"
         : "";
 
+    const projectRulesBlock =
+      projectRules.length > 0
+        ? projectRules
+            .map(
+              (r, i) =>
+                `${i + 1}. [${r.source_label}] ${r.title}${r.matched_reason ? `\n   命中依据：${r.matched_reason}` : ""}\n   说明：${r.summary}\n${r.rule_points.map((pt) => `   - ${pt}`).join("\n")}\n   注意：${r.disclaimer}`
+            )
+            .join("\n")
+        : "";
+
     refSections = [
       fullBookBlock ? `【参考公版古籍全本原文（可追溯出处）】\n${fullBookBlock}` : "",
       classicsBlock ? `【参考古籍原典精解】\n${classicsBlock}` : "",
       noClassicGapNote,
+      projectRulesBlock ? `【项目整理规则说明（非古籍原典，严禁当作古籍引文引用）】\n${projectRulesBlock}` : "",
       skillQuotesBlock ? `【参考术数条文】\n${skillQuotesBlock}` : "",
     ]
       .filter(Boolean)
@@ -1060,7 +1137,8 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     opts.skillName,
     opts.tone,
     crossMode,
-    formatExtras
+    formatExtras,
+    opts.contextJson
   );
   const enhancementBlock = buildStructuredEnhancementBlock(enhancementArgs);
   const personalizationLines = buildPersonalizationLines({
@@ -1173,7 +1251,8 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         card.system_name,
         opts.tone,
         "independent_then_compare",
-        subFormatExtras
+        subFormatExtras,
+        { summary_zh: card.summary_zh || "" }
       );
       const subEnhancement = buildStructuredEnhancementBlock(subEnhArgs);
       const subRef = perCardRefMap.get(card.system_id) || "";
@@ -1218,6 +1297,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     fullStandalonePrompt,
     classics,
     matchedEntries: skillQuotes,
+    projectRules,
     crossSystemSegments,
     stats: estimatePromptStats(fullStandalonePrompt),
   };
@@ -1237,7 +1317,11 @@ export async function buildOneClickSummaryCopy(params: {
 }): Promise<string> {
   const tInfo = computeDailyTransitInfo(params.transitDate);
   const terms = extractChartTerms(params.skillId, params.contextJson);
-  const { classics } = await searchDualCitations(params.skillId, terms);
+  const { classics, projectRules } = await searchDualCitations(params.skillId, terms, {
+    strict: true,
+    question: params.question,
+    contextJson: params.contextJson,
+  });
   const chartText = formatChartDataChinese(params.skillId, params.contextJson);
 
   const parts = [
@@ -1251,6 +1335,15 @@ export async function buildOneClickSummaryCopy(params: {
       ? [
           "【参考古籍原典】",
           ...classics.map((c) => `- 《${c.book}·${c.chapter}》：「${c.original_text}」 → ${c.explanation}`),
+        ].join("\n")
+      : "",
+    projectRules.length > 0
+      ? [
+          "【项目整理规则（非古籍原典，不作古籍引文）】",
+          ...projectRules.map(
+            (r) =>
+              `- [${r.source_label}] ${r.title}${r.matched_reason ? `（命中依据：${r.matched_reason}）` : ""}：${r.summary}（${r.disclaimer}）`
+          ),
         ].join("\n")
       : "",
     "",

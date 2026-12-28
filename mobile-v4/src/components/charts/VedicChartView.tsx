@@ -2,6 +2,8 @@ import React, { useState } from "react";
 
 interface Props {
   chart: any;
+  kpMapping?: any;
+  instantAscendant?: any;
   onLookup?: (title: string, terms: string[]) => void;
 }
 
@@ -23,10 +25,13 @@ function navamsaSignIndex(siderealLon: number): number {
   return Math.floor(norm / (30 / 9)) % 12;
 }
 
-export const VedicChartView: React.FC<Props> = ({ chart, onLookup }) => {
+export const VedicChartView: React.FC<Props> = ({ chart, kpMapping, instantAscendant, onLookup }) => {
   const [style, setStyle] = useState<"north" | "south">("north");
   const [division, setDivision] = useState<"D1" | "D9">("D1");
-  const d1LagnaIdx = signIndexFromLabel(chart?.lagna_ascendant?.sign || "");
+  const isKpHorary = Boolean(kpMapping && kpMapping.number);
+  const d1LagnaIdx = isKpHorary && typeof kpMapping.sign_index === "number"
+    ? kpMapping.sign_index
+    : signIndexFromLabel(chart?.lagna_ascendant?.sign || "");
   const d9LagnaIdx =
     typeof chart?.lagna_ascendant?.sidereal_longitude === "number"
       ? navamsaSignIndex(chart.lagna_ascendant.sidereal_longitude)
@@ -111,6 +116,31 @@ export const VedicChartView: React.FC<Props> = ({ chart, onLookup }) => {
         <span className="text-[11px] text-inkMuted">Lahiri {chart?.ayanamsa_lahiri_deg}°</span>
       </div>
 
+      {isKpHorary && (
+        <div
+          data-testid="kp249-ascendant-card"
+          className="px-3 py-2.5 border-b border-line bg-obsidian/80 text-xs space-y-1"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <span className="font-bold text-gold">
+              KP #{kpMapping.number} 报数上升：{kpMapping.sign_zh || kpMapping.sign} {kpMapping.start_dms || ""}
+            </span>
+            <span className="text-[11px] text-inkMuted">
+              区间 {kpMapping.start_dms}–{kpMapping.end_dms}
+            </span>
+          </div>
+          <div className="text-[11px] text-ink">
+            星座主：{kpMapping.sign_lord} ｜ 宿主：{kpMapping.star_lord}（{kpMapping.nakshatra}） ｜ 子主：{kpMapping.sub_lord}
+          </div>
+          <div className="text-[10px] text-inkMuted">
+            取值口径：{kpMapping.chosen_rule || "区间起点"}
+            {instantAscendant?.sign
+              ? ` · 起盘时刻即时上升：${instantAscendant.sign} ${instantAscendant.degree_in_sign}°（仅作参考，非报数上升）`
+              : ""}
+          </div>
+        </div>
+      )}
+
       <div className="p-3 flex flex-col items-center">
         {style === "north" ? (
           <svg viewBox="0 0 300 300" className="w-full max-w-[290px] h-auto">
@@ -125,7 +155,16 @@ export const VedicChartView: React.FC<Props> = ({ chart, onLookup }) => {
                 <g
                   key={h}
                   className="cursor-pointer"
-                  onClick={() => onLookup?.(`吠陀 ${division} 第 ${h} 宫`, [division, "Lagna", "Nakshatra", "Dasha"])}
+                  onClick={() =>
+                    onLookup?.(
+                      isKpHorary ? `KP #${kpMapping.number} 第 ${h} 宫` : `吠陀 ${division} 第 ${h} 宫`,
+                      isKpHorary
+                        ? ["KP", String(kpMapping.sub_lord || ""), "报数"]
+                        : dashas.length > 0
+                        ? [division, "Lagna", "Nakshatra", "Dasha"]
+                        : [division, "Lagna", "Nakshatra"]
+                    )
+                  }
                 >
                   <text x={pos.x} y={pos.y - 10} fill="var(--text-muted)" fontSize="9" textAnchor="middle">
                     {h}宫·{SIGNS_SHORT[sIdx]}
@@ -157,7 +196,16 @@ export const VedicChartView: React.FC<Props> = ({ chart, onLookup }) => {
                 <button
                   key={sIdx}
                   type="button"
-                  onClick={() => onLookup?.(`吠陀 ${division} · ${SIGNS_SHORT[sIdx]}宫`, [division, "Lagna", "Dasha"])}
+                  onClick={() =>
+                    onLookup?.(
+                      isKpHorary ? `KP #${kpMapping.number} · ${SIGNS_SHORT[sIdx]}宫` : `吠陀 ${division} · ${SIGNS_SHORT[sIdx]}宫`,
+                      isKpHorary
+                        ? ["KP", String(kpMapping.sub_lord || ""), "报数"]
+                        : dashas.length > 0
+                        ? [division, "Lagna", "Dasha"]
+                        : [division, "Lagna"]
+                    )
+                  }
                   className="border border-line bg-panel p-1.5 min-h-[68px] flex flex-col justify-between text-left"
                 >
                   <span className="text-[9px] text-inkMuted">{SIGNS_SHORT[sIdx]}</span>

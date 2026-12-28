@@ -7,10 +7,15 @@ import { DEFAULT_SETTINGS, saveHistoryItem, saveSettings } from "../../src/stora
 
 const ROOT = process.cwd();
 
-test("V4-ISO-01: V4 uses independent packageId, appName, version 4.0.0 and v4 storage namespace", async () => {
+test("V4-ISO-01: V4 uses independent packageId, appName, version 4.1.2 (versionCode 5) and v4 storage namespace", async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(pkg.name, "shushu-pocket-mobile-v4");
-  assert.equal(pkg.version, "4.0.0");
+  assert.equal(pkg.version, "4.1.2");
+
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
+  assert.equal(lock.name, "shushu-pocket-mobile-v4");
+  assert.equal(lock.version, "4.1.2");
+  assert.equal(lock.packages?.[""]?.version, "4.1.2");
 
   const capTs = fs.readFileSync(path.join(ROOT, "capacitor.config.ts"), "utf8");
   assert.ok(capTs.includes('appId: "com.shushu.pocket.v4"'));
@@ -19,7 +24,8 @@ test("V4-ISO-01: V4 uses independent packageId, appName, version 4.0.0 and v4 st
   const gradle = fs.readFileSync(path.join(ROOT, "android/app/build.gradle"), "utf8");
   assert.ok(gradle.includes('namespace "com.shushu.pocket.v4"'));
   assert.ok(gradle.includes('applicationId "com.shushu.pocket.v4"'));
-  assert.ok(gradle.includes('versionName "4.0.0"'));
+  assert.ok(gradle.includes("versionCode 5"));
+  assert.ok(gradle.includes('versionName "4.1.2"'));
 
   const stringsXml = fs.readFileSync(path.join(ROOT, "android/app/src/main/res/values/strings.xml"), "utf8");
   assert.ok(stringsXml.includes("<string name=\"app_name\">术数口袋 V4</string>"));

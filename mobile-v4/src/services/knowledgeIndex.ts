@@ -1,3 +1,28 @@
+import { SKILL_CAPABILITY_WHITELIST, type SkillPurpose } from "./promptEnhancements";
+import { isRareTreasurySkill, matchRareTreasuryKnowledge } from "./rareTreasuryKnowledge";
+
+export type ClassicMethodTag =
+  | "general"
+  | "classical_prashna"
+  | "kp249"
+  | "vimshottari_dasha"
+  | "d9_navamsa"
+  | "ashtakoota";
+
+export type ChartConditionFlag =
+  | "has_dasha"
+  | "has_kp_number"
+  | "has_tajika"
+  | "has_d9"
+  | "has_synastry";
+
+export interface ClassicStructuredMeta {
+  allowedSkills?: string[];
+  purposes: SkillPurpose[];
+  methods?: ClassicMethodTag[];
+  requiresChartConditions?: ChartConditionFlag[];
+}
+
 export interface KnowledgeEntry {
   id: string;
   skill_id: string;
@@ -40,10 +65,25 @@ export interface FullBookExcerpt {
   excerpt: string;
 }
 
+export interface ProjectRuleNote {
+  id: string;
+  skill_id: string;
+  method?: ClassicMethodTag;
+  dimension?: string;
+  title: string;
+  source_type: "project_compiled_rule";
+  source_label: string;
+  summary: string;
+  rule_points: string[];
+  disclaimer: string;
+  matched_reason?: string;
+}
+
 export interface DualCitationResult {
   classics: ClassicEntry[];
   skillQuotes: KnowledgeEntry[];
   fullBookExcerpts: FullBookExcerpt[];
+  projectRules: ProjectRuleNote[];
 }
 
 interface FullBookPayload extends FullBookCatalogItem {
@@ -117,11 +157,11 @@ const V4_RARE_TREASURY_CLASSICS: ClassicEntry[] = [
     id: "v4-hjjs-1",
     category: "huangji-jingshi",
     book: "皇极经世书",
-    chapter: "观物内篇·元会运世",
-    edition: "四库全书子部术数类（邵雍著）",
+    chapter: "观物内篇·观物篇第六十",
+    edition: "四库全书子部术数类 / ctext 通行校本（北宋·邵雍著）",
     school: "邵雍先天象数派",
-    original_text: "日经天之元，月纬地之会，星经天之运，辰纬地之世。一元统十二会，三百六十运，四千三百二十世，十二万九千六百年。",
-    explanation: "邵雍以元、会、运、世四级历法架构统摄天地大运，并去乾坤坎离四正卦，以先天六十卦依次配值会、运、世、年，专论宏观时代气候。",
+    original_text: "日经天之元，月经天之会，星经天之运，辰经天之世。元之元一，元之会十二，元之运三百六十，元之世四千三百二十。",
+    explanation: "邵雍以元、会、运、世四级历法架构统摄天地大运（一元十二会、三百六十运、四千三百二十世），并去乾坤坎离四正卦，以先天六十卦依次配值会、运、世、年，专论宏观时代气候。",
     keywords: ["皇极经世", "元会运世", "午会", "值年卦", "世卦", "旬卦", "六十卦"],
   },
   {
@@ -136,26 +176,38 @@ const V4_RARE_TREASURY_CLASSICS: ClassicEntry[] = [
     keywords: ["皇极轨策", "大衍", "策数", "轨数", "太玄数", "天数", "地数"],
   },
   {
-    id: "v4-yq-1",
-    category: "yanqin",
-    book: "禽星易见",
-    chapter: "二十八宿值日演禽总纲",
-    edition: "清代通行术数丛书本",
-    school: "二十八宿七曜演禽派",
-    original_text: "二十八宿分属七曜，日曜房虚昴星，月曜心危毕张，火曜尾室觜翼，水曜箕壁参轸，木曜角斗奎井，金曜亢牛娄鬼，土曜氐女胃柳。",
-    explanation: "演禽术以七曜值日宿为日禽，顺演时禽为我方主禽，再翻客禽（翻禽）与倒将后势，参昼夜栖息喜忌与五行生克断彼我强弱。",
-    keywords: ["演禽", "二十八宿", "日禽", "时禽", "翻禽", "倒将", "角木蛟", "房日兔", "虚日鼠", "昴日鸡", "星日马"],
-  },
-  {
     id: "v4-cz-1",
     category: "cezi",
     book: "测字秘牒",
-    chapter: "测字十法总论（程省）",
-    edition: "清·程省原刊本",
+    chapter: "卷一·测字十法·装头测法",
+    edition: "清·程省原刊本 / 维基文库校本",
     school: "程省测字十法派",
-    original_text: "字有装头、接脚、穿心、包笼、破解、添笔、减笔、对关、摘字、观梅十法，须随所问之人、所占之时、所写之势活变断之。",
-    explanation: "程省《测字秘牒》总结拆字十法，强调须紧扣实际字形偏旁笔画与当下问事干支外应，切忌脱离实字妄测。",
+    original_text: "字从太极出，各具首尾，各有结构。测字之法不离羲画之理，生生化化，变幻万端，因其所问之事而推之，据吾所触之几而断之，百不失一。",
+    explanation: "清代程省《测字秘牒》立装头、接脚、穿心、包笼、破解、添笔、减笔、对关、摘字、观梅十法，强调须紧扣实际字形结构与当下所问之事活变拆解，切忌脱离实字妄测。",
     keywords: ["测字", "拆字", "十法", "装头", "接脚", "穿心", "包笼", "破解", "康熙笔画", "梅花字卦"],
+  },
+];
+
+/**
+ * 项目整理规则（非古籍原典）：
+ * 无公版原书依据的现代操作规范严禁放入古籍列表，严禁伪造原文、版本或章节，
+ * 必须在 UI、提示词、复制、内置 AI 与追问中与古籍引文严格区分。
+ */
+export const PROJECT_COMPILED_RULES: ReadonlyArray<ProjectRuleNote> = [
+  {
+    id: "v4-vedic-kp249-1",
+    skill_id: "vedic-prashna",
+    method: "kp249",
+    title: "KP 1–249 报数定宫与子主星推演口径",
+    source_type: "project_compiled_rule",
+    source_label: "项目整理规则（非古籍原典）",
+    summary: "本条为项目据 KP 1–249 现代恒星占星公开数理规则整理的操作说明，不含原书原文、版本或章节引文。",
+    rule_points: [
+      "1–249 报数按 27 星宿（每宿 13°20′00″）与 Vimshottari 不等比例子分区及星座边界（30° 整数倍）精确切分，以所落子分区起点度分秒作为第一宫报数上升，严禁将起盘时刻即时上升误作报数上升。",
+      "断事以报数上升及所问宫位之星座主、宿主与子主星（Sub-Lord）象征关系为核心，并参短期月亮过境应期，仅限当次即时问事范围。",
+      "本地古籍库暂未收录 KP 原著授权原文，故本模式不输出古籍原典引文；严禁将本规则说明改写或伪装为原书引文。",
+    ],
+    disclaimer: "非古籍原文 · 无原书章节与版本出处，不可作为古籍引文引用。",
   },
 ];
 
@@ -301,6 +353,7 @@ function mapSkillToBookIds(skillId: string, catalog: FullBookCatalogItem[]): str
 export interface CitationSearchOptions {
   strict?: boolean;
   question?: string;
+  contextJson?: Record<string, unknown>;
 }
 
 const QUESTION_TOPIC_TERMS: ReadonlyArray<[RegExp, string[]]> = [
@@ -336,39 +389,209 @@ export function extractQuestionTerms(question?: string, skillId?: string): strin
 }
 
 /**
- * 按模块用途筛选古籍条目，拒绝用途错配（如印度问卜混入本命大运事业跃升），严禁篡改原文
+ * 结构化古籍元数据表（按术数、用途、方法、盘面条件匹配；严禁篡改原典文本，禁止仅依赖关键词黑名单）
  */
-export function isClassicAllowedForSkill(skillId: string, entry: ClassicEntry): boolean {
-  const text = `${entry.book} ${entry.chapter} ${entry.original_text} ${entry.explanation}`;
+const CLASSIC_STRUCTURED_META: Record<string, ClassicStructuredMeta> = {
+  "vedic-c-1": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-rectifier", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "rectification", "image_reading"],
+    methods: ["vimshottari_dasha", "d9_navamsa"],
+    requiresChartConditions: ["has_dasha"],
+  },
+  "vedic-c-2": {
+    allowedSkills: ["vedic-prashna"],
+    purposes: ["divination"],
+    methods: ["classical_prashna"],
+    requiresChartConditions: ["has_tajika"],
+  },
+  "vedic-c-3": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-synastry", "vedic-rectifier", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "synastry", "rectification", "image_reading"],
+    methods: ["general"],
+  },
+  "vedic-c-4": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "image_reading"],
+    methods: ["vimshottari_dasha"],
+    requiresChartConditions: ["has_dasha"],
+  },
+  "vedic-c-5": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-rectifier", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "rectification", "image_reading"],
+    methods: ["general"],
+  },
+  "vedic-c-6": {
+    allowedSkills: ["vedic-prashna"],
+    purposes: ["divination"],
+    methods: ["kp249"],
+    // vedic-c-6 释义明确要求「大运许可」，无真实大运依据时严禁匹配
+    requiresChartConditions: ["has_kp_number", "has_dasha"],
+  },
+  "vedic-c-7": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-rectifier", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "rectification", "image_reading"],
+    methods: ["vimshottari_dasha"],
+    requiresChartConditions: ["has_dasha"],
+  },
+  "vedic-c-8": {
+    allowedSkills: ["vedic-core", "vedic-calculator", "vedic-love", "vedic-synastry", "vedic-reader"],
+    purposes: ["natal_birth", "specialized", "synastry", "image_reading"],
+    methods: ["d9_navamsa"],
+    requiresChartConditions: ["has_d9"],
+  },
+};
+
+export interface StructuredMatchContext {
+  skillId: string;
+  purpose: SkillPurpose;
+  method: ClassicMethodTag;
+  conditions: Set<ChartConditionFlag>;
+}
+
+export function resolveStructuredMatchContext(
+  skillId: string,
+  contextJson?: Record<string, unknown>
+): StructuredMatchContext {
+  const purpose: SkillPurpose = SKILL_CAPABILITY_WHITELIST[skillId]?.purpose ?? "divination";
+  const c = (contextJson && typeof contextJson === "object" ? contextJson : {}) as any;
+  const conditions = new Set<ChartConditionFlag>();
+  let method: ClassicMethodTag = "general";
 
   if (skillId === "vedic-prashna") {
-    if (/120年大运|一百二十年大运|大运引动|事业跃升|王权格|早年大运|伴侣契合|婚恋添丁|一生反复/.test(text)) {
-      return false;
+    const summaryStr = typeof c?.summary_zh === "string" ? c.summary_zh : "";
+    const hasKpNumber =
+      Boolean(c?.kp_mapping && typeof c.kp_mapping === "object") ||
+      (Number.isInteger(c?.kp_number) && c.kp_number >= 1 && c.kp_number <= 249) ||
+      /报数编号[：:]\s*第\s*\d+\s*号/.test(summaryStr);
+    const modeStr = typeof c?.prashna_mode === "string" ? c.prashna_mode : "";
+    const isKpMode = hasKpNumber || /kp\s*1[-–]?249|报数/i.test(`${modeStr} ${summaryStr}`);
+    const hasTajika = Boolean(c?.tajika_contact) || /古典|tajika|shatpanchasika|五十六颂/i.test(`${modeStr} ${summaryStr}`);
+
+    if (isKpMode) {
+      method = "kp249";
+      if (hasKpNumber) conditions.add("has_kp_number");
+    } else if (hasTajika) {
+      method = "classical_prashna";
+      conditions.add("has_tajika");
+    } else {
+      // 无明确模式与盘面依据时保持严格隔离，不赋予古典或 KP249 任意条件
+      method = "general";
     }
-    return /五十六颂|提问之道|卜卦|子主星|入相|出相|过境/.test(text);
+    // 印度即时占卜仅在显式提供有效 prashna_dasha 时才视为具备大运依据
+    if (Array.isArray(c?.prashna_dasha) && c.prashna_dasha.length > 0) {
+      conditions.add("has_dasha");
+    }
+    return { skillId, purpose, method, conditions };
   }
 
-  if (skillId === "vedic-career") {
-    if (/五十六颂|提问之道|印度卜卦|报数定宫|伴侣契合|婚恋添丁/.test(text)) return false;
-    return true;
+  if (skillId.startsWith("vedic")) {
+    const dashaArr = c?.chart_a?.vimshottari_dasha;
+    const summaryStr = typeof c?.summary_zh === "string" ? c.summary_zh : "";
+    if ((Array.isArray(dashaArr) && dashaArr.length > 0) || /大运周期[：:]\s*[^\n]*\(\d{4}/.test(summaryStr)) {
+      conditions.add("has_dasha");
+      method = "vimshottari_dasha";
+    }
+    if (c?.chart_a?.lagna_ascendant?.d9_navamsa || /九分盘/.test(summaryStr)) {
+      conditions.add("has_d9");
+    }
+    if (c?.chart_b && typeof c.chart_b === "object") {
+      conditions.add("has_synastry");
+      method = "ashtakoota";
+    }
+    // 识图模式（无结构化经度）允许展示基础本命概论条目，不要求结构化大运数组
+    if (skillId === "vedic-reader" && c?.source === "uploaded_chart_image") {
+      conditions.add("has_dasha");
+      conditions.add("has_d9");
+    }
   }
 
-  if (skillId === "vedic-love" || skillId === "vedic-synastry") {
-    if (/五十六颂|提问之道|印度卜卦|报数定宫|王权格与财富格|事业跃升/.test(text)) return false;
-    return true;
-  }
+  return { skillId, purpose, method, conditions };
+}
 
-  if (
-    skillId === "vedic-core" ||
-    skillId === "vedic-calculator" ||
-    skillId === "vedic-reader" ||
-    skillId === "vedic-rectifier"
-  ) {
-    if (/五十六颂|提问之道|印度卜卦|报数定宫/.test(text)) return false;
-    return true;
+function getClassicStructuredMeta(entry: ClassicEntry): ClassicStructuredMeta | null {
+  if (CLASSIC_STRUCTURED_META[entry.id]) {
+    return CLASSIC_STRUCTURED_META[entry.id];
+  }
+  if (entry.category === "vedic") {
+    if (entry.id.startsWith("vedic_dasha_")) {
+      return {
+        allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-rectifier", "vedic-reader"],
+        purposes: ["natal_birth", "specialized", "rectification", "image_reading"],
+        methods: ["vimshottari_dasha"],
+        requiresChartConditions: ["has_dasha"],
+      };
+    }
+    if (entry.id.startsWith("vedic_nak_")) {
+      return {
+        allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-synastry", "vedic-rectifier", "vedic-reader"],
+        purposes: ["natal_birth", "specialized", "synastry", "rectification", "image_reading"],
+        methods: ["general"],
+      };
+    }
+    return {
+      allowedSkills: ["vedic-core", "vedic-calculator", "vedic-career", "vedic-love", "vedic-synastry", "vedic-rectifier", "vedic-reader"],
+      purposes: ["natal_birth", "specialized", "synastry", "rectification", "image_reading"],
+      methods: ["general"],
+    };
+  }
+  return null;
+}
+
+/**
+ * 按术数、用途、方法、盘面条件结构化判定古籍条目是否允许匹配，严禁篡改原典文本
+ */
+export function isClassicAllowedForSkill(
+  skillId: string,
+  entry: ClassicEntry,
+  contextJson?: Record<string, unknown>
+): boolean {
+  const matchCtx = resolveStructuredMatchContext(skillId, contextJson);
+  const meta = getClassicStructuredMeta(entry);
+  if (!meta) return true;
+
+  if (meta.allowedSkills && !meta.allowedSkills.includes(matchCtx.skillId)) {
+    return false;
+  }
+  if (!meta.purposes.includes(matchCtx.purpose)) {
+    return false;
+  }
+  if (meta.methods && meta.methods.length > 0 && !meta.methods.includes("general")) {
+    if (matchCtx.skillId === "vedic-prashna") {
+      if (!meta.methods.includes(matchCtx.method)) return false;
+    } else if (contextJson && matchCtx.method !== "general" && !meta.methods.includes(matchCtx.method)) {
+      // 允许本命盘同时命中 d9_navamsa 与 vimshottari_dasha，只要对应盘面条件满足
+      const hasAnyMatchingCond =
+        meta.requiresChartConditions?.every((cond) => matchCtx.conditions.has(cond)) ?? false;
+      if (!hasAnyMatchingCond) return false;
+    }
+  }
+  if (meta.requiresChartConditions && meta.requiresChartConditions.length > 0) {
+    for (const cond of meta.requiresChartConditions) {
+      if (!matchCtx.conditions.has(cond)) return false;
+    }
   }
 
   return true;
+}
+
+export function hasValidRareChartData(
+  skillId: string,
+  contextJson?: Record<string, unknown>
+): boolean {
+  if (!isRareTreasurySkill(skillId)) return true;
+  if (!contextJson || typeof contextJson !== "object" || Object.keys(contextJson).length === 0) {
+    return false;
+  }
+  const c = contextJson as any;
+  if (typeof c.system === "string" && c.system && c.system !== skillId) return false;
+  const sum = typeof c.summary_zh === "string" ? c.summary_zh : "";
+  if (skillId === "xiaochengtu") return (Array.isArray(c.palaces) && c.palaces.length > 0) || sum.includes("【周易小成图九宫】");
+  if (skillId === "yapai-shenshu") return (Array.isArray(c.triads) && c.triads.length > 0) || sum.includes("【牙牌神数");
+  if (skillId === "huangji-jingshi") return Boolean(c.year_gua || c.shi_gua) || sum.includes("【皇极经世】");
+  if (skillId === "huangji-guice") return typeof c.ce_shu === "number" || sum.includes("【皇极轨策");
+  if (skillId === "yanqin") return Boolean(c.day_mansion?.fullName || c.hour_mansion?.fullName) || sum.includes("【演禽");
+  if (skillId === "cezi") return Boolean(c.characters && Array.isArray(c.char_details) && c.char_details.length > 0) || sum.includes("【传统测字");
+  return false;
 }
 
 export async function searchFullBooks(
@@ -377,6 +600,9 @@ export async function searchFullBooks(
   topK = 5,
   options?: CitationSearchOptions
 ): Promise<FullBookExcerpt[]> {
+  if (isRareTreasurySkill(skillId) && options?.contextJson !== undefined && !hasValidRareChartData(skillId, options.contextJson)) {
+    return [];
+  }
   const catalog = await loadFullBookCatalog();
   if (catalog.length === 0) return [];
 
@@ -471,11 +697,18 @@ export async function searchClassics(
   topK = 6,
   options?: CitationSearchOptions
 ): Promise<ClassicEntry[]> {
+  if (isRareTreasurySkill(skillId) && options?.contextJson !== undefined && !hasValidRareChartData(skillId, options.contextJson)) {
+    return [];
+  }
   const db = await loadClassicsDb();
   const cats = new Set(mapSkillToClassicCategories(skillId));
-  const pool = db.filter((c) => cats.has(c.category) && isClassicAllowedForSkill(skillId, c));
-  // U07 strict mode: strictly isolate by system category and module purpose, never leak other systems or mismatched purpose
-  const target = options?.strict ? pool : pool.length > 0 ? pool : db.filter((c) => isClassicAllowedForSkill(skillId, c));
+  const pool = db.filter((c) => cats.has(c.category) && isClassicAllowedForSkill(skillId, c, options?.contextJson));
+  // U07 strict mode: strictly isolate by system category, purpose, method, and chart conditions
+  const target = options?.strict
+    ? pool
+    : pool.length > 0
+    ? pool
+    : db.filter((c) => isClassicAllowedForSkill(skillId, c, options?.contextJson));
   if (target.length === 0) return [];
 
   const qTerms = extractQuestionTerms(options?.question, skillId);
@@ -567,6 +800,23 @@ export async function searchKnowledge(
   return options?.strict ? [] : activePool.slice(0, Math.min(3, topK));
 }
 
+export function searchProjectRules(
+  skillId: string,
+  contextJson?: Record<string, unknown>,
+  options?: { question?: string; terms?: string[]; topK?: number }
+): ProjectRuleNote[] {
+  if (isRareTreasurySkill(skillId)) {
+    return matchRareTreasuryKnowledge(skillId, contextJson, options);
+  }
+  const matchCtx = resolveStructuredMatchContext(skillId, contextJson);
+  return PROJECT_COMPILED_RULES.filter((rule) => {
+    if (rule.skill_id !== matchCtx.skillId) return false;
+    if (rule.method && rule.method !== matchCtx.method) return false;
+    if (rule.method === "kp249" && !matchCtx.conditions.has("has_kp_number")) return false;
+    return true;
+  });
+}
+
 export async function searchDualCitations(
   skillId: string,
   terms: string[],
@@ -580,7 +830,11 @@ export async function searchDualCitations(
     searchKnowledge(skillId, combinedTerms, 5, options),
     searchFullBooks(skillId, combinedTerms, 5, options),
   ]);
-  return { classics, skillQuotes, fullBookExcerpts };
+  const projectRules = searchProjectRules(skillId, options?.contextJson, {
+    question: options?.question,
+    terms: combinedTerms,
+  });
+  return { classics, skillQuotes, fullBookExcerpts, projectRules };
 }
 
 export async function lookupCitation(
@@ -660,7 +914,12 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
     });
   }
   if (skillId === "vedic-prashna") {
-    terms.push("卜卦", "提问", "子主星", "过境");
+    const isKp = Boolean(anyCtx?.kp_mapping) || (Number.isInteger(anyCtx?.kp_number) && anyCtx.kp_number >= 1 && anyCtx.kp_number <= 249);
+    if (isKp) {
+      terms.push("KP", "报数", "子主星", "249", "过境");
+    } else if (anyCtx?.tajika_contact || /古典|tajika|五十六颂/i.test(String(anyCtx?.prashna_mode || ""))) {
+      terms.push("印度卜卦", "提问盘", "入相", "出相", "过境");
+    }
   }
   if (anyCtx?.chart_a?.lagna_ascendant?.sign) terms.push(anyCtx.chart_a.lagna_ascendant.sign);
   if (anyCtx?.chart_a?.planets?.moon?.nakshatra) terms.push(anyCtx.chart_a.planets.moon.nakshatra);
@@ -683,6 +942,43 @@ export function extractChartTerms(skillId: string, ctx: Record<string, unknown>)
     anyCtx.four_positions.forEach((p: any) => {
       if (p.symbol) terms.push(String(p.symbol).split("（")[0]);
     });
+  }
+  // V4.1: 六个新增术数按真实引擎字段提取检索词（空盘不硬配）
+  if (skillId === "xiaochengtu" && Array.isArray(anyCtx?.palaces) && anyCtx.palaces.length > 0) {
+    terms.push("小成图", "九宫", "阖辟往来");
+    const center = anyCtx.palaces.find((p: any) => p?.luoshu === 5);
+    if (center?.heaven_trigram) terms.push(center.heaven_trigram, center.hepi);
+    anyCtx.palaces.filter((p: any) => p?.is_moving_focus).slice(0, 3).forEach((p: any) => {
+      if (p.heaven_trigram) terms.push(p.heaven_trigram);
+      if (p.hepi) terms.push(p.hepi);
+    });
+  }
+  if (skillId === "yapai-shenshu" && Array.isArray(anyCtx?.triads) && anyCtx.triads.length > 0) {
+    terms.push("牙牌神数");
+    if (anyCtx.overall_grade) terms.push(String(anyCtx.overall_grade).split("（")[0]);
+    anyCtx.triads.forEach((t: any) => { if (t?.pattern) terms.push(String(t.pattern)); });
+  }
+  if (skillId === "huangji-jingshi" && (anyCtx?.year_gua || anyCtx?.shi_gua)) {
+    terms.push("皇极经世", "元会运世");
+    if (anyCtx.year_gua) terms.push(String(anyCtx.year_gua));
+    if (anyCtx.shi_gua) terms.push(String(anyCtx.shi_gua));
+    if (anyCtx.hui?.branch) terms.push(`${anyCtx.hui.branch}会`);
+  }
+  if (skillId === "huangji-guice" && typeof anyCtx?.ce_shu === "number") {
+    terms.push("皇极轨策", "大衍", "策数", "太玄数");
+    if (anyCtx.upper_gua?.name) terms.push(String(anyCtx.upper_gua.name));
+    if (anyCtx.lower_gua?.name) terms.push(String(anyCtx.lower_gua.name));
+  }
+  if (skillId === "yanqin" && (anyCtx?.day_mansion?.fullName || anyCtx?.hour_mansion?.fullName)) {
+    terms.push("演禽", "二十八宿");
+    if (anyCtx.day_mansion?.fullName) terms.push(String(anyCtx.day_mansion.fullName));
+    if (anyCtx.hour_mansion?.fullName) terms.push(String(anyCtx.hour_mansion.fullName));
+    if (anyCtx.host_guest_relation) terms.push(String(anyCtx.host_guest_relation).split("（")[0]);
+  }
+  if (skillId === "cezi" && anyCtx?.characters && Array.isArray(anyCtx?.char_details) && anyCtx.char_details.length > 0) {
+    terms.push("测字", "十法", "装头");
+    if (anyCtx.all_strokes_verified === false) terms.push("生僻字", "缺字");
+    else terms.push("康熙笔画", "梅花字卦");
   }
 
   if (terms.length === 0) terms.push(skillId);

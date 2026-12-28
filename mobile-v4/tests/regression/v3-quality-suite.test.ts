@@ -351,7 +351,7 @@ test("V3-Q3: 35-module capability whitelist, actual chart-data gating, positive/
           system_id: "bazi",
           system_name: "四柱八字",
           summary_zh:
-            "八字四柱：壬申年 乙巳月 甲寅日 己巳时\n大运排布：1996年5岁丙午、2006年15岁丁未、2016年25岁戊申、2026年35岁己酉",
+            "八字四柱：壬申年 乙巳月 甲寅日 己巳时\n大运排布：1996-2005年5岁丙午、2006-2015年15岁丁未、2016-2025年25岁戊申、2026-2035年35岁己酉",
         },
         { system_id: "liuyao-divination", system_name: "六爻纳甲", summary_zh: "本卦乾为天，变卦天风姤，初爻动" },
         { system_id: "tarot", system_name: "塔罗抽牌", summary_zh: "第1位：愚者（正位）" },

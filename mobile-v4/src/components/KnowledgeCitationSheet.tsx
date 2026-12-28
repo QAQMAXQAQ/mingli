@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, Plus, ScrollText, X } from "lucide-react";
 import type { ClassicJumpTarget } from "../services/chartClassicLinker";
-import type { ClassicEntry, FullBookExcerpt, KnowledgeEntry } from "../services/knowledgeIndex";
+import type { ClassicEntry, FullBookExcerpt, KnowledgeEntry, ProjectRuleNote } from "../services/knowledgeIndex";
 import type { PromptAttachedItem } from "../types";
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
   classics: ClassicEntry[];
   skillQuotes: KnowledgeEntry[];
   fullBookExcerpts?: FullBookExcerpt[];
+  projectRules?: ProjectRuleNote[];
   initialTab?: "fulltext" | "classics" | "quotes";
   matchReason?: string;
   structuralInterpretation?: string;
@@ -28,6 +29,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   classics,
   skillQuotes,
   fullBookExcerpts = [],
+  projectRules = [],
   initialTab,
   matchReason,
   structuralInterpretation,
@@ -119,6 +121,65 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
             className="mb-3 rounded-xl bg-obsidian border border-line p-3 text-xs text-inkMuted leading-relaxed"
           >
             {noMatchNotice}
+          </div>
+        )}
+
+        {/* 项目整理规则（非古籍原典，严格与古籍原典分层；附加入提示词时仅作为盘面分析重点而非古籍引文） */}
+        {projectRules.length > 0 && (
+          <div
+            data-testid="project-compiled-rules-box"
+            className="mb-3 rounded-2xl bg-obsidian border border-line p-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="px-1.5 py-0.5 rounded bg-panelLight text-ink text-[10px] font-semibold">
+                项目整理规则 · 非古籍原典
+              </span>
+              <span className="text-[10px] text-inkMuted">仅供推演口径参考，不作为古籍引文</span>
+            </div>
+            {projectRules.map((rule) => {
+              const attachId = `project_rule_${rule.id}`;
+              const isAttached = attachedIds?.has(attachId);
+              return (
+                <div key={rule.id} className="rounded-xl bg-panel/60 border border-line/70 p-2.5 space-y-1.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="font-semibold text-ink">
+                      {rule.dimension ? `[${rule.dimension}] ` : ""}
+                      {rule.title}
+                    </div>
+                    {onAttachToPrompt && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAttachToPrompt({
+                            id: attachId,
+                            kind: "chart_factor",
+                            label: `[项目规则] ${rule.title}`,
+                            detail: `${rule.matched_reason ? `命中依据：${rule.matched_reason}；` : ""}${rule.summary}（${rule.disclaimer}）`,
+                            moduleId: rule.skill_id,
+                          })
+                        }
+                        className="shrink-0 flex items-center gap-0.5 text-[11px] text-gold font-medium"
+                      >
+                        {isAttached ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Plus className="w-3 h-3" />}
+                        {isAttached ? "已加分析重点" : "加分析重点"}
+                      </button>
+                    )}
+                  </div>
+                  {rule.matched_reason && (
+                    <div className="text-[11px] text-gold/95 leading-relaxed">
+                      命中依据：{rule.matched_reason}
+                    </div>
+                  )}
+                  <p className="text-inkMuted leading-relaxed">{rule.summary}</p>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-inkMuted leading-relaxed">
+                    {rule.rule_points.map((pt, idx) => (
+                      <li key={idx}>{pt}</li>
+                    ))}
+                  </ul>
+                  <div className="text-[10px] text-inkMuted/90 pt-0.5">{rule.disclaimer}</div>
+                </div>
+              );
+            })}
           </div>
         )}
 
