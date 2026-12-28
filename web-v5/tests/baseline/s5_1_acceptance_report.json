@@ -1,0 +1,106 @@
+{
+  "stage": "S5.1",
+  "deliverable": "mobile-v3",
+  "generatedAt": "2026-12-25T12:36:00+08:00",
+  "identity": {
+    "packageId": "com.shushu.pocket.v3",
+    "appName": "术数口袋 V3",
+    "version": "3.0.0",
+    "versionCode": 3,
+    "storagePrefix": "shushu_v3_*",
+    "ciWorkflow": ".github/workflows/build-android-apk-v3.yml",
+    "apkArtifactName": "shushu-pocket-android-apk-v3",
+    "apkFileName": "shushu-pocket-v3-debug.apk"
+  },
+  "isolationChecks": {
+    "mobileUntouched": true,
+    "mobileV2Untouched": true,
+    "legacyDocsAndWorkflowsUntouched": true,
+    "noGitCommitOrPush": true,
+    "v3GitignorePresent": true,
+    "v3StorageNamespaceIsolated": true
+  },
+  "s5_1Fixes": {
+    "tarotAutoDrawRetryLock": {
+      "file": "mobile-v3/src/screens/TarotScreen.tsx",
+      "behavior": "Locks auto-draw spread, seed, cards, and reportId on AI failure retry; only explicit '重新抽牌（更换牌面）' button or changing deck/spread/mode clears the lock and redraws.",
+      "verifiedBy": [
+        "tests/regression/s5_1-v3-isolation-and-guards.test.ts",
+        "tests/e2e/s5_1-reliability.spec.ts (Tarot auto-draw E2E)"
+      ]
+    },
+    "vedicPrashnaLateResponseGuard": {
+      "file": "mobile-v3/src/screens/VedicPrashnaScreen.tsx",
+      "behavior": "Added mountedRef + reqSeqRef + lockedDraftRef with explicit '重新起盘'; late AI responses after navigating back are discarded and never call onComplete or write history.",
+      "verifiedBy": [
+        "tests/regression/s5-ret-fixes-and-final-regression.test.ts",
+        "tests/e2e/s5_1-reliability.spec.ts (Vedic Prashna late response E2E)"
+      ]
+    },
+    "chartFormImageReaderLateResponseGuard": {
+      "file": "mobile-v3/src/screens/ChartFormScreen.tsx",
+      "behavior": "Added mountedRef + reqSeqRef guards after compressImageFile, fileToBase64, and analyzeVedicImageDirect in isVedicReader branch as well as chart branch; late vision responses never hijack UI after back.",
+      "verifiedBy": [
+        "tests/regression/s5_1-v3-isolation-and-guards.test.ts",
+        "tests/e2e/s5_1-reliability.spec.ts (ChartForm Vedic image reader late response E2E)"
+      ]
+    },
+    "all35ModulesAudit": {
+      "auditedScreens": [
+        "TarotScreen.tsx (tarot)",
+        "VedicPrashnaScreen.tsx (vedic-prashna)",
+        "ChartFormScreen.tsx (14 chart & vedic modules incl. vedic-reader)",
+        "KanxiangScreen.tsx (tenpai-kanxiang)",
+        "CastScreen.tsx (8 traditional divination modules)",
+        "NewSystemsScreen.tsx (12 eastern_new & world_oracle modules)",
+        "CrossSystemScreen.tsx (cross-system multi-chart)",
+        "QiuqianScreen.tsx (offline fortune lot)"
+      ],
+      "summary": "All 35 registered modules + cross-system + qiuqian audited; unified mountedRef + reqSeqRef late-response guards and locked-draft + explicit-recast UX on random cast/draw flows."
+    },
+    "documentTitleFix": {
+      "file": "mobile-v3/src/utils/i18nScript.ts",
+      "behavior": "Preserves '术数口袋 V3' / '術數口袋 V3' document title across zh-CN / zh-TW switches."
+    }
+  },
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "exitCode": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 35,
+      "passed": 35,
+      "failed": 0,
+      "durationMs": 731
+    },
+    "playwrightE2E": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "durationSec": 17.4,
+      "cases": [
+        "Tarot auto-draw locks spread & report ID on AI failure retry, changes only on explicit redraw (6.5s)",
+        "Vedic Prashna late AI response after navigating back must NOT hijack screen (3.1s)",
+        "ChartForm Vedic image reader late response after navigating back must NOT hijack screen (3.1s)",
+        "Lenormand AI failure retry locks spread & report ID and keeps strict v3 storage isolation (2.2s)"
+      ]
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "modulesTransformed": 2157,
+      "durationSec": 3.66
+    }
+  },
+  "unverifiedItems": [
+    "Local Android Debug APK compilation could not be executed on this Windows host because Java SE Runtime (JAVA_HOME) and Android SDK (ANDROID_HOME) are not installed locally; APK build is wired into .github/workflows/build-android-apk-v3.yml after mandatory typecheck/regression/E2E gates.",
+    "Real Android device UAT (coexistence of com.shushu.pocket.v3 alongside v1/v2, system back gesture, safe-area inset, soft keyboard, 4-tier font sizes on 320-430px screens) requires installing the CI-built shushu-pocket-v3-debug.apk.",
+    "Real third-party LLM / vision API calls were intentionally not invoked (all regression & Playwright E2E tests use local mocked routes)."
+  ]
+}

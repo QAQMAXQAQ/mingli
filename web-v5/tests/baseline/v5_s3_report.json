@@ -1,0 +1,227 @@
+{
+  "report_id": "v5-s3-and-p1-acceptance",
+  "generated_at": "2026-12-28T18:30:00+08:00",
+  "package": "shushu-pocket-web-v5",
+  "version": "5.0.0",
+  "source_baseline_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+  "scope_executed": ["V5-S3", "V5-P1-1", "V5-P1-2", "V5-P1-3"],
+  "strict_boundaries": {
+    "write_root": "web-v5/",
+    "untouched_directories": ["mobile/", "mobile-v2/", "mobile-v3/", "mobile-v4/", "docs/", ".github/"],
+    "classics_db_unmodified": true,
+    "git_commit_or_push": false,
+    "s4_or_later_implemented": false,
+    "monetization_login_quota_implemented": false,
+    "real_paid_llm_api_called": false,
+    "storage_namespace": "shushu_v5_*"
+  },
+  "stage_s3_offline_smart_recommendation": {
+    "status": "passed",
+    "pre_declared_scenarios_first": {
+      "file": "web-v5/tests/baseline/v5_s3_recommendation_scenarios.json",
+      "total_scenarios": 38,
+      "minimum_required": 30,
+      "scenario_groups": [
+        "short_event",
+        "relationship_pair",
+        "long_personal",
+        "date_selection",
+        "missing_materials",
+        "ambiguous_vague",
+        "out_of_scope_special",
+        "negation_multi_intent_edit"
+      ],
+      "authored_before_recommender_implementation": true
+    },
+    "module_adaptation_registry": {
+      "file": "web-v5/src/registry/moduleMetadataV5.ts",
+      "total_modules_queryable": 41,
+      "adapted_for_auto_recommendation_count": 19,
+      "unadapted_always_blocked_count": 22,
+      "unadapted_module_ids": [
+        "tenpai-kanxiang",
+        "vedic-reader",
+        "vedic-rectifier",
+        "mingyu",
+        "vedic-calculator",
+        "lianshan-yi",
+        "taiyi-skill",
+        "lingqijing",
+        "heluo-lishu",
+        "qizheng-siyu",
+        "jinkoujue",
+        "dayan-yijing",
+        "xiaoliuren-divination",
+        "liuren-skill",
+        "runes",
+        "geomancy",
+        "xiaochengtu",
+        "yapai-shenshu",
+        "huangji-jingshi",
+        "huangji-guice",
+        "yanqin",
+        "cezi"
+      ],
+      "explore_transparency": "Every module in GuideExploreView displays queryable purpose, required inputs, scope/limits, evidence tier, and explicit recommendation badge ('已适配推荐' vs '仅手动选用' with unadaptedReason)."
+    },
+    "recommender_and_ui": {
+      "files": [
+        "web-v5/src/services/moduleRecommender.ts",
+        "web-v5/src/components/v5/GuideRecommendationView.tsx",
+        "web-v5/src/components/v5/QuestionClarifierView.tsx",
+        "web-v5/src/components/v5/GuideExploreView.tsx",
+        "web-v5/src/components/v5/GuideHomeView.tsx",
+        "web-v5/src/utils/webHistory.ts",
+        "web-v5/src/storage.ts",
+        "web-v5/src/App.tsx"
+      ],
+      "verified_behaviors": [
+        "Pure local offline configurable rule engine (DEFAULT_RECOMMENDATION_CONFIG) with zero LLM/network dependency",
+        "Always returns 1 primary + at most 2 alternatives for recommend/missing_materials_fallback modes, with hard guard blocking all 22 unadapted modules",
+        "Displays tailored recommendation reason, required materials checklist, and explicit scope/limits warning on every card",
+        "Interactive material availability toggles on GuideRecommendationView live-recompute recommendations (e.g., Bazi -> Numerology/Mayan when birth time missing, with explicit no-noon warning; Relationship -> Tarot/Liuyao when partner birth missing; Fengshui disclosure when facing/period missing)",
+        "Classic text study routes directly to Classics Library (decisionMode='direct_classics', 0 birth-data modules); medical/legal/emergency/investment-guarantee/image-recognition routes to honest boundary refusal (decisionMode='out_of_scope', 0 recommended modules); vague/ambiguous routes to manual clarification/explore (decisionMode='ambiguous_manual')",
+        "Manual override to Explore (all 41 modules) and 1-tap Pro Mode switch remain accessible at all times",
+        "Browser Back/Forward preserves GuideRecommendationView, material overrides, and confirmed question across Skill Forms, Reports, and Classics Library without redraws or loops",
+        "Confirmed structured question propagates into recommended skill forms and actual generated report prompts",
+        "V3-FONT-04 guard extended to GuideRecommendationView.tsx (font-size controls remain strictly inside Settings -> Appearance submenu)"
+      ]
+    }
+  },
+  "p1_1_clarifier_hardening": {
+    "status": "passed",
+    "files": [
+      "web-v5/src/services/questionClarifier.ts",
+      "web-v5/src/components/v5/QuestionClarifierView.tsx",
+      "web-v5/src/types.ts",
+      "web-v5/tests/regression/v5-s3-recommendation-and-p1-1-clarifier.test.ts"
+    ],
+    "verified_behaviors": [
+      "parseNegationsAndPositiveText separates missing-material expressions ('没有出生时间', '不知道对方生日', '不清楚坐向') from genuine topic negations ('不是问感情', '不想看长期', '别推择日', '不问近期面试了')",
+      "Handles contrastive pivots ('不是问感情，而是想看事业', '改一下，我不问近期面试了，我想看未来几年长期职业方向')",
+      "Complex multi-intent detection flags multi-track queries (e.g., '挑开业好日子 + 看未来几年适不适合创业') and inserts Round 1 priority disambiguation within the strict 2-round ceiling",
+      "Live post-edit re-evaluation immediately recalculates track, category, negatedTopics, material signals, and outOfScopeReason when editing the confirmation box, while preserving originalQuestion verbatim"
+    ]
+  },
+  "p1_2_deterministic_charts_and_174_prompt_matrix": {
+    "status": "passed",
+    "baseline_file": "web-v5/tests/baseline/v5_174_prompt_baseline.json",
+    "generator_script": "web-v5/tests/generate-p1-2-baseline.ts",
+    "fixed_timestamp": "2026-12-28T10:30:00",
+    "fixed_date": "2026-12-28",
+    "anchor_year": 2026,
+    "base_seed": 20261228,
+    "total_modules": 41,
+    "total_scenarios": 174,
+    "matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+    "seeded_engines": [
+      "web-v5/src/utils/seededRandom.ts",
+      "web-v5/src/engines/divinationEngine.ts",
+      "web-v5/src/engines/tarotEngine.ts",
+      "web-v5/src/engines/chinese/jinkoujueEngine.ts",
+      "web-v5/src/engines/chinese/lingqijingEngine.ts",
+      "web-v5/src/engines/chinese/xiaochengtuEngine.ts",
+      "web-v5/src/engines/world/lenormandEngine.ts",
+      "web-v5/src/engines/world/runesEngine.ts",
+      "web-v5/src/engines/world/geomancyEngine.ts"
+    ],
+    "verified_behaviors": [
+      "Optional backwards-compatible seed and timestamp parameters produce 100% deterministic charts across all 41 modules while preserving unseeded live Web Crypto randomness and real wall-clock timestamps in normal user runs",
+      "V5-P1.2-REG-01 verifies identical chartHash on same seed/timestamp and distinct chartHash on different seeds across random/time-based engines",
+      "V5-P1.2-REG-02 recomputes all 41 modules / 174 prompt scenarios and asserts exact record-level chartHash, systemPromptHash, standalonePromptHash, allowLifeDomains, allowFiveYearTrend, classicIds, fullBookIds, projectRuleIds, and aggregate matrix_sha256 match against v5_174_prompt_baseline.json"
+    ]
+  },
+  "p1_3_provenance_and_15_sample_audit": {
+    "status": "passed",
+    "files": [
+      "web-v5/src/services/knowledgeIndex.ts",
+      "web-v5/src/services/chartFocusExtractors.ts",
+      "web-v5/src/services/chartClassicLinker.ts",
+      "web-v5/src/services/promptBuilder.ts",
+      "web-v5/src/components/KnowledgeCitationSheet.tsx",
+      "web-v5/tests/regression/v5-p1-3-provenance-15-samples.test.ts"
+    ],
+    "empirical_audit_findings": {
+      "qimen_forecast": {
+        "samples_verified": 3,
+        "public_domain_full_books": ["yanbodiaosou.json", "qimentongzong.json"],
+        "classics_db_entries_tier": "compiled_reference_digest (0/10 qimen-c-* entries appear verbatim in local public-domain books)",
+        "prompt_behavior": "Emits verified verbatim full-book excerpts under '【参考公版古籍全本原文（可追溯出处）】' and separates qimen-c-* under '【参考体系整理词条与释义（非原书逐字原文，严禁当作古籍原典引文）】'; zero false '【参考古籍原典精解】' header."
+      },
+      "tarot": {
+        "samples_verified": 3,
+        "public_domain_full_books": [],
+        "classics_db_entries_tier": "compiled_reference_digest (31 compiled Chinese entries)",
+        "prompt_behavior": "All matched cards trace strictly to drawn chart cards (including Minor Arcana suit/rank & orientation); emits explicit '【古籍原文边界说明】' + compiled digest section; zero '【参考古籍原典精解】' and zero fabricated primary quotes."
+      },
+      "lenormand": {
+        "samples_verified": 3,
+        "public_domain_full_books": [],
+        "classics_db_entries_tier": "compiled_reference_digest (38 compiled Chinese entries)",
+        "prompt_behavior": "All matched cards trace strictly to drawn chart cards; emits explicit '【古籍原文边界说明】' + compiled digest section; zero '【参考古籍原典精解】'."
+      },
+      "runes": {
+        "samples_verified": 3,
+        "public_domain_full_books": [],
+        "classics_db_entries_tier": "compiled_reference_digest (26 compiled Chinese entries)",
+        "prompt_behavior": "All matched runes trace strictly to drawn rune symbols/names/orientations; emits explicit '【古籍原文边界说明】' + compiled digest section; zero '【参考古籍原典精解】'."
+      },
+      "geomancy": {
+        "samples_verified": 3,
+        "public_domain_full_books": [],
+        "classics_db_entries_tier": "compiled_reference_digest (18 compiled Chinese entries)",
+        "prompt_behavior": "All matched figures trace strictly to witnesses/judge/reconciler on the shield chart; emits explicit '【古籍原文边界说明】' + compiled digest section; zero '【参考古籍原典精解】'."
+      },
+      "ui_citation_sheet": "KnowledgeCitationSheet labels compiled digests as '体系整理词条 · 非原书逐字原文', copies with non-original disclosure, and attaches them as kind='chart_factor' ('[体系整理释义] ...') instead of kind='classic_quote'."
+    }
+  },
+  "verification_summary": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "result": "pass",
+      "errors": 0
+    },
+    "regression_suite": {
+      "command": "npm run test:regression",
+      "result": "pass",
+      "passed": 76,
+      "failed": 0,
+      "duration_seconds": 5.45,
+      "new_tests_added": [
+        "V5-S3-REG-01 (38 pre-declared S3 scenarios)",
+        "V5-S3-REG-02 (41-module metadata + unadapted hard guard)",
+        "V5-P1.1-REG-01 (negation, multi-intent, post-edit live re-evaluation)",
+        "V5-P1.2-REG-01 (fixed-timestamp & seed determinism across random/time engines)",
+        "V5-P1.2-REG-02 (41-module 174-prompt deterministic matrix hash verification)",
+        "V5-P1.3-REG-01 (15 dedicated samples Qimen/Tarot/Lenormand/Runes/Geomancy x 3 provenance)",
+        "V5-P1.3-REG-02 (Bazi verbatim vs rare treasury/KP249 project-rule & cross-system isolation)"
+      ]
+    },
+    "production_build": {
+      "command": "npm run build",
+      "result": "pass",
+      "duration_seconds": 5.33,
+      "notes": "Vite bundle emits non-blocking >500kB chunk warning on main entry; chunk splitting optimization deferred to S9."
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "result": "pass",
+      "passed": 25,
+      "failed": 0,
+      "duration_seconds": 21.6,
+      "browser": "Playwright Chromium (headless desktop & mobile emulation 320/390/430/1280px)",
+      "new_tests_added": [
+        "V5-S3-E2E-01 (work split Interview -> Liuyao vs Long Career -> Bazi -> no-birth-time toggle -> Numerology, live post-edit re-eval, Browser Back/Forward retention, prompt propagation, 41-module Explore badges)",
+        "V5-S3-E2E-02 (multi-intent Round 1, Classics Library direct tool + goBack, medical out-of-scope refusal, date selection, relationship missing-partner fallback, Tarot P1-3 compiled-digest boundary in live prompt, 320px/1280px zero overflow)"
+      ]
+    }
+  },
+  "known_gaps_and_unverified_items": [
+    "No physical iOS Safari, Android Chrome, or WebView device testing was executed; responsive layout and touch targets were verified in Playwright Chromium viewports (320px/390px/430px/1280px).",
+    "No real paid external LLM API calls were made; built-in AI flows were verified with offline mocks and prompt inspection only.",
+    "V5-S4 through V5-S9 (onboarding report interpretation layer, BYOK UX refinement, share cards, multi-system guided workflow, PWA/offline packaging, performance chunk splitting) are intentionally not implemented in this milestone.",
+    "Local offline rule-based Chinese NLP (questionClarifier + moduleRecommender) covers explicit negations, contrastive pivots, and multi-intent patterns, but highly metaphorical or indirect slang without explicit cues falls back conservatively to manual clarification/explore rather than guessing.",
+    "Tarot, Lenormand, Runes, and Geomancy currently have no local verbatim public-domain primary source books in web-v5/public/books/; their entries in classics_db.json are strictly classified and presented as compiled reference digests rather than primary originals.",
+    "Vite build reports a >500kB JS chunk size warning for the main bundle; code-splitting optimization is tracked for V5-S9."
+  ]
+}

@@ -1,0 +1,3225 @@
+{
+  "schema_version": "v5-p1-2-deterministic-174-1.0",
+  "fixed_timestamp": "2026-12-28T10:30:00",
+  "fixed_date": "2026-12-28",
+  "anchor_year": 2026,
+  "base_seed": 20261228,
+  "total_modules": 41,
+  "total_scenarios": 174,
+  "matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+  "records": [
+    {
+      "key": "bazi::short",
+      "skillId": "bazi",
+      "scenario": "short",
+      "chartHash": "4f306aaf06863a6c01de7da9cd4ec7b6bfa73613061e2344b1bdfc8ae1d0da1e",
+      "systemPromptHash": "5f8954da75f104ff765582b10fa9f17b5981aea5a7205bf6dcfc3a341cd347eb",
+      "standalonePromptHash": "0f06884a3e57182907984faa3aa286c563b946a5dd7c926f79f7972624d53e8b",
+      "standaloneLength": 3128,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-10",
+        "bazi-c-4",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi::general",
+      "skillId": "bazi",
+      "scenario": "general",
+      "chartHash": "4f306aaf06863a6c01de7da9cd4ec7b6bfa73613061e2344b1bdfc8ae1d0da1e",
+      "systemPromptHash": "db4c3aa62199b94623be26d01134e3dc98335c81b49f191408901bda4b4a789a",
+      "standalonePromptHash": "bf8fb01d17edb539a1c7d123599c9a87adefd0b27fa764cfac329adaa1d2736a",
+      "standaloneLength": 3557,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-10",
+        "bazi-c-4",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi::legacy_forced",
+      "skillId": "bazi",
+      "scenario": "legacy_forced",
+      "chartHash": "4f306aaf06863a6c01de7da9cd4ec7b6bfa73613061e2344b1bdfc8ae1d0da1e",
+      "systemPromptHash": "a97ac2ff5a93f0c14f58a4741e1140affde988483145946c80a8d3c82691941f",
+      "standalonePromptHash": "46681f1de727cdb7b9d64d23f55b8ee74cf707c59642307044854ac1cc8716a9",
+      "standaloneLength": 3850,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-10",
+        "bazi-c-8",
+        "bazi-c-4",
+        "bazi-c-5",
+        "bazi-c-7"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi::empty_chart",
+      "skillId": "bazi",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "4d95e9c958ea3ac9b8ba7dacb471dcca778b35b4d0bb11b8ab6321320adf92ca",
+      "standalonePromptHash": "b9009841283cd8ed833278e2c0873a282ad21ad6e02913be5618c59780e9e00b",
+      "standaloneLength": 2461,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-8",
+        "bazi-c-7",
+        "bazi-c-9",
+        "bazi-c-6",
+        "bazi-c-11"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "ziwei::short",
+      "skillId": "ziwei",
+      "scenario": "short",
+      "chartHash": "563c24d6dea6a18a4df65baa223740d63d5dfd17cbff1ebfbc4fbad8da646eeb",
+      "systemPromptHash": "7c73f0f043b2dbd7e4ef0fc261654aa0ad904753eed2f753ec0ed01c752f266d",
+      "standalonePromptHash": "9a879bd40949e1ae140fd3bba41d0aa484bc92efcc7d73fe9f63cd032626af03",
+      "standaloneLength": 3788,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "ziwei-c-5",
+        "ziwei-c-8",
+        "ziwei-c-2",
+        "ziwei-c-1",
+        "ziwei-c-7",
+        "ziwei-c-10"
+      ],
+      "fullBookIds": [
+        "ziweiquanshu",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "ziwei::general",
+      "skillId": "ziwei",
+      "scenario": "general",
+      "chartHash": "563c24d6dea6a18a4df65baa223740d63d5dfd17cbff1ebfbc4fbad8da646eeb",
+      "systemPromptHash": "6598e97562161c66a417b262b329da4202e6d73951ca2ad0aa85d284274b384a",
+      "standalonePromptHash": "2a912569b90182090eae2c9c2cecb1485bd368edd93603185b5a7a78b1c456ea",
+      "standaloneLength": 4221,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "ziwei-c-5",
+        "ziwei-c-8",
+        "ziwei-c-2",
+        "ziwei-c-1",
+        "ziwei-c-7",
+        "ziwei-c-10"
+      ],
+      "fullBookIds": [
+        "ziweiquanshu",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "ziwei::legacy_forced",
+      "skillId": "ziwei",
+      "scenario": "legacy_forced",
+      "chartHash": "563c24d6dea6a18a4df65baa223740d63d5dfd17cbff1ebfbc4fbad8da646eeb",
+      "systemPromptHash": "ef7db6a95e7691e77f58c49936cad6da70fe62c35c123f3741146072859df3ef",
+      "standalonePromptHash": "09898ae5c58d14ca5853bbbb35ac056d9cf954abfc2e704dcc1c7af6b6982c8b",
+      "standaloneLength": 4194,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "ziwei-c-5",
+        "ziwei-c-8",
+        "ziwei-c-2",
+        "ziwei-c-3",
+        "ziwei-c-4",
+        "ziwei-c-7"
+      ],
+      "fullBookIds": [
+        "ziweiquanshu",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "ziwei::empty_chart",
+      "skillId": "ziwei",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "3d8436b3a2ab94ea582299e8ee31c2248e447fb89196e38045bac30bf03ffc57",
+      "standalonePromptHash": "334dd066401f6f97f731680a924a6f8f51af35fc1073c48eef494077d7bc9018",
+      "standaloneLength": 2181,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "ziwei-c-3",
+        "ziwei-c-4",
+        "ziwei-c-10",
+        "ziwei-c-9",
+        "ziwei-c-5",
+        "ziwei-c-7"
+      ],
+      "fullBookIds": [
+        "ziweiquanshu",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qizheng-siyu::short",
+      "skillId": "qizheng-siyu",
+      "scenario": "short",
+      "chartHash": "52f0881f4935feec58cc89d0e456f49b6d38fad15514ad8365eb1ddd15692772",
+      "systemPromptHash": "b0b8c6807c075d2c54577920157809f6758625ea6975e3e7d3cb01412a252a3a",
+      "standalonePromptHash": "f41c82b4c6023b15b8972c229c8857cabc1b3fdc90fc12368f0b45d03f591396",
+      "standaloneLength": 1764,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qizheng-siyu::general",
+      "skillId": "qizheng-siyu",
+      "scenario": "general",
+      "chartHash": "52f0881f4935feec58cc89d0e456f49b6d38fad15514ad8365eb1ddd15692772",
+      "systemPromptHash": "b0b8c6807c075d2c54577920157809f6758625ea6975e3e7d3cb01412a252a3a",
+      "standalonePromptHash": "086d50fef78abc26a657eacae9ec386d1146f053191a86578fd89055df4eea89",
+      "standaloneLength": 1768,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qizheng-siyu::legacy_forced",
+      "skillId": "qizheng-siyu",
+      "scenario": "legacy_forced",
+      "chartHash": "52f0881f4935feec58cc89d0e456f49b6d38fad15514ad8365eb1ddd15692772",
+      "systemPromptHash": "5409195754312ef79169e32ab44d5401a3098a0ceec23617ca34329dcc16d03f",
+      "standalonePromptHash": "1515dc369240da8adc09d28e158c21827b537214e1617adcc80c1be878188800",
+      "standaloneLength": 1978,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "guolaoxingzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qizheng-siyu::empty_chart",
+      "skillId": "qizheng-siyu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "10ee3a37b8d6604cbdb64492f2d728fdd9deecc83c8c0f7fac4f9186d4803538",
+      "standalonePromptHash": "98a74828661035efe738282a4de9537ebecc03e07d8f6e9237792abf98262c2e",
+      "standaloneLength": 1077,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "guolaoxingzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "western-astro::short",
+      "skillId": "western-astro",
+      "scenario": "short",
+      "chartHash": "7558192eef7a2f6af83351f3f1436ff9b0a7a80912a1220383a6db4480328494",
+      "systemPromptHash": "1fd236876ca0abba5d17954784c3cc2dc904c2991944a96e58fa2d19511cce41",
+      "standalonePromptHash": "b868a8886ac8d979cb174d36987fc7173f828ec38e0185f497b8165bf134657f",
+      "standaloneLength": 3160,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "western-c-1",
+        "western-c-6",
+        "western-c-9",
+        "west_sign_白羊座",
+        "west_sign_金牛座",
+        "western-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "western-astro::general",
+      "skillId": "western-astro",
+      "scenario": "general",
+      "chartHash": "7558192eef7a2f6af83351f3f1436ff9b0a7a80912a1220383a6db4480328494",
+      "systemPromptHash": "1fd236876ca0abba5d17954784c3cc2dc904c2991944a96e58fa2d19511cce41",
+      "standalonePromptHash": "d96a646875f10c15a59e728d0efcd90142de272cfede86e1d6f1849f55881d84",
+      "standaloneLength": 3164,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "western-c-1",
+        "western-c-6",
+        "western-c-9",
+        "west_sign_白羊座",
+        "west_sign_金牛座",
+        "western-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "western-astro::legacy_forced",
+      "skillId": "western-astro",
+      "scenario": "legacy_forced",
+      "chartHash": "7558192eef7a2f6af83351f3f1436ff9b0a7a80912a1220383a6db4480328494",
+      "systemPromptHash": "4a88fb41e62fae834fb775404b650e48dcbbf3741f2688abf4e3019f97215d30",
+      "standalonePromptHash": "440c0a43c80ecd39dcc4c2a8fd41aa6d77f020128e429bfd117f757c1420f44e",
+      "standaloneLength": 3165,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "western-c-1",
+        "western-c-6",
+        "western-c-9",
+        "west_sign_白羊座",
+        "west_sign_金牛座",
+        "western-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "western-astro::empty_chart",
+      "skillId": "western-astro",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "81e0c253771a5f95414d96e9186fd8989b3df1bcf895a012fcf04878c8b4e772",
+      "standalonePromptHash": "98096fbd5d206de0a3898c7da3545d39d474031de715e5e1118b9da70987375f",
+      "standaloneLength": 883,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mingyu::short",
+      "skillId": "mingyu",
+      "scenario": "short",
+      "chartHash": "539ca6c018f4a892691cc4970ab6dc19e541b01a5a314577633b9f2ac9fb04b2",
+      "systemPromptHash": "d3da0484093c62fb48a6d6b2a0cb865f0399620df543712c00b6ccc6f394915c",
+      "standalonePromptHash": "1d538833b7251532dda16b9267b043524ee93741e6213400e657d23725de9f1e",
+      "standaloneLength": 3933,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-5",
+        "bazi-c-10",
+        "bazi-c-4"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mingyu::general",
+      "skillId": "mingyu",
+      "scenario": "general",
+      "chartHash": "539ca6c018f4a892691cc4970ab6dc19e541b01a5a314577633b9f2ac9fb04b2",
+      "systemPromptHash": "3a961f1be9d875a408e40e577a5956c51dd65864bca5cffd3780e81ad8042a42",
+      "standalonePromptHash": "e6a118b51041a540505d77883426de2d4dfadc6c76b3fc8b43ff9f6718e492f6",
+      "standaloneLength": 4368,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "bazi-c-5",
+        "bazi-c-10",
+        "bazi-c-4"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mingyu::legacy_forced",
+      "skillId": "mingyu",
+      "scenario": "legacy_forced",
+      "chartHash": "539ca6c018f4a892691cc4970ab6dc19e541b01a5a314577633b9f2ac9fb04b2",
+      "systemPromptHash": "b84aac87e6fcbab455cdacb816d37ec6b15679aba3eb1f8df7411c10f1bf5830",
+      "standalonePromptHash": "a48d9019bc9e24619c320c1e770a18501fa8f92fa42c44b90adac4c1f2a7a02e",
+      "standaloneLength": 4652,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-3",
+        "ziwei-c-3",
+        "ziwei-c-4",
+        "bazi-c-5",
+        "bazi-c-10",
+        "bazi-c-8"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mingyu::empty_chart",
+      "skillId": "mingyu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "2d456665b9aee6460348cae0b77fd6f843b434f05673c81886d705806d58cbad",
+      "standalonePromptHash": "075167b8233066f94f7fc25f3a44e94f9e6b09073d9e7c02f21d89444fc671a7",
+      "standaloneLength": 2337,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-3",
+        "ziwei-c-3",
+        "ziwei-c-4",
+        "bazi-c-8",
+        "ziwei-c-10",
+        "bazi-c-7"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "ziweiquanshu",
+        "ziweiquanshu"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuyao-divination::short",
+      "skillId": "liuyao-divination",
+      "scenario": "short",
+      "chartHash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+      "systemPromptHash": "d8a90d7d07dde2f14a3a0878790779f4a94319bf65776e8db448c05ea356c51f",
+      "standalonePromptHash": "9c17f9d64081d9a5ec87eb02ec7db895526004a61170480c79daf84b75f4964f",
+      "standaloneLength": 1543,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "liuyao-c-7"
+      ],
+      "fullBookIds": [
+        "zengshanbuyi",
+        "zengshanbuyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuyao-divination::general",
+      "skillId": "liuyao-divination",
+      "scenario": "general",
+      "chartHash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+      "systemPromptHash": "d8a90d7d07dde2f14a3a0878790779f4a94319bf65776e8db448c05ea356c51f",
+      "standalonePromptHash": "c6470159ad85274fa9e4fefac4f7d530751387c371a3cff549ebb73839633f1d",
+      "standaloneLength": 1547,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "liuyao-c-7"
+      ],
+      "fullBookIds": [
+        "zengshanbuyi",
+        "zengshanbuyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuyao-divination::legacy_forced",
+      "skillId": "liuyao-divination",
+      "scenario": "legacy_forced",
+      "chartHash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+      "systemPromptHash": "319d3a50e5ae7cd048254750895a5e8d1daa29063db480f0df6bd4a3f8bbb06b",
+      "standalonePromptHash": "9b72a32ef47f8479edd2847039a073142a40aa99000487a44aeb9023c8a48ca2",
+      "standaloneLength": 2431,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "liuyao-c-4",
+        "liuyao-c-7",
+        "liuyao-c-1",
+        "liuyao-c-3",
+        "liuyao-c-8",
+        "liuyao-c-2"
+      ],
+      "fullBookIds": [
+        "zengshanbuyi",
+        "zengshanbuyi",
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuyao-divination::empty_chart",
+      "skillId": "liuyao-divination",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "a0349a2a8147dee8b9e6f765cc0e045a8d09716989ad74308016f8fdedbe7afd",
+      "standalonePromptHash": "536fa03041b8ce040f6d559b2212f14422b15a8d32859b251c80db8d19e4a3c4",
+      "standaloneLength": 2301,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "liuyao-c-4",
+        "liuyao-c-1",
+        "liuyao-c-3",
+        "liuyao-c-7",
+        "liuyao-c-8",
+        "liuyao-c-2"
+      ],
+      "fullBookIds": [
+        "zengshanbuyi",
+        "zengshanbuyi",
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "dayan-yijing::short",
+      "skillId": "dayan-yijing",
+      "scenario": "short",
+      "chartHash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+      "systemPromptHash": "a3fcf0e8d7d4f825bc1eb5d50cb365e147abf1537dfbd44853dea0a440ca8316",
+      "standalonePromptHash": "16be4196f855466aaef2c78bdfe757914028de797c10d17758be05aae429b58c",
+      "standaloneLength": 1206,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-1",
+        "yijing-c-3"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "dayan-yijing::general",
+      "skillId": "dayan-yijing",
+      "scenario": "general",
+      "chartHash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+      "systemPromptHash": "a3fcf0e8d7d4f825bc1eb5d50cb365e147abf1537dfbd44853dea0a440ca8316",
+      "standalonePromptHash": "985304dda8fb2e7d4f068960267b6b22df5bd34fcdbff98dd1758e3392a60898",
+      "standaloneLength": 1210,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-1",
+        "yijing-c-3"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "dayan-yijing::legacy_forced",
+      "skillId": "dayan-yijing",
+      "scenario": "legacy_forced",
+      "chartHash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+      "systemPromptHash": "f47c6a0fdfb58bf021324995591408ed7d693af38a3a1c70541a4fb10da224e3",
+      "standalonePromptHash": "5a6e67d0608455dd2695b909bcdf802a65c546a184e3a9f613700c161a3f0d08",
+      "standaloneLength": 1625,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-1",
+        "yijing-c-3"
+      ],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "dayan-yijing::empty_chart",
+      "skillId": "dayan-yijing",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "5fb413b5600291d7e850812c6975db9250adcaa2db05c2790165e185448a88e8",
+      "standalonePromptHash": "bb6e0102639e7260f1ddeb0c6507227e93d474146091ac8bcdbb54c05f1942b9",
+      "standaloneLength": 1282,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lianshan-yi::short",
+      "skillId": "lianshan-yi",
+      "scenario": "short",
+      "chartHash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+      "systemPromptHash": "36ce67c5f5a77649ac33141b963b4090f8fc63a44a5dcbe92cfb5516c0c13f72",
+      "standalonePromptHash": "953bc570c253d05250b6ae098496dce50d8d57d16c29e59ade7b7c0c02a7539e",
+      "standaloneLength": 892,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lianshan-yi::general",
+      "skillId": "lianshan-yi",
+      "scenario": "general",
+      "chartHash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+      "systemPromptHash": "36ce67c5f5a77649ac33141b963b4090f8fc63a44a5dcbe92cfb5516c0c13f72",
+      "standalonePromptHash": "5a53557418c4ede109d24e1873f6d7221a57f5688d5305b79b0cba8f1dd220ef",
+      "standaloneLength": 896,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lianshan-yi::legacy_forced",
+      "skillId": "lianshan-yi",
+      "scenario": "legacy_forced",
+      "chartHash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+      "systemPromptHash": "c87d48d32b6e9a054369f13872301092d60ea863102a96dc69eb42239cefcad8",
+      "standalonePromptHash": "49ad07c4b092c03948918b593b6b1b83b4b3c1d4765cb18a09ad8db71acdfde8",
+      "standaloneLength": 1262,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lianshan-yi::empty_chart",
+      "skillId": "lianshan-yi",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "c87d48d32b6e9a054369f13872301092d60ea863102a96dc69eb42239cefcad8",
+      "standalonePromptHash": "7b0ae73bb139dba9dd993f9ac15936e1cde294a3c4ad95be47068b07833c5d56",
+      "standaloneLength": 1161,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "meihua-yishu::short",
+      "skillId": "meihua-yishu",
+      "scenario": "short",
+      "chartHash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+      "systemPromptHash": "08d2e3a39e8dd4e8f9cfdd36d250c2c5b050f8142993b008aa24c3bb63eae94e",
+      "standalonePromptHash": "c9d874b220b57989e2f68c952a3cd82edc712195de457d2d4e3644640cd15d50",
+      "standaloneLength": 927,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "meihua-yishu::general",
+      "skillId": "meihua-yishu",
+      "scenario": "general",
+      "chartHash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+      "systemPromptHash": "08d2e3a39e8dd4e8f9cfdd36d250c2c5b050f8142993b008aa24c3bb63eae94e",
+      "standalonePromptHash": "dd3e637354767e96d3c484b65a05b5d3222a9c1e1b77a23180a5692c900dc227",
+      "standaloneLength": 931,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "meihua-yishu::legacy_forced",
+      "skillId": "meihua-yishu",
+      "scenario": "legacy_forced",
+      "chartHash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+      "systemPromptHash": "c23e137e6f4e4cfec115935e47356527fa9ea70c8c6dcf5528b3a10e87cd378b",
+      "standalonePromptHash": "a3ddc1f8fa4e852701adf31391d9e6ecff588e08f5909613fcdd3a7c73eba1f5",
+      "standaloneLength": 1297,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "meihua-yishu::empty_chart",
+      "skillId": "meihua-yishu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "145f7511f5a3d5ac73e0ecd66a604710805d4064f0ca69846d693fb99e486e1e",
+      "standalonePromptHash": "097c11cec1fec279c4ceac14d5c4ad1857afdde3b909b7eea7ec50349e8d21ee",
+      "standaloneLength": 1558,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "meihuayishu",
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiaoliuren-divination::short",
+      "skillId": "xiaoliuren-divination",
+      "scenario": "short",
+      "chartHash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+      "systemPromptHash": "ceca04c627edfa075518aad3d77ad7589ab0b4a5c7447f5526c76c8b8cb6e1f6",
+      "standalonePromptHash": "261b04310f4c573f154643a446d80cc332ba3a0b8642a9edb2e07d01a62a58e8",
+      "standaloneLength": 2059,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xiaoliuren-c-1",
+        "xiaoliuren-c-4",
+        "xiaoliuren-c-7",
+        "xiaoliuren-c-8",
+        "xiaoliuren-c-6"
+      ],
+      "fullBookIds": [
+        "yuxiaji",
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiaoliuren-divination::general",
+      "skillId": "xiaoliuren-divination",
+      "scenario": "general",
+      "chartHash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+      "systemPromptHash": "ceca04c627edfa075518aad3d77ad7589ab0b4a5c7447f5526c76c8b8cb6e1f6",
+      "standalonePromptHash": "fbc5ba32f829a9e302cada4ff88baf18da87ec289a283a1e32afed9eec5a7ca9",
+      "standaloneLength": 2063,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xiaoliuren-c-1",
+        "xiaoliuren-c-4",
+        "xiaoliuren-c-7",
+        "xiaoliuren-c-8",
+        "xiaoliuren-c-6"
+      ],
+      "fullBookIds": [
+        "yuxiaji",
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiaoliuren-divination::legacy_forced",
+      "skillId": "xiaoliuren-divination",
+      "scenario": "legacy_forced",
+      "chartHash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+      "systemPromptHash": "ceca04c627edfa075518aad3d77ad7589ab0b4a5c7447f5526c76c8b8cb6e1f6",
+      "standalonePromptHash": "6039849bbece481a70a8f2367b67c047bb25ae6196b32d32f8fc98355f727062",
+      "standaloneLength": 2067,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xiaoliuren-c-1",
+        "xiaoliuren-c-4",
+        "xiaoliuren-c-7",
+        "xiaoliuren-c-8",
+        "xiaoliuren-c-6"
+      ],
+      "fullBookIds": [
+        "yuxiaji",
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiaoliuren-divination::empty_chart",
+      "skillId": "xiaoliuren-divination",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "9e412399b16853be561aea986b04661b4d371ea60f9b7bdcb077030f00e61a22",
+      "standalonePromptHash": "281d57aff336f83aa7eea76102cc4ec7d45be33c893a526138f7db1744cb0aa4",
+      "standaloneLength": 1029,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qimen-forecast::short",
+      "skillId": "qimen-forecast",
+      "scenario": "short",
+      "chartHash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+      "systemPromptHash": "4cad7312298ee8b2468af455f30bd97e5578e35b4de569a12e8f121d71c35be2",
+      "standalonePromptHash": "8e34a99d923a9e001759c4cbafb9f56824cad13f6d071fd5825ab382660b1961",
+      "standaloneLength": 2755,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "qimen-c-8",
+        "qimen-c-5",
+        "qimen-c-6",
+        "qimen-c-10",
+        "qimen-c-1",
+        "qimen-c-9"
+      ],
+      "fullBookIds": [
+        "yanbodiaosou",
+        "qimentongzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qimen-forecast::general",
+      "skillId": "qimen-forecast",
+      "scenario": "general",
+      "chartHash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+      "systemPromptHash": "4cad7312298ee8b2468af455f30bd97e5578e35b4de569a12e8f121d71c35be2",
+      "standalonePromptHash": "776c6dbf1d1889eff00785e86a782ccffcef8a85bf47f4ea8a9be0613cf92108",
+      "standaloneLength": 2759,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "qimen-c-8",
+        "qimen-c-5",
+        "qimen-c-6",
+        "qimen-c-10",
+        "qimen-c-1",
+        "qimen-c-9"
+      ],
+      "fullBookIds": [
+        "yanbodiaosou",
+        "qimentongzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qimen-forecast::legacy_forced",
+      "skillId": "qimen-forecast",
+      "scenario": "legacy_forced",
+      "chartHash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+      "systemPromptHash": "8feae7bdb19a404deb78f4a7bb9ff49ef27ad3764d91d335e85139af66049737",
+      "standalonePromptHash": "2d4450906e90b4dd794b75c8eae9de1b276f3fc667744e3efba7356116119d23",
+      "standaloneLength": 2763,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "qimen-c-5",
+        "qimen-c-8",
+        "qimen-c-6",
+        "qimen-c-10",
+        "qimen-c-1",
+        "qimen-c-9"
+      ],
+      "fullBookIds": [
+        "yanbodiaosou",
+        "qimentongzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "qimen-forecast::empty_chart",
+      "skillId": "qimen-forecast",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "f3807f9a80b376f39bcca7d5d90c6fdc7a1aacfbd6e7fcc83d9561fabcaea3a4",
+      "standalonePromptHash": "736fc75a1709f54f4c9375be54b223d792f242cf9733dce022f93a5ca82ac78d",
+      "standaloneLength": 1261,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "qimen-c-3"
+      ],
+      "fullBookIds": [
+        "qimentongzong"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuren-skill::short",
+      "skillId": "liuren-skill",
+      "scenario": "short",
+      "chartHash": "029d14c2308727153500c930ad5afd18ad2e7e268ab5d30e3b2e315404c4ae47",
+      "systemPromptHash": "b370d78f0428caae1764d15dab0d6b921ea73aabc1eccce00a3b990d40d9d54d",
+      "standalonePromptHash": "bc2fbf2008a9771c3d1091a85bee6fef698b6c154da8718e52883d3ee162d0e1",
+      "standaloneLength": 1028,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuren-skill::general",
+      "skillId": "liuren-skill",
+      "scenario": "general",
+      "chartHash": "029d14c2308727153500c930ad5afd18ad2e7e268ab5d30e3b2e315404c4ae47",
+      "systemPromptHash": "b370d78f0428caae1764d15dab0d6b921ea73aabc1eccce00a3b990d40d9d54d",
+      "standalonePromptHash": "b3ffa0b9d3a7a699ad2247434257db4ebb7755581f1093d9d17f40aa4d2fa497",
+      "standaloneLength": 1032,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuren-skill::legacy_forced",
+      "skillId": "liuren-skill",
+      "scenario": "legacy_forced",
+      "chartHash": "029d14c2308727153500c930ad5afd18ad2e7e268ab5d30e3b2e315404c4ae47",
+      "systemPromptHash": "887aa2353032373a446787f31b4d8827f7bb8b7771a61e1926e2bf091f82eb8f",
+      "standalonePromptHash": "0884836ef7b32415d45f4a76488a9e84a08ff8a2382c6289c7b1b29eed2f73af",
+      "standaloneLength": 1888,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-6",
+        "daliuren-c-5",
+        "daliuren-c-9"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "liuren-skill::empty_chart",
+      "skillId": "liuren-skill",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "887aa2353032373a446787f31b4d8827f7bb8b7771a61e1926e2bf091f82eb8f",
+      "standalonePromptHash": "9449d2836feea19e5940a03506f17bab1c16685fd7e25dfa1ad55763d2bc1f95",
+      "standaloneLength": 1682,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-6",
+        "daliuren-c-5",
+        "daliuren-c-9"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "taiyi-skill::short",
+      "skillId": "taiyi-skill",
+      "scenario": "short",
+      "chartHash": "d29b2cdd2bca0577c155ef38458045cfc0e40b5bd2e15c6b07e3ea5fc6efeca0",
+      "systemPromptHash": "57e0199472fda991b0c08fa83d1139b44a6b5f136eace6ac65bff28f4beb9e9c",
+      "standalonePromptHash": "64e82cbc865aa1c5e8bee5de1abaaff2de1a2c6a56e6d61cfef6fa8ee8dfed6c",
+      "standaloneLength": 908,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "taiyi-skill::general",
+      "skillId": "taiyi-skill",
+      "scenario": "general",
+      "chartHash": "d29b2cdd2bca0577c155ef38458045cfc0e40b5bd2e15c6b07e3ea5fc6efeca0",
+      "systemPromptHash": "57e0199472fda991b0c08fa83d1139b44a6b5f136eace6ac65bff28f4beb9e9c",
+      "standalonePromptHash": "430e375a2b383822a5ddd53a51b7747e8ec290caf376003664aad2f8b577200e",
+      "standaloneLength": 912,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "taiyi-skill::legacy_forced",
+      "skillId": "taiyi-skill",
+      "scenario": "legacy_forced",
+      "chartHash": "d29b2cdd2bca0577c155ef38458045cfc0e40b5bd2e15c6b07e3ea5fc6efeca0",
+      "systemPromptHash": "ba9858f21e25b9f21060b280dcf73c8e7ef1e337d7bbb00692c4600d531a5f99",
+      "standalonePromptHash": "f04eb7356eb83cb4cebede65d0dae7982136405ed0846a008e71286eb556ffd4",
+      "standaloneLength": 1117,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "taiyijinjing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "taiyi-skill::empty_chart",
+      "skillId": "taiyi-skill",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "ba9858f21e25b9f21060b280dcf73c8e7ef1e337d7bbb00692c4600d531a5f99",
+      "standalonePromptHash": "49fc459b7a472046d18553424e0747d68b1b2223c0d2259103e5d2d206b33060",
+      "standaloneLength": 1002,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "taiyijinjing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-calculator::short",
+      "skillId": "vedic-calculator",
+      "scenario": "short",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "ef95c90fca8198998f22774ed1476eb38cb9c329a77ee6fbc32bb1d7991ac73c",
+      "standalonePromptHash": "493051a836d33f4f3387a26eec359eb42271b05b5e975adfdea38d2a5901404e",
+      "standaloneLength": 2063,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-calculator::general",
+      "skillId": "vedic-calculator",
+      "scenario": "general",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "9b48ea4b373e8c9ab097d0a9c5a6f2531f4ae1c149e3f13cf390032ab11ffa53",
+      "standalonePromptHash": "3de73163ec3afb276ac872bd4e4255408a1c0888514103ec76d149b5c9436839",
+      "standaloneLength": 2514,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-calculator::legacy_forced",
+      "skillId": "vedic-calculator",
+      "scenario": "legacy_forced",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "299c85f7f2c81d98d59fc913a5c300db69ddcd9f354efd21658cdf3f9ed2789b",
+      "standalonePromptHash": "a89ceb9d3311dd258dd6b87beb97c6ae773376083cbab07f8382235b6b193ec7",
+      "standaloneLength": 2515,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-calculator::empty_chart",
+      "skillId": "vedic-calculator",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "eb20f3eae216d72742b0a3945e768fe2eda04f445cf407b907206e36109b00ba",
+      "standalonePromptHash": "936c475900593c88bad8fe4c38cb1dd0c1023cc07e26b49f24afb4bf638fec40",
+      "standaloneLength": 918,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-reader::short",
+      "skillId": "vedic-reader",
+      "scenario": "short",
+      "chartHash": "5e52947c1bd370144b8b0dd8207206adf45178219dbe53bed03e452ab158f28f",
+      "systemPromptHash": "7b4d8a60f6e914e6414c29438b66c435f448a073d8d88dd60d6ba177f5adbb67",
+      "standalonePromptHash": "8d5a3c84a361f61269dc597f08fae44dd93b57c6b0fab498ff40ddbe74a6fe62",
+      "standaloneLength": 905,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-reader::general",
+      "skillId": "vedic-reader",
+      "scenario": "general",
+      "chartHash": "5e52947c1bd370144b8b0dd8207206adf45178219dbe53bed03e452ab158f28f",
+      "systemPromptHash": "7b4d8a60f6e914e6414c29438b66c435f448a073d8d88dd60d6ba177f5adbb67",
+      "standalonePromptHash": "64de92b7cf2b33f16c5d9d75d0969c8b48ab989782ee9e3a6d2aa2697499e1f7",
+      "standaloneLength": 909,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-reader::legacy_forced",
+      "skillId": "vedic-reader",
+      "scenario": "legacy_forced",
+      "chartHash": "5e52947c1bd370144b8b0dd8207206adf45178219dbe53bed03e452ab158f28f",
+      "systemPromptHash": "7b4d8a60f6e914e6414c29438b66c435f448a073d8d88dd60d6ba177f5adbb67",
+      "standalonePromptHash": "474acbcaf01d611a028a343678b46e7f142563ad5ba7d37d2f61b366c9dd9171",
+      "standaloneLength": 913,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-reader::empty_chart",
+      "skillId": "vedic-reader",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "7b4d8a60f6e914e6414c29438b66c435f448a073d8d88dd60d6ba177f5adbb67",
+      "standalonePromptHash": "532c42c761a89a2ed77c5944eabd55a671a5962bc51dc16648840bd99abf42da",
+      "standaloneLength": 831,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-core::short",
+      "skillId": "vedic-core",
+      "scenario": "short",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "39e27badced944acff7522a038b814d422bbcbd2e930973d9f75135bf65562c4",
+      "standalonePromptHash": "51c9e4764251ddf2d48fc03e1436871028a3443e145b0cfe6c098487fc924a86",
+      "standaloneLength": 2007,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-core::general",
+      "skillId": "vedic-core",
+      "scenario": "general",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "06f12c979dd0955c72caa44eb05ef5bcb6a814d84f385ae6a3014a3bc6b6903e",
+      "standalonePromptHash": "b03ad60f77f258f32ac8a273d422b532b3fdab34fbe28c2a6610644e4ebce34f",
+      "standaloneLength": 2458,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-core::legacy_forced",
+      "skillId": "vedic-core",
+      "scenario": "legacy_forced",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "fc59f9bea7315c5b3d286e277ca90123218b8c0a0f14c2d28873c61bd5804ed7",
+      "standalonePromptHash": "2af5db66c4b12c993fcdaf3a0ae99043d4e92e6bfb59cea2f19aebf2d02e4820",
+      "standaloneLength": 2459,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-core::empty_chart",
+      "skillId": "vedic-core",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "9bd80394bf9d20ab37ef30cd6d8846b9a2911a9ef6dc7531ab7d3f21bcbf22a0",
+      "standalonePromptHash": "c4fe12d0f07a631b5e06f7cd7b454e93137cd72b727144c04a9d2423f61eba85",
+      "standaloneLength": 862,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-career::short",
+      "skillId": "vedic-career",
+      "scenario": "short",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "655d0fd9b472524686d0a5ac3500d1817f323498c3e26f3056d32195ec553f4e",
+      "standalonePromptHash": "45f376049004522628a327bc47f8e9c10a5936147585d50770be14c5ebcc08a4",
+      "standaloneLength": 1493,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-career::general",
+      "skillId": "vedic-career",
+      "scenario": "general",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "655d0fd9b472524686d0a5ac3500d1817f323498c3e26f3056d32195ec553f4e",
+      "standalonePromptHash": "b1c9fac66ec6effb34a2c60e6fcadc15483f7845e0c6aa775737e90882238797",
+      "standaloneLength": 1497,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-career::legacy_forced",
+      "skillId": "vedic-career",
+      "scenario": "legacy_forced",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "655d0fd9b472524686d0a5ac3500d1817f323498c3e26f3056d32195ec553f4e",
+      "standalonePromptHash": "640628be4e8ea60a9840e4d670242b720772b61b7f7abaca419c9c88ad6b4867",
+      "standaloneLength": 1501,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-career::empty_chart",
+      "skillId": "vedic-career",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "53328aee3fb5d5c66de2ea768d2523797552b47f904be3c597a93ab04be198d9",
+      "standalonePromptHash": "000c7aa169fa8abbefd36da0bace960ab0ebd85081cfed131965b8088ba5e951",
+      "standaloneLength": 856,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-love::short",
+      "skillId": "vedic-love",
+      "scenario": "short",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "c652074100dbfca23f12a43b28293f5a3bf57130ebff7472f90e3d2aa4f02bc7",
+      "standalonePromptHash": "d3a7aa9d8810cb6fd9ad74719b05795724e2b1543df521ec15d47a68977e72f2",
+      "standaloneLength": 1462,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-love::general",
+      "skillId": "vedic-love",
+      "scenario": "general",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "c652074100dbfca23f12a43b28293f5a3bf57130ebff7472f90e3d2aa4f02bc7",
+      "standalonePromptHash": "96036259db08829158e6d31513df735b76743cbe286e5093c841d4184e39d7c9",
+      "standaloneLength": 1466,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-love::legacy_forced",
+      "skillId": "vedic-love",
+      "scenario": "legacy_forced",
+      "chartHash": "662a9da1de13922156d2fc7f46797095d8a8b5122c03bdfdc82dc55dc7c8bad6",
+      "systemPromptHash": "c652074100dbfca23f12a43b28293f5a3bf57130ebff7472f90e3d2aa4f02bc7",
+      "standalonePromptHash": "075fb44149c4004fda49d82b958d9b981265e9074c601f10e35fe2ffc7dc7583",
+      "standaloneLength": 1470,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-love::empty_chart",
+      "skillId": "vedic-love",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "214d6bec70519c8aac45c84b03ed82cb4385e4373484a5cf168f931a04dfaff3",
+      "standalonePromptHash": "1672dbca1a1a02147b7e77efb7edb36a00fd9babc6cadf055b0e6fafaa97717d",
+      "standaloneLength": 825,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-prashna::short",
+      "skillId": "vedic-prashna",
+      "scenario": "short",
+      "chartHash": "37e9436d42d6662935aba9a0262655f23459e465c46fe6352a46ff1d61e0fc55",
+      "systemPromptHash": "6daa6554e3bac5a91a3f25fb9f645cb7f7f3eb1322b8355081430e34a15834e8",
+      "standalonePromptHash": "65b95e446904161ac52c6abd12a1ae6115999d265cf9bd26529c2dd97a6f6efe",
+      "standaloneLength": 1113,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-prashna::general",
+      "skillId": "vedic-prashna",
+      "scenario": "general",
+      "chartHash": "37e9436d42d6662935aba9a0262655f23459e465c46fe6352a46ff1d61e0fc55",
+      "systemPromptHash": "6daa6554e3bac5a91a3f25fb9f645cb7f7f3eb1322b8355081430e34a15834e8",
+      "standalonePromptHash": "1c9df031b8cea22e751b76bc4672e6b16f8e9c440e1a6d20bdea869a8eea3471",
+      "standaloneLength": 1117,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-prashna::legacy_forced",
+      "skillId": "vedic-prashna",
+      "scenario": "legacy_forced",
+      "chartHash": "37e9436d42d6662935aba9a0262655f23459e465c46fe6352a46ff1d61e0fc55",
+      "systemPromptHash": "6daa6554e3bac5a91a3f25fb9f645cb7f7f3eb1322b8355081430e34a15834e8",
+      "standalonePromptHash": "233c1a76220095b567ffb8f2755b54acc98198d694351448539cc7de73edd8a5",
+      "standaloneLength": 1121,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-prashna::empty_chart",
+      "skillId": "vedic-prashna",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "4d83fd006fd1dceccfbe1dfd656455f6da70c6ffc6de018855b76ff9485c8f2b",
+      "standalonePromptHash": "7f383374b76a48f64b8187fbe8e5e766f0b1dbb3197c7a7c0898b7e804e2ac8c",
+      "standaloneLength": 857,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-rectifier::short",
+      "skillId": "vedic-rectifier",
+      "scenario": "short",
+      "chartHash": "25bf0dfa1c56cdd931b81860191bb4b20e0e5f82d584f8e65b6a82314951a53c",
+      "systemPromptHash": "cc5bb88dd6746cbdb2ea297013da6af1f87a7ab809054a7ffc360ef7bcc789f9",
+      "standalonePromptHash": "76345b0bc86216a1863de4882305b1889f72ba29fe7fb395d70d30c2c6790c5f",
+      "standaloneLength": 1494,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-rectifier::general",
+      "skillId": "vedic-rectifier",
+      "scenario": "general",
+      "chartHash": "25bf0dfa1c56cdd931b81860191bb4b20e0e5f82d584f8e65b6a82314951a53c",
+      "systemPromptHash": "cc5bb88dd6746cbdb2ea297013da6af1f87a7ab809054a7ffc360ef7bcc789f9",
+      "standalonePromptHash": "d839b5f48818e5b6322c4ab70267928badd6270c19527e1d66a65c0a9e39e439",
+      "standaloneLength": 1498,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-rectifier::legacy_forced",
+      "skillId": "vedic-rectifier",
+      "scenario": "legacy_forced",
+      "chartHash": "25bf0dfa1c56cdd931b81860191bb4b20e0e5f82d584f8e65b6a82314951a53c",
+      "systemPromptHash": "cc5bb88dd6746cbdb2ea297013da6af1f87a7ab809054a7ffc360ef7bcc789f9",
+      "standalonePromptHash": "aaefcaa9ba88adaa2fcaa9b1a8f3dc6abbd9a667d87f96c133c4eb3ac6f9f63f",
+      "standaloneLength": 1502,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-rectifier::empty_chart",
+      "skillId": "vedic-rectifier",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "ad88392da772d4ef85a4064f2605a807b7683f0e25698f76196d507f28ec3490",
+      "standalonePromptHash": "91e4dcc2b5ce7758b5d47d54275c0a2d25390d081208ac407bcec353a448a683",
+      "standaloneLength": 857,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-synastry::short",
+      "skillId": "vedic-synastry",
+      "scenario": "short",
+      "chartHash": "2b9c1088392129aaf3723c963ef75ed527f0f276fa2d5acda6f0eda742ca4b74",
+      "systemPromptHash": "3f461f900ae0b1f8515cf08cd37f65609ff425d6aa5f31ec3614a0551ce04aa2",
+      "standalonePromptHash": "f9364a873986d275cdf9be3dc4458bb77296d395e8482b9f1cc5afa46ca41933",
+      "standaloneLength": 1504,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-synastry::general",
+      "skillId": "vedic-synastry",
+      "scenario": "general",
+      "chartHash": "2b9c1088392129aaf3723c963ef75ed527f0f276fa2d5acda6f0eda742ca4b74",
+      "systemPromptHash": "3f461f900ae0b1f8515cf08cd37f65609ff425d6aa5f31ec3614a0551ce04aa2",
+      "standalonePromptHash": "856d62a24cf02dfa830c8caa8afd034a3083d9ef3a43ebde1911757826334561",
+      "standaloneLength": 1508,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-synastry::legacy_forced",
+      "skillId": "vedic-synastry",
+      "scenario": "legacy_forced",
+      "chartHash": "2b9c1088392129aaf3723c963ef75ed527f0f276fa2d5acda6f0eda742ca4b74",
+      "systemPromptHash": "3f461f900ae0b1f8515cf08cd37f65609ff425d6aa5f31ec3614a0551ce04aa2",
+      "standalonePromptHash": "f676a4003868f672dbbc775cf24ca3d622c7c595e7a2ce6e2080c4a74f345563",
+      "standaloneLength": 1512,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic_nak_17"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic-synastry::empty_chart",
+      "skillId": "vedic-synastry",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "09ad9a00bb35ed9bc5fc996365bf723b741bd83d156692d171b91083dfd9e3dd",
+      "standalonePromptHash": "01ce12904659accb1b525e153f56a6b1cbbcdd8b69678b24c02d8032864c504c",
+      "standaloneLength": 867,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tarot::short",
+      "skillId": "tarot",
+      "scenario": "short",
+      "chartHash": "cae1291520223173a1d127c3a80493f99fbf81d82784ae26388b3b9551fb6bbf",
+      "systemPromptHash": "5d02a0bd89247eee092817a4ba85bf6dcdf36d37cccb7236a1a4e59d8c5c590a",
+      "standalonePromptHash": "e10c660e7255fe3fea2fcf261d1074df81c1e1e32770bbc759647f15ad5dd0c8",
+      "standaloneLength": 2191,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "tarot-c-2",
+        "tarot-c-8",
+        "tarot-c-4",
+        "tarot-c-3",
+        "tarot_major_1",
+        "tarot_major_4"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tarot::general",
+      "skillId": "tarot",
+      "scenario": "general",
+      "chartHash": "cae1291520223173a1d127c3a80493f99fbf81d82784ae26388b3b9551fb6bbf",
+      "systemPromptHash": "5d02a0bd89247eee092817a4ba85bf6dcdf36d37cccb7236a1a4e59d8c5c590a",
+      "standalonePromptHash": "ae1aee63068341e837eddc8a6ac34cb97dae24e0fe56b8dd8be7367c35da1bd2",
+      "standaloneLength": 2195,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "tarot-c-2",
+        "tarot-c-8",
+        "tarot-c-4",
+        "tarot-c-3",
+        "tarot_major_1",
+        "tarot_major_4"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tarot::legacy_forced",
+      "skillId": "tarot",
+      "scenario": "legacy_forced",
+      "chartHash": "cae1291520223173a1d127c3a80493f99fbf81d82784ae26388b3b9551fb6bbf",
+      "systemPromptHash": "5d02a0bd89247eee092817a4ba85bf6dcdf36d37cccb7236a1a4e59d8c5c590a",
+      "standalonePromptHash": "7cf7003ca09fcdb969a081fbcd976d758da57f839d4861c556e9e4e3e43a78eb",
+      "standaloneLength": 2199,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "tarot-c-2",
+        "tarot-c-8",
+        "tarot-c-4",
+        "tarot-c-3",
+        "tarot_major_1",
+        "tarot_major_4"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tarot::empty_chart",
+      "skillId": "tarot",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "4a6a5b6e6960efcecce2e43069731ed225f9b8d4124f163e8c1c250c9aa5a5c0",
+      "standalonePromptHash": "2d9540ed8c8a85b5ba96d07833bbffbc3e11ade099771aa81c797512d9e9a279",
+      "standaloneLength": 849,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tenpai-kanxiang::short",
+      "skillId": "tenpai-kanxiang",
+      "scenario": "short",
+      "chartHash": "67fb7d4f7d0cd36121438c351da106f24b4218931e25eaa5106d3964b07c76af",
+      "systemPromptHash": "5f1782d03a23bc3c47f8b4115be5a11e4a80d5d8b2e44a4f62f743f3f2a9f149",
+      "standalonePromptHash": "cc505768a2ca5ca1bc2d44bfb8a5e93fb8a2acd41af6687b6a330746ca0e9ce3",
+      "standaloneLength": 913,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tenpai-kanxiang::general",
+      "skillId": "tenpai-kanxiang",
+      "scenario": "general",
+      "chartHash": "67fb7d4f7d0cd36121438c351da106f24b4218931e25eaa5106d3964b07c76af",
+      "systemPromptHash": "5f1782d03a23bc3c47f8b4115be5a11e4a80d5d8b2e44a4f62f743f3f2a9f149",
+      "standalonePromptHash": "6afbc2b6d5b270a726456ab86f405dbc22bd147c3472fbefdd080d7f2efa0ec9",
+      "standaloneLength": 917,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tenpai-kanxiang::legacy_forced",
+      "skillId": "tenpai-kanxiang",
+      "scenario": "legacy_forced",
+      "chartHash": "67fb7d4f7d0cd36121438c351da106f24b4218931e25eaa5106d3964b07c76af",
+      "systemPromptHash": "18f8875e9bfd12b1c2634f9f82808c8a01beb6c24864ccbc826fc269c497e464",
+      "standalonePromptHash": "5896cd06a69194c23b977fb126606c7359ba57e733e4a22f3f83a11209fb1c76",
+      "standaloneLength": 1304,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "kanxiang-c-3",
+        "kanxiang-c-5",
+        "kanxiang-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "tenpai-kanxiang::empty_chart",
+      "skillId": "tenpai-kanxiang",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "18f8875e9bfd12b1c2634f9f82808c8a01beb6c24864ccbc826fc269c497e464",
+      "standalonePromptHash": "7c870e6ed2fc79a33ff4c1574532be0b65ede21336bda0e121675ab887b3c26a",
+      "standaloneLength": 1230,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "kanxiang-c-3",
+        "kanxiang-c-5",
+        "kanxiang-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "jinkoujue::short",
+      "skillId": "jinkoujue",
+      "scenario": "short",
+      "chartHash": "0dbf1e67c2f194eea47a239ff1d4efe5992f30cddc2168ffb616ed7cd0a788cf",
+      "systemPromptHash": "3f9f55a76505246fccf02808f9e73179a7d1843b6de812e517d0201d47b850d3",
+      "standalonePromptHash": "5d5412b5c1f3e63f3e211ba93a0e48f6a54f5acd29d88eeced5323e3fd5de8a2",
+      "standaloneLength": 2260,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-4",
+        "daliuren-c-9",
+        "jk_gen_4",
+        "jk_gen_6",
+        "jk_gen_9"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "jinkoujue::general",
+      "skillId": "jinkoujue",
+      "scenario": "general",
+      "chartHash": "0dbf1e67c2f194eea47a239ff1d4efe5992f30cddc2168ffb616ed7cd0a788cf",
+      "systemPromptHash": "3f9f55a76505246fccf02808f9e73179a7d1843b6de812e517d0201d47b850d3",
+      "standalonePromptHash": "156431303e8a2e0acaefe23ec749fa10c09b4397fbfc43c982d82670adf0ba0b",
+      "standaloneLength": 2264,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-4",
+        "daliuren-c-9",
+        "jk_gen_4",
+        "jk_gen_6",
+        "jk_gen_9"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "jinkoujue::legacy_forced",
+      "skillId": "jinkoujue",
+      "scenario": "legacy_forced",
+      "chartHash": "0dbf1e67c2f194eea47a239ff1d4efe5992f30cddc2168ffb616ed7cd0a788cf",
+      "systemPromptHash": "e8adf3fe9af0c8d30e2ad66360fbd3060901cba072f66b0939a43d0c0674a7bb",
+      "standalonePromptHash": "45b27fbf3d663107a9ac6e2a3db4554d385fd6283faa287a0b5e07f28e3d8d47",
+      "standaloneLength": 2382,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-9",
+        "jk_gen_4",
+        "jk_gen_6",
+        "jk_gen_9",
+        "daliuren-c-4",
+        "daliuren-c-6"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "jinkoujue::empty_chart",
+      "skillId": "jinkoujue",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "2e015ecee32ead232f6efbfe4a4f67b83657f1be51ef9e6f8848351b78fb0b04",
+      "standalonePromptHash": "5474f989a66a5f0979d4109ea0694813234c36d3720179fc9eab4487b747dcd1",
+      "standaloneLength": 1893,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "daliuren-c-6",
+        "daliuren-c-5",
+        "daliuren-c-9",
+        "jk_gen_6",
+        "jk_gen_9"
+      ],
+      "fullBookIds": [
+        "daliurenzhinan",
+        "daliurenzhinan"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xuankong-feixing::short",
+      "skillId": "xuankong-feixing",
+      "scenario": "short",
+      "chartHash": "909a579a90803084ad91dc866c4edeb46dcef5a16de9408e97bd24d96780a812",
+      "systemPromptHash": "723c58ad1068c3b41490912bde9e281a611847dbd20a11486cab0e0248a60843",
+      "standalonePromptHash": "a2c946f5b8d2fb13c8189138907377e2f700f5c6ce65a2fa3f315f5e96eaed7d",
+      "standaloneLength": 1396,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "fs_star_10"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xuankong-feixing::general",
+      "skillId": "xuankong-feixing",
+      "scenario": "general",
+      "chartHash": "909a579a90803084ad91dc866c4edeb46dcef5a16de9408e97bd24d96780a812",
+      "systemPromptHash": "723c58ad1068c3b41490912bde9e281a611847dbd20a11486cab0e0248a60843",
+      "standalonePromptHash": "5e328db5df72c887242dec5b6c4ac8b129a2699ee05947a3d8251e5c51803033",
+      "standaloneLength": 1400,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "fs_star_10"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xuankong-feixing::legacy_forced",
+      "skillId": "xuankong-feixing",
+      "scenario": "legacy_forced",
+      "chartHash": "909a579a90803084ad91dc866c4edeb46dcef5a16de9408e97bd24d96780a812",
+      "systemPromptHash": "518732e60168f81eca9d28c24ee652c979d6fdaccc9f3a94a5caedd52b4feb74",
+      "standalonePromptHash": "cc2e859cb87d5083f98883e07a7d38ab33749e9970f0cd9addb9da424320a2ca",
+      "standaloneLength": 1930,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "fs_star_3",
+        "fengshui_02",
+        "fs_star_1",
+        "fs_star_4",
+        "fs_star_6",
+        "fs_star_8"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xuankong-feixing::empty_chart",
+      "skillId": "xuankong-feixing",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "c3fe17980f5592f5d758faa02778989bb8a9733784efc7736e251912d4363174",
+      "standalonePromptHash": "44ea4ea0af7b57a29898e257045dc4426bf363e827d9a305852735b1d1f22410",
+      "standaloneLength": 1402,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "fs_star_3",
+        "fengshui_02",
+        "fs_star_1",
+        "fs_star_6",
+        "fs_star_8"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lingqijing::short",
+      "skillId": "lingqijing",
+      "scenario": "short",
+      "chartHash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+      "systemPromptHash": "6b290a7833874607e77d23b1501c753b1000d8d834228b97cbb56b5e8aba1781",
+      "standalonePromptHash": "222c9c7ebacca8715fd46af06ab673e44665103d154794431c8fa61b6ea60bd3",
+      "standaloneLength": 918,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lingqijing::general",
+      "skillId": "lingqijing",
+      "scenario": "general",
+      "chartHash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+      "systemPromptHash": "6b290a7833874607e77d23b1501c753b1000d8d834228b97cbb56b5e8aba1781",
+      "standalonePromptHash": "75b7dcd1f64d49327aa6ea5bb1f8ce19f0f21a6118facf2add416042a4715cdc",
+      "standaloneLength": 922,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lingqijing::legacy_forced",
+      "skillId": "lingqijing",
+      "scenario": "legacy_forced",
+      "chartHash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+      "systemPromptHash": "e2fe7d00bada2637def361b92a41d08dfe249854d06fda4b1caf0c1c8ce94c96",
+      "standalonePromptHash": "0bb5c4723b724ff7fb0aaa2c3d03888bd1c627a2c6d114ad0ee73021b1a49039",
+      "standaloneLength": 1404,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "lq_hex_1",
+        "lq_hex_2",
+        "lq_hex_5"
+      ],
+      "fullBookIds": [
+        "lingqijing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lingqijing::empty_chart",
+      "skillId": "lingqijing",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "e2fe7d00bada2637def361b92a41d08dfe249854d06fda4b1caf0c1c8ce94c96",
+      "standalonePromptHash": "22e307aaf932394c65918f7bb2c2719ae5169cc6402b4396354b5408a33d30ad",
+      "standaloneLength": 1277,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "lq_hex_1",
+        "lq_hex_2",
+        "lq_hex_5"
+      ],
+      "fullBookIds": [
+        "lingqijing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "heluo-lishu::short",
+      "skillId": "heluo-lishu",
+      "scenario": "short",
+      "chartHash": "88c3439b4183999619b3f3855607ba02a0738180d129ee26185183a79f2b4493",
+      "systemPromptHash": "314957fc7ef4d3d3a392c68dc5adae8ab053230444efa73af75a07dbfa86da09",
+      "standalonePromptHash": "36b7ba938cf23d77aa74910007d07b935f00672e9c2a3068a3dec6f9dd02c135",
+      "standaloneLength": 1608,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "heluo-lishu::general",
+      "skillId": "heluo-lishu",
+      "scenario": "general",
+      "chartHash": "88c3439b4183999619b3f3855607ba02a0738180d129ee26185183a79f2b4493",
+      "systemPromptHash": "314957fc7ef4d3d3a392c68dc5adae8ab053230444efa73af75a07dbfa86da09",
+      "standalonePromptHash": "a7a34419aea4ff4e5c05b53145d57c7afde2a2ef6ebb74b26d27e883129cc5ad",
+      "standaloneLength": 1612,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "heluo-lishu::legacy_forced",
+      "skillId": "heluo-lishu",
+      "scenario": "legacy_forced",
+      "chartHash": "88c3439b4183999619b3f3855607ba02a0738180d129ee26185183a79f2b4493",
+      "systemPromptHash": "37ac163a1ab67bc11f94b673085dca362b3b63107005a4bbba7f74248252ce3e",
+      "standalonePromptHash": "4fa0c6c0649a763319e570d228ea6a18d15de87a671ddd09b329c5a6f892af67",
+      "standaloneLength": 2353,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "yijing-c-7",
+        "hl_rule_4"
+      ],
+      "fullBookIds": [
+        "heluolishu",
+        "heluolishu",
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "heluo-lishu::empty_chart",
+      "skillId": "heluo-lishu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "c09ba0a6c8887b90d4286e5984a65297e4bb04c341948a4947d896fe08d68787",
+      "standalonePromptHash": "d5f6d320ba2cbc5f0dac7ae0d7e602b00f75df9000434e9f1900426bc043c0bc",
+      "standaloneLength": 1524,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "hl_rule_4"
+      ],
+      "fullBookIds": [
+        "heluolishu",
+        "heluolishu",
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiuyao-hehun::short",
+      "skillId": "xiuyao-hehun",
+      "scenario": "short",
+      "chartHash": "0c94ce5ace8c19947dad153926a4ef5c679d468797718a66fe82d2c972f24cfb",
+      "systemPromptHash": "d0ec3d2ae70938d9c3c868d68cfd280f6310ed8986b5052f627a2aeea6a79a93",
+      "standalonePromptHash": "bcac8f30f85ace0870494b7e37b2a01e4bc01d4b3869980d07fce5467f2acbbd",
+      "standaloneLength": 1452,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xiuyao_01",
+        "xy_rel_5"
+      ],
+      "fullBookIds": [
+        "xiuyaojing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiuyao-hehun::general",
+      "skillId": "xiuyao-hehun",
+      "scenario": "general",
+      "chartHash": "0c94ce5ace8c19947dad153926a4ef5c679d468797718a66fe82d2c972f24cfb",
+      "systemPromptHash": "d0ec3d2ae70938d9c3c868d68cfd280f6310ed8986b5052f627a2aeea6a79a93",
+      "standalonePromptHash": "787ab03041fe13cb0947c35b8ff128b0aa16aa1db2001cafaea430131fb9032e",
+      "standaloneLength": 1456,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xiuyao_01",
+        "xy_rel_5"
+      ],
+      "fullBookIds": [
+        "xiuyaojing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiuyao-hehun::legacy_forced",
+      "skillId": "xiuyao-hehun",
+      "scenario": "legacy_forced",
+      "chartHash": "0c94ce5ace8c19947dad153926a4ef5c679d468797718a66fe82d2c972f24cfb",
+      "systemPromptHash": "eb3d6c5028f0a2c27cc6f719b159ed46f3c4ebaad98f3680a2eb7cb6adb389e5",
+      "standalonePromptHash": "1894c4796273d87a638140f574de18f185432b9a66009f2677a5c2b5e2e51624",
+      "standaloneLength": 1649,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xy_rel_5",
+        "xiuyao_01",
+        "xy_rel_2",
+        "xy_rel_3"
+      ],
+      "fullBookIds": [
+        "xiuyaojing"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiuyao-hehun::empty_chart",
+      "skillId": "xiuyao-hehun",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "b6498ce93b5ea7fac4d6ba40d03a0f02a37bba8735914532f68deda6d45934b0",
+      "standalonePromptHash": "a2e7f0805ac0645e3982e9c46e2c9633b12180cc32b4e467c8133300204e63ac",
+      "standaloneLength": 903,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "xy_rel_5"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "zeri-huangli::short",
+      "skillId": "zeri-huangli",
+      "scenario": "short",
+      "chartHash": "5d1eca539d7531bb9e56600c9c992463093bfbe1f941eabaa22653928a179d42",
+      "systemPromptHash": "b8325fd294dfd9090df3f7675c735a792a3d5eaa42ce884dcc9c70fd93410b64",
+      "standalonePromptHash": "d8014a9e24c8a434bc8b8f3dc5a2a765b306086c85c7a14caa1528c4309699b2",
+      "standaloneLength": 1715,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "zr_rule_2",
+        "zr_rule_3",
+        "zr_rule_4",
+        "zr_rule_5"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "zeri-huangli::general",
+      "skillId": "zeri-huangli",
+      "scenario": "general",
+      "chartHash": "5d1eca539d7531bb9e56600c9c992463093bfbe1f941eabaa22653928a179d42",
+      "systemPromptHash": "b8325fd294dfd9090df3f7675c735a792a3d5eaa42ce884dcc9c70fd93410b64",
+      "standalonePromptHash": "f2ad377f78f5e7ea238a7f9673eac77851a36fb6fb4ca04f34b1e56a0ce0c46d",
+      "standaloneLength": 1719,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "zr_rule_2",
+        "zr_rule_3",
+        "zr_rule_4",
+        "zr_rule_5"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "zeri-huangli::legacy_forced",
+      "skillId": "zeri-huangli",
+      "scenario": "legacy_forced",
+      "chartHash": "5d1eca539d7531bb9e56600c9c992463093bfbe1f941eabaa22653928a179d42",
+      "systemPromptHash": "a0ff63057a929ea7094c7641064d0dd1b079d283c58a18b89258e557b42f36c5",
+      "standalonePromptHash": "08d9bbdf88002cbe536e767dd4573ca45e804fb7e1dd93bfa363061ec24cba12",
+      "standaloneLength": 2209,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "zr_rule_2",
+        "zr_rule_3",
+        "zr_rule_4",
+        "zr_rule_5"
+      ],
+      "fullBookIds": [
+        "xiejibianfang",
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "zeri-huangli::empty_chart",
+      "skillId": "zeri-huangli",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "8a6f4199773564851f8432f3f87c9344194b0bcbd352b131369583e9a7cea361",
+      "standalonePromptHash": "f8dd639bcf3a6cc9843fe6ba07cb2cf3e90a997d55425c551fbf4ffb3bf8c08b",
+      "standaloneLength": 1288,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [
+        "xiejibianfang",
+        "yuxiaji"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lenormand::short",
+      "skillId": "lenormand",
+      "scenario": "short",
+      "chartHash": "998f105d2aae8c929c50d4f4e0a5d8f3986306bc9e463c6d81b799645c68bd4a",
+      "systemPromptHash": "b9f101867917c063fc6f47e122e1c6c25ed4d824ccd2daa818f3c5799de3f0ed",
+      "standalonePromptHash": "c680fe7c27ef26143b4a29d8f543edd14e1abe41f993537305c9f5f0f989281a",
+      "standaloneLength": 1402,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "len_card_4",
+        "len_card_8",
+        "len_card_24"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lenormand::general",
+      "skillId": "lenormand",
+      "scenario": "general",
+      "chartHash": "998f105d2aae8c929c50d4f4e0a5d8f3986306bc9e463c6d81b799645c68bd4a",
+      "systemPromptHash": "b9f101867917c063fc6f47e122e1c6c25ed4d824ccd2daa818f3c5799de3f0ed",
+      "standalonePromptHash": "42b71ffc2d7f7112db240352454d96adc5f8b44d506c748883dbb0e5bf5b55c7",
+      "standaloneLength": 1406,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "len_card_4",
+        "len_card_8",
+        "len_card_24"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lenormand::legacy_forced",
+      "skillId": "lenormand",
+      "scenario": "legacy_forced",
+      "chartHash": "998f105d2aae8c929c50d4f4e0a5d8f3986306bc9e463c6d81b799645c68bd4a",
+      "systemPromptHash": "b9f101867917c063fc6f47e122e1c6c25ed4d824ccd2daa818f3c5799de3f0ed",
+      "standalonePromptHash": "41549fe8abff4f200a0a2b95f9e89fe4dfb12023b22565b9946cdaf6738323c7",
+      "standaloneLength": 1410,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "len_card_4",
+        "len_card_8",
+        "len_card_24"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "lenormand::empty_chart",
+      "skillId": "lenormand",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "3ccbc87fc1df8d5ce29ef431e019d50c2aece291d6d98f8bb8c243127bf34306",
+      "standalonePromptHash": "2a51b8158567338eedc53a180cfdcc9be27b4dad846e4f0274a07c4eabbcec9a",
+      "standaloneLength": 1026,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "lenormand_01"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "runes::short",
+      "skillId": "runes",
+      "scenario": "short",
+      "chartHash": "0d2e9ba44dd4010706a666417d7a8cb5e93492c4168433aaf87957ceb4a0b840",
+      "systemPromptHash": "7b7b9c36901f2c774eb9ac16796a513d60487424bde6d6e9be331e8772defcfc",
+      "standalonePromptHash": "b5028acd5f1ce29d261ee80a33fb3def1f3b32a450ecd19164299fe059f8c2be",
+      "standaloneLength": 1482,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "rune_stone_2",
+        "rune_stone_6",
+        "rune_stone_15"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "runes::general",
+      "skillId": "runes",
+      "scenario": "general",
+      "chartHash": "0d2e9ba44dd4010706a666417d7a8cb5e93492c4168433aaf87957ceb4a0b840",
+      "systemPromptHash": "7b7b9c36901f2c774eb9ac16796a513d60487424bde6d6e9be331e8772defcfc",
+      "standalonePromptHash": "3285ad519b432961843199efd96eb69c91c77f1f29bfb930eeecc479fb1d3b25",
+      "standaloneLength": 1486,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "rune_stone_2",
+        "rune_stone_6",
+        "rune_stone_15"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "runes::legacy_forced",
+      "skillId": "runes",
+      "scenario": "legacy_forced",
+      "chartHash": "0d2e9ba44dd4010706a666417d7a8cb5e93492c4168433aaf87957ceb4a0b840",
+      "systemPromptHash": "7b7b9c36901f2c774eb9ac16796a513d60487424bde6d6e9be331e8772defcfc",
+      "standalonePromptHash": "48df62178237045632a1ff60e9a6dae1e302d26c41bfdca3a05b388cb8f118a9",
+      "standaloneLength": 1490,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "rune_stone_2",
+        "rune_stone_6",
+        "rune_stone_15"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "runes::empty_chart",
+      "skillId": "runes",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "be1770ccc98796188759bcdb6e4e2c7046a20221442eedf705f4596e37f80ecf",
+      "standalonePromptHash": "44f3e06707793ba0c87db6e2d52ba18b2f2c807bc1a2d3854bbb584329fde40b",
+      "standaloneLength": 821,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "geomancy::short",
+      "skillId": "geomancy",
+      "scenario": "short",
+      "chartHash": "14ce02dd1b16a07bbbd39cac2e324b3c95a38fa5d5273b31ba4e5f2b169ae1a0",
+      "systemPromptHash": "6d22bf3ab9eba51eaea6e47188dc50f3f7de88f76f6727a3c2a09bb5881358ba",
+      "standalonePromptHash": "3b3f85351c28e1dbfb5b3e914be321d540a65144535c1e492641327d8ef00f32",
+      "standaloneLength": 1876,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "geomancy_02",
+        "geo_fig_结合",
+        "geo_fig_众人",
+        "geo_fig_小吉",
+        "geo_fig_大吉",
+        "geo_fig_获得"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "geomancy::general",
+      "skillId": "geomancy",
+      "scenario": "general",
+      "chartHash": "14ce02dd1b16a07bbbd39cac2e324b3c95a38fa5d5273b31ba4e5f2b169ae1a0",
+      "systemPromptHash": "6d22bf3ab9eba51eaea6e47188dc50f3f7de88f76f6727a3c2a09bb5881358ba",
+      "standalonePromptHash": "991864a703d7e0defc30d8719fc6b6158ed7aebb785b6270bb54010eefb092ca",
+      "standaloneLength": 1880,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "geomancy_02",
+        "geo_fig_结合",
+        "geo_fig_众人",
+        "geo_fig_小吉",
+        "geo_fig_大吉",
+        "geo_fig_获得"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "geomancy::legacy_forced",
+      "skillId": "geomancy",
+      "scenario": "legacy_forced",
+      "chartHash": "14ce02dd1b16a07bbbd39cac2e324b3c95a38fa5d5273b31ba4e5f2b169ae1a0",
+      "systemPromptHash": "6d22bf3ab9eba51eaea6e47188dc50f3f7de88f76f6727a3c2a09bb5881358ba",
+      "standalonePromptHash": "d64c5bc3cae97de92596296bc699f95c7e19c61101d37cad9100127997110784",
+      "standaloneLength": 1884,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "geomancy_02",
+        "geo_fig_结合",
+        "geo_fig_众人",
+        "geo_fig_小吉",
+        "geo_fig_大吉",
+        "geo_fig_获得"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "geomancy::empty_chart",
+      "skillId": "geomancy",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "2e18aed586a4c2101a447ac5f594ce6bbba6a3408b7a5b89c07aaccaafb79d5c",
+      "standalonePromptHash": "f4fd180ca38e784714bd2b20b9c39e6bfc60a31d60e23ea82ae068792498701f",
+      "standaloneLength": 1063,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "geomancy_01"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "numerology::short",
+      "skillId": "numerology",
+      "scenario": "short",
+      "chartHash": "35f3755c64455dec9f461c7bd29c4dd3b8a3dd90f499e62df244934e1bbfd568",
+      "systemPromptHash": "bafbc5a13c76fdf94cc862af428d5d4f7cd54a1e919da3f4587e4c9c779be9ff",
+      "standalonePromptHash": "00e5be07444361b6b676f20458fd907b15e0df617df2612cce372a6199e06f66",
+      "standaloneLength": 1174,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "num_path_23_主命数 8"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "numerology::general",
+      "skillId": "numerology",
+      "scenario": "general",
+      "chartHash": "35f3755c64455dec9f461c7bd29c4dd3b8a3dd90f499e62df244934e1bbfd568",
+      "systemPromptHash": "bafbc5a13c76fdf94cc862af428d5d4f7cd54a1e919da3f4587e4c9c779be9ff",
+      "standalonePromptHash": "73bb715423988f6eef30b6367e4b593fd95add53387df6c71926c2029bc14a26",
+      "standaloneLength": 1178,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "num_path_23_主命数 8"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "numerology::legacy_forced",
+      "skillId": "numerology",
+      "scenario": "legacy_forced",
+      "chartHash": "35f3755c64455dec9f461c7bd29c4dd3b8a3dd90f499e62df244934e1bbfd568",
+      "systemPromptHash": "bafbc5a13c76fdf94cc862af428d5d4f7cd54a1e919da3f4587e4c9c779be9ff",
+      "standalonePromptHash": "0fdb43530622d1dc4c88272d6ae0825817137470a6223ab86c1f5805709a33c0",
+      "standaloneLength": 1182,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "num_path_23_主命数 8"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "numerology::empty_chart",
+      "skillId": "numerology",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "ed14a26e7e1d250e5af5742b27d708b4d6897f9ad0335607f460d73371137be4",
+      "standalonePromptHash": "15479d6031b1a44af9e0545848369a4a256338a1d00af65c394d5f8e928b42ce",
+      "standaloneLength": 839,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mayan-tzolkin::short",
+      "skillId": "mayan-tzolkin",
+      "scenario": "short",
+      "chartHash": "35759fd55f62248da9438dabd15d11019a6b7e7374669a56ffa3878eb30fa655",
+      "systemPromptHash": "39caa647c15ed07ebd57b6e2241a3e766846f01187e188d925d1f9c4a0dc7e3b",
+      "standalonePromptHash": "ff473a9ff7bec95af875dad63a51e78d16a715cc78c94cf293919c777cb5e7c9",
+      "standaloneLength": 1465,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "mayan_seal_5",
+        "mayan_01",
+        "mayan_seal_1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mayan-tzolkin::general",
+      "skillId": "mayan-tzolkin",
+      "scenario": "general",
+      "chartHash": "35759fd55f62248da9438dabd15d11019a6b7e7374669a56ffa3878eb30fa655",
+      "systemPromptHash": "39caa647c15ed07ebd57b6e2241a3e766846f01187e188d925d1f9c4a0dc7e3b",
+      "standalonePromptHash": "9a280d08c3a3fa9c0df89c7765e64d7f777c5597710101059c1eb9b6be8078fd",
+      "standaloneLength": 1469,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "mayan_seal_5",
+        "mayan_01",
+        "mayan_seal_1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mayan-tzolkin::legacy_forced",
+      "skillId": "mayan-tzolkin",
+      "scenario": "legacy_forced",
+      "chartHash": "35759fd55f62248da9438dabd15d11019a6b7e7374669a56ffa3878eb30fa655",
+      "systemPromptHash": "39caa647c15ed07ebd57b6e2241a3e766846f01187e188d925d1f9c4a0dc7e3b",
+      "standalonePromptHash": "88523de991b65eb10311a877629ad2dcdf41a191ced01a471ca337d7ad248f84",
+      "standaloneLength": 1473,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "mayan_seal_5",
+        "mayan_01",
+        "mayan_seal_1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "mayan-tzolkin::empty_chart",
+      "skillId": "mayan-tzolkin",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "569d5122c8f032ce270a37a7e1748da3fc1e4477769d9bf4b7c0252507a9132e",
+      "standalonePromptHash": "e1d919b192499710102976ac25737bed74f171e0bd04fb5f69bd329ee9616170",
+      "standaloneLength": 1085,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "mayan_01"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "human-design::short",
+      "skillId": "human-design",
+      "scenario": "short",
+      "chartHash": "1b899a13832c5e320d481781b7f860334e073997f36f9dcd260fa30684da46d8",
+      "systemPromptHash": "15b5b4c47b9cfdf2a9386cddb0cadebc24ddf052c2b28c8814b1796795e24dab",
+      "standalonePromptHash": "4236c4a4c4664e5410e07195838906952e0511218a3ff40151c0d7d368c6c289",
+      "standaloneLength": 1442,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "humandesign_01",
+        "hd_core_显示者（"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "human-design::general",
+      "skillId": "human-design",
+      "scenario": "general",
+      "chartHash": "1b899a13832c5e320d481781b7f860334e073997f36f9dcd260fa30684da46d8",
+      "systemPromptHash": "15b5b4c47b9cfdf2a9386cddb0cadebc24ddf052c2b28c8814b1796795e24dab",
+      "standalonePromptHash": "a71647b5f983a4d55163c20f2ce6c6f347c7d0d81772b66429f7b98cd2c17411",
+      "standaloneLength": 1446,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "humandesign_01",
+        "hd_core_显示者（"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "human-design::legacy_forced",
+      "skillId": "human-design",
+      "scenario": "legacy_forced",
+      "chartHash": "1b899a13832c5e320d481781b7f860334e073997f36f9dcd260fa30684da46d8",
+      "systemPromptHash": "15b5b4c47b9cfdf2a9386cddb0cadebc24ddf052c2b28c8814b1796795e24dab",
+      "standalonePromptHash": "008bdc0e1caf580964f24b138db47fbb7a90fd6ea9735d51d38ca9953a7b6913",
+      "standaloneLength": 1450,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "humandesign_01",
+        "hd_core_显示者（"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "human-design::empty_chart",
+      "skillId": "human-design",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "c51c285e450d29e1dc4abf9bc61cb7318c02c7362ca3680e99d941f0118e158d",
+      "standalonePromptHash": "0720297157891f0d91a8f3f418632c60f65583a961bf5f350d31b40180933b29",
+      "standaloneLength": 864,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "xiaochengtu::short",
+      "skillId": "xiaochengtu",
+      "scenario": "short",
+      "chartHash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+      "systemPromptHash": "0c69fddce7d51362672e7d32f4865c7907c3811774023c7a92c4f8432c6abb7b",
+      "standalonePromptHash": "494eaf16e8f600460500c42defb4b04181cc60e41e85a2eb5d8493e8c0771d1f",
+      "standaloneLength": 5462,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-xct-1",
+        "v4-xct-2",
+        "yijing-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-xct-center",
+        "rt-xct-sizheng",
+        "rt-xct-hepi-he",
+        "rt-xct-hepi-pi"
+      ]
+    },
+    {
+      "key": "xiaochengtu::general",
+      "skillId": "xiaochengtu",
+      "scenario": "general",
+      "chartHash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+      "systemPromptHash": "24c80812cb25fc4c17273d7d2893af6ef1f56e93513414053c3cf553e125286e",
+      "standalonePromptHash": "fa75f263aa79007ae33a7901e74495629ebe3eebdf8a11f02fbb83f9a4ca031c",
+      "standaloneLength": 5398,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-xct-1",
+        "v4-xct-2",
+        "yijing-c-7"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-xct-hepi-he",
+        "rt-xct-hepi-lai",
+        "rt-xct-center",
+        "rt-xct-sizheng"
+      ]
+    },
+    {
+      "key": "xiaochengtu::legacy_forced",
+      "skillId": "xiaochengtu",
+      "scenario": "legacy_forced",
+      "chartHash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+      "systemPromptHash": "45488d08f33eb884ae195678e67d9e5c8216613a762f4edafb3cc9329ddd649b",
+      "standalonePromptHash": "95cb12055a15cf8572dabb4e7cd92761c3d0ab4acbb69c15fb7af0b6195cb128",
+      "standaloneLength": 5910,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-xct-1",
+        "v4-xct-2",
+        "yijing-c-7"
+      ],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": [
+        "rt-xct-hepi-lai",
+        "rt-xct-hepi-pi",
+        "rt-xct-sizheng",
+        "rt-xct-hepi-he"
+      ]
+    },
+    {
+      "key": "xiaochengtu::empty_chart",
+      "skillId": "xiaochengtu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "a7b90574bed2da1748c40e3e110107017a1c8de06ad9e4e34b89916068db45a7",
+      "standalonePromptHash": "55a0968310f675185a241dd0bebd40547ebe4cc0995b93bbdf8f902de97adc01",
+      "standaloneLength": 897,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "yapai-shenshu::short",
+      "skillId": "yapai-shenshu",
+      "scenario": "short",
+      "chartHash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+      "systemPromptHash": "e19dd25d272f3e30d928a330323e8e33f4327b77d75330739f509b45126bd810",
+      "standalonePromptHash": "526f9aee7dfde215e130e960f6db48792154d338b575f74c04a70f9bbb3507d0",
+      "standaloneLength": 3707,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yp-formed-zero",
+        "rt-yp-wenwu",
+        "rt-yp-dots",
+        "rt-yp-125-boundary"
+      ]
+    },
+    {
+      "key": "yapai-shenshu::general",
+      "skillId": "yapai-shenshu",
+      "scenario": "general",
+      "chartHash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+      "systemPromptHash": "a118032753057df9bff49d952d78d5fa717bf33fd29f48a3adff3a09037b3115",
+      "standalonePromptHash": "c079500f7cc557fdabc1f844943ce28d327fbda0ee857c832416781c81f734d7",
+      "standaloneLength": 3657,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yp-formed-zero",
+        "rt-yp-wenwu",
+        "rt-yp-dots",
+        "rt-yp-125-boundary"
+      ]
+    },
+    {
+      "key": "yapai-shenshu::legacy_forced",
+      "skillId": "yapai-shenshu",
+      "scenario": "legacy_forced",
+      "chartHash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+      "systemPromptHash": "5ff19b2fd5fa9665252b71f728716edc92cc734f3bacbf2c28f830eb1d598169",
+      "standalonePromptHash": "ab2670cd374ce26126c71db3cf4084375ace0ea4d4d1170221b7788f8a43c515",
+      "standaloneLength": 3731,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yp-formed-zero",
+        "rt-yp-wenwu",
+        "rt-yp-dots",
+        "rt-yp-125-boundary"
+      ]
+    },
+    {
+      "key": "yapai-shenshu::empty_chart",
+      "skillId": "yapai-shenshu",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "a8778db0c81489aadc03331060f83580b062b1fc77ab023df579ff9e8ed1b21a",
+      "standalonePromptHash": "663947f3b118e6f3aef7b0e59c6bad6bc30b737387a68c37b6495bcd3e4982c5",
+      "standaloneLength": 888,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "huangji-jingshi::short",
+      "skillId": "huangji-jingshi",
+      "scenario": "short",
+      "chartHash": "ab9cb75f47281ddda7c0f6431f892b09d4c9f110af3f36f94bdae6d9fd1cb6ef",
+      "systemPromptHash": "48479f221704b14676cfecb55adc931dee1b9dee69a448d3845f8ca57935ee03",
+      "standalonePromptHash": "d857e2c78de1df6869cd73f44c6d4345273d2dbb5f212324647b613d87ed5b29",
+      "standaloneLength": 2857,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjjs-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-hjjs-yeargua",
+        "rt-hjjs-epoch-valid",
+        "rt-hjjs-hui",
+        "rt-hjjs-shigua"
+      ]
+    },
+    {
+      "key": "huangji-jingshi::general",
+      "skillId": "huangji-jingshi",
+      "scenario": "general",
+      "chartHash": "ab9cb75f47281ddda7c0f6431f892b09d4c9f110af3f36f94bdae6d9fd1cb6ef",
+      "systemPromptHash": "48479f221704b14676cfecb55adc931dee1b9dee69a448d3845f8ca57935ee03",
+      "standalonePromptHash": "fc36c9198a6f0b3cfe396c62987c8be86aa55e6747f670dc228577d2d4bd1f5c",
+      "standaloneLength": 2861,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjjs-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-hjjs-yeargua",
+        "rt-hjjs-epoch-valid",
+        "rt-hjjs-hui",
+        "rt-hjjs-shigua"
+      ]
+    },
+    {
+      "key": "huangji-jingshi::legacy_forced",
+      "skillId": "huangji-jingshi",
+      "scenario": "legacy_forced",
+      "chartHash": "ab9cb75f47281ddda7c0f6431f892b09d4c9f110af3f36f94bdae6d9fd1cb6ef",
+      "systemPromptHash": "0633de2bb9c94d8b1ebdea34dad6ba86e63afd0c799f3042deffcc875272d511",
+      "standalonePromptHash": "d0e5a248bf1944b7db92d9df9d6d699b0d0fbef80e0e42c9742958834fcebc3a",
+      "standaloneLength": 2943,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjjs-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-hjjs-yeargua",
+        "rt-hjjs-hui",
+        "rt-hjjs-shigua",
+        "rt-hjjs-epoch-valid"
+      ]
+    },
+    {
+      "key": "huangji-jingshi::empty_chart",
+      "skillId": "huangji-jingshi",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "0c97c321db6251b0d62291d854acf6c21d1a9caacb86e3fd9b90317788fdcd38",
+      "standalonePromptHash": "0da452676763fccbb340febf10c715ead7fccb746ab098c8b3095f9ce4c249ca",
+      "standaloneLength": 885,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "huangji-guice::short",
+      "skillId": "huangji-guice",
+      "scenario": "short",
+      "chartHash": "45679c96b3d78f5cbd01c5c2d883c38d19c4ff7c9f57fa08e140e804711b16f3",
+      "systemPromptHash": "924b6ac39cf2e72b5cf00f6dd244dbdd2d5a04cfe4a39173627294b54cab813c",
+      "standalonePromptHash": "3c5e5d558f3c1c1fa70939ae7913451a6e7a74765f23661bd60a7204df61b9a1",
+      "standaloneLength": 3422,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjgc-1"
+      ],
+      "fullBookIds": [
+        "zhouyi"
+      ],
+      "projectRuleIds": [
+        "rt-hjgc-taixuan",
+        "rt-hjgc-ce-yin",
+        "rt-hjgc-tiyong",
+        "rt-hjgc-sound-gap"
+      ]
+    },
+    {
+      "key": "huangji-guice::general",
+      "skillId": "huangji-guice",
+      "scenario": "general",
+      "chartHash": "45679c96b3d78f5cbd01c5c2d883c38d19c4ff7c9f57fa08e140e804711b16f3",
+      "systemPromptHash": "8cb9876dd8685b709af00835037c65c95373f3a44ff93fa819dac4da78e08c15",
+      "standalonePromptHash": "f97600e83029407abb190fa052010ccec6b5b9656462af4e59f3e2b8f1776b45",
+      "standaloneLength": 3372,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjgc-1"
+      ],
+      "fullBookIds": [
+        "zhouyi"
+      ],
+      "projectRuleIds": [
+        "rt-hjgc-ce-yin",
+        "rt-hjgc-taixuan",
+        "rt-hjgc-tiyong",
+        "rt-hjgc-sound-gap"
+      ]
+    },
+    {
+      "key": "huangji-guice::legacy_forced",
+      "skillId": "huangji-guice",
+      "scenario": "legacy_forced",
+      "chartHash": "45679c96b3d78f5cbd01c5c2d883c38d19c4ff7c9f57fa08e140e804711b16f3",
+      "systemPromptHash": "f210c31bd76f75499dd9d521e529d00591fb25a1bba6d17b81d0f4db93a6eb8a",
+      "standalonePromptHash": "6dd896a4dc8a291cac20ee817b015081a82fbc59d0fd3b31564e929aa095fe5d",
+      "standaloneLength": 3606,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-hjgc-1"
+      ],
+      "fullBookIds": [
+        "zhouyi",
+        "zhouyi"
+      ],
+      "projectRuleIds": [
+        "rt-hjgc-ce-yin",
+        "rt-hjgc-taixuan",
+        "rt-hjgc-tiyong",
+        "rt-hjgc-sound-gap"
+      ]
+    },
+    {
+      "key": "huangji-guice::empty_chart",
+      "skillId": "huangji-guice",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "5f3cad0300615e9f121ac2e23984cd24247a9410bf484617bbb9d20c4eae16df",
+      "standalonePromptHash": "6d6f75a0b163384b2d39d0c05b3c5a225d7aa08a4eeba9ccb881a581ce75c15b",
+      "standaloneLength": 866,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "yanqin::short",
+      "skillId": "yanqin",
+      "scenario": "short",
+      "chartHash": "103de7e5308fbd74f2f95959d5cd108a6ad788080c7dd5e6d3821ce2f8fd50e4",
+      "systemPromptHash": "17eba72eb5787c209725ab6eb648f18e9efa9239763485bcbed87aba36b28235",
+      "standalonePromptHash": "dca4ec04ea5011cb92d692242c65f44dbd47951d18b9f5fa7679e0e3996d8342",
+      "standaloneLength": 2855,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yq-day-mansion",
+        "rt-yq-rel-bihe",
+        "rt-yq-hour-mansion",
+        "rt-yq-daynight-daojiang"
+      ]
+    },
+    {
+      "key": "yanqin::general",
+      "skillId": "yanqin",
+      "scenario": "general",
+      "chartHash": "103de7e5308fbd74f2f95959d5cd108a6ad788080c7dd5e6d3821ce2f8fd50e4",
+      "systemPromptHash": "93f7cfdcb3b71b95e3a25a942e049c6aa41a1bc7acf2639facc0531d6cd4cd5e",
+      "standalonePromptHash": "3a61137e75579202caec105579fa140a76907365ea6550ff7877824fbc08cb5f",
+      "standaloneLength": 2787,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yq-day-mansion",
+        "rt-yq-rel-bihe",
+        "rt-yq-hour-mansion",
+        "rt-yq-daynight-daojiang"
+      ]
+    },
+    {
+      "key": "yanqin::legacy_forced",
+      "skillId": "yanqin",
+      "scenario": "legacy_forced",
+      "chartHash": "103de7e5308fbd74f2f95959d5cd108a6ad788080c7dd5e6d3821ce2f8fd50e4",
+      "systemPromptHash": "4fbae8ef469f651d795d92155c9c9b925e3f2abf33f6304838a6f0784851478b",
+      "standalonePromptHash": "29506c2d2be613685057dcf81762aa9a837988c5bb319345c5a128ab56b8e587",
+      "standaloneLength": 2843,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-yq-rel-bihe",
+        "rt-yq-hour-mansion",
+        "rt-yq-day-mansion",
+        "rt-yq-daynight-daojiang"
+      ]
+    },
+    {
+      "key": "yanqin::empty_chart",
+      "skillId": "yanqin",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "a6e23b8a330becc3313867e7a883c756779434d683605ab59e5f601c0de89196",
+      "standalonePromptHash": "123f9bcf3525db1aeb9852994e1d617fce67d33d5c74b0a89df094cbf9c53f7e",
+      "standaloneLength": 866,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "cezi::short",
+      "skillId": "cezi",
+      "scenario": "short",
+      "chartHash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+      "systemPromptHash": "872f784c63a4c9ffa9c27a6c71fcef4e0c0bbc17de0395f3e3f846cc12dd5aaa",
+      "standalonePromptHash": "c9043854f36eb32a169216fa8ad94e8a392e7a07dd646b644f2118375c92b736",
+      "standaloneLength": 2952,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-cz-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-cz-meihua",
+        "rt-cz-strokes-ok",
+        "rt-cz-single",
+        "rt-cz-time-waiying"
+      ]
+    },
+    {
+      "key": "cezi::general",
+      "skillId": "cezi",
+      "scenario": "general",
+      "chartHash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+      "systemPromptHash": "7f03da10b9878c853922f97396a8774384da7a8d696711a95bf0a7d64bd68f94",
+      "standalonePromptHash": "b2ed9e753bbc16aff43c3c430968d7a4280fcda9cb4d34a66f2750ce64378fdd",
+      "standaloneLength": 2902,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-cz-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-cz-strokes-ok",
+        "rt-cz-meihua",
+        "rt-cz-single",
+        "rt-cz-time-waiying"
+      ]
+    },
+    {
+      "key": "cezi::legacy_forced",
+      "skillId": "cezi",
+      "scenario": "legacy_forced",
+      "chartHash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+      "systemPromptHash": "27db58c49633c603202d0bb903520bda89b344e3de9b5c1b6c71e404687d87b7",
+      "standalonePromptHash": "55cbc3960059fa6c720570add5d1e0c011edb45d5835120d48a95ee8109a7942",
+      "standaloneLength": 2976,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "v4-cz-1"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "rt-cz-strokes-ok",
+        "rt-cz-single",
+        "rt-cz-meihua",
+        "rt-cz-time-waiying"
+      ]
+    },
+    {
+      "key": "cezi::empty_chart",
+      "skillId": "cezi",
+      "scenario": "empty_chart",
+      "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "systemPromptHash": "9938baf1801566efacc29eee0a107e7d8ff024451d0affc5f7547788349ae8ee",
+      "standalonePromptHash": "6158f2152d545b9a22a34a6d785afc969fc04e01cf498a93979a1fb164bf03ea",
+      "standaloneLength": 900,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::only_start_year",
+      "skillId": "bazi",
+      "scenario": "luck_only_start_year",
+      "chartHash": "aeaa1d6104b39f0ed43a25f036fbbf08ad7bbddb60e728b773b74e361b57ea1f",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "cfc421c8aab60f061bea890d8c81ffc897995288c657a80a1336f83b8215ad4c",
+      "standaloneLength": 2669,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::null_start",
+      "skillId": "bazi",
+      "scenario": "luck_null_start",
+      "chartHash": "9b4334e4274efa7c69e8e7df790baec09def1536c58c02f6758a2ed8b56074e5",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "7e1cbb83fc30e6de0590686ad2fa2b389cd79b53945db7eb15d3c53142887765",
+      "standaloneLength": 2649,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::empty_string",
+      "skillId": "bazi",
+      "scenario": "luck_empty_string",
+      "chartHash": "6ecd93e44b5d6fb8f2e12a1897908914c80a269748e4749627dc6e07a3060246",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "ca8ff6e38a5487dc4ef28bdfe33bdf838e703a7ab91b2e448022483922e6d157",
+      "standaloneLength": 2645,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::inverted_order",
+      "skillId": "bazi",
+      "scenario": "luck_inverted_order",
+      "chartHash": "57ba4d13fa630aca4021c6fbf36b9a934b62d78e86ebf19bba45c5e28637ab34",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "d86460dc45f492fd97434795afcedb57ffbba22f537eb3cfa4f4b759e2f70422",
+      "standaloneLength": 2649,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::abnormal_span_20y",
+      "skillId": "bazi",
+      "scenario": "luck_abnormal_span_20y",
+      "chartHash": "93e71ca9d7b474093e27a2395023214a51a988224f6585ee354fbb7591d6f4b6",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "81b8397d4dd208dfc02546a7413c6259bc92e9ca47fb2df32766c871c5a9884d",
+      "standaloneLength": 2649,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::gap_2025",
+      "skillId": "bazi",
+      "scenario": "luck_gap_2025",
+      "chartHash": "c0f8281b2d3d70350bbf3e3bc86d6fd4a2ce9dd038331f0d67a0389eef698147",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "9d303c71af65f0cb1730ffa0115c07b455f624c63b672595a1877ef10185d600",
+      "standaloneLength": 2679,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::partial_2022_2031",
+      "skillId": "bazi",
+      "scenario": "luck_partial_2022_2031",
+      "chartHash": "60b373175b0ac8ec8725158fdbe5dfd6c22664f189f3a112dd8c6816a1bd8ea0",
+      "systemPromptHash": "6e0142e4dfe89ee0f168b19f2d8a994f17b306f1e21d4ccda53509b5ea042dd6",
+      "standalonePromptHash": "e8ff3dacb27754b7a56239d71d406a4b8a431228a4a02083f264727a962739d8",
+      "standaloneLength": 2649,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "bazi_luck::valid_2016_2035",
+      "skillId": "bazi",
+      "scenario": "luck_valid_2016_2035",
+      "chartHash": "7684e93d6a0e617067aba7fe5da3926c813ec6c9841a0057323adfef5eaaea8c",
+      "systemPromptHash": "099565bea8a92086aa617100ae885e0e6d97fe4b9580239df81fd2df21b34ebd",
+      "standalonePromptHash": "9d0d7ba6a822de69f51c58ff43951f9f5f7a2082fe02c70a6d305e80a0f75c62",
+      "standaloneLength": 3104,
+      "allowLifeDomains": true,
+      "allowFiveYearTrend": true,
+      "classicIds": [
+        "bazi-c-10",
+        "bazi-c-5"
+      ],
+      "fullBookIds": [
+        "ditiansui",
+        "ditiansui",
+        "qiongtongbaojian",
+        "sanmingtonghui",
+        "sanmingtonghui"
+      ],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic_prashna::classical_no_dasha",
+      "skillId": "vedic-prashna",
+      "scenario": "prashna_classical_no_dasha",
+      "chartHash": "492975a86146661f78b70fc0bf440863490ae6e3be10c090ff1bb3a966a69686",
+      "systemPromptHash": "6daa6554e3bac5a91a3f25fb9f645cb7f7f3eb1322b8355081430e34a15834e8",
+      "standalonePromptHash": "b2f7e0a862786156bd58b11978be0e4c9fa970808c0d206d54009bba021ac873",
+      "standaloneLength": 1075,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [
+        "vedic-c-2"
+      ],
+      "fullBookIds": [],
+      "projectRuleIds": []
+    },
+    {
+      "key": "vedic_prashna::kp249_42_no_dasha",
+      "skillId": "vedic-prashna",
+      "scenario": "prashna_kp249_42_no_dasha",
+      "chartHash": "afbee95b496ab9b0a8029d8d70d97f01b6cd30fd5b034babba7587497615a3a8",
+      "systemPromptHash": "e00b667a9b83d48cc98f23f085a88b295f15816eca6b8ef2260fdf635f42e637",
+      "standalonePromptHash": "518fbc99a85a4e8d34f3321ced5a810f081a36cc5204fcfb3261ea6c3540ca20",
+      "standaloneLength": 1703,
+      "allowLifeDomains": false,
+      "allowFiveYearTrend": false,
+      "classicIds": [],
+      "fullBookIds": [],
+      "projectRuleIds": [
+        "v4-vedic-kp249-1"
+      ]
+    }
+  ]
+}

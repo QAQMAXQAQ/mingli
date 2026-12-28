@@ -1,0 +1,38 @@
+{
+  "stage": "S3",
+  "baseCommit": "281f667f236b0da1c60c098817d77d323aca7419",
+  "recordedAt": "2026-12-25T12:08:00+08:00",
+  "delivered": ["U04", "U05", "U06", "U08", "U09"],
+  "preservedConstraints": [
+    "All mandatory phrasing (严格以/严格基于/严禁/不得/必须/不篡改盘面/不编造) preserved",
+    "All truncation limits (.slice(0,1200)/(3500)/(320)/(4000)/(12000)) preserved",
+    "U07 per-system strict classic isolation preserved",
+    "Paper/Obsidian themes, zh-CN/zh-TW script switch, 4-tier V2 font sizes, sticky .report-dock, and all AI capabilities preserved",
+    "Legacy settings and history remain backward compatible without data loss"
+  ],
+  "deferredAcceptanceItems": [
+    {
+      "id": "S1-RET-01",
+      "stage": "S1",
+      "title": "清空 URL 再换域名时旧密钥残留",
+      "status": "deferred_to_final_acceptance"
+    },
+    {
+      "id": "S1-RET-02",
+      "stage": "S1",
+      "title": "雷诺曼 AI 失败重试重抽",
+      "status": "deferred_to_final_acceptance"
+    },
+    {
+      "id": "S1-RET-03",
+      "stage": "S1",
+      "title": "首次请求返回抢回报告",
+      "status": "deferred_to_final_acceptance"
+    }
+  ],
+  "unverifiedItems": [
+    "真实外部大模型对 U04/U05/U06/U09 指令的实际排版与遵循度（本轮仅模拟接口离线验证）",
+    "Android 真机上全屏编辑区、软键盘弹出、四档字号与 320-430px 窄屏目测体验",
+    "S2 中标注的 28 个模块独立第三方权威算法样本对照"
+  ]
+}

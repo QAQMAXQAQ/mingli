@@ -1,0 +1,181 @@
+{
+  "version": "5.0.0",
+  "stages_completed": ["S0", "S1"],
+  "stages_not_started": ["S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"],
+  "generated_at": "2026-12-28T17:30:00+08:00",
+  "baseline": {
+    "source_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+    "source_commit_short": "e3afc4e",
+    "source_directory": "mobile-v4 (read-only via git archive)",
+    "target_directory": "web-v5",
+    "frozen_manifest_file": "tests/baseline/v5_s0_frozen_manifest.json",
+    "module_inventory_file": "tests/baseline/v5_s0_module_inventory.json",
+    "copied_tracked_files": 262,
+    "excluded_files": 55,
+    "excluded_categories": [
+      "mobile-v4/android/** (53 files)",
+      "mobile-v4/capacitor.config.ts",
+      "mobile-v4/package-lock.json (regenerated independently without @capacitor/*)",
+      "all untracked caches, node_modules, dist, playwright reports, and tests/reports"
+    ]
+  },
+  "scope_compliance": {
+    "write_boundary": "Strictly limited to web-v5/ only",
+    "mobile_v4_untouched": true,
+    "other_directories_untouched": true,
+    "committed_or_pushed": false,
+    "real_paid_api_called": false,
+    "no_android_or_capacitor_dependencies": true,
+    "no_s2_clarification_or_s3_fake_recommendation": true,
+    "no_account_payment_vip_or_platform_quota_ui": true,
+    "storage_namespace": "shushu_v5_* (strictly isolated from shushu_v4_*)",
+    "ports": {
+      "dev": 5175,
+      "preview": 4175,
+      "playwright_e2e": 4190
+    }
+  },
+  "s0_deliverables": {
+    "independent_web_package": "shushu-pocket-web-v5@5.0.0 (React 18 + TypeScript + Vite 6, pure web backHandler without @capacitor/*)",
+    "module_inventory_41": {
+      "total_modules": 41,
+      "evidence_tier_breakdown": {
+        "independent_external_benchmark": 16,
+        "rule_check": 23,
+        "visual_mock": 2,
+        "pending_verification": 0
+      },
+      "kp249_verified": true,
+      "six_rare_shushu_knowledge_verified": true,
+      "classics_licensing_documented": "21 public-domain full-text books (1,393,933 chars) + CC BY-SA caveat for modern punctuated transcriptions + zero AGPL code copied"
+    },
+    "prompt_matrix_174_parity": {
+      "test_id": "V5-S0-02",
+      "total_generated_prompts": 174,
+      "breakdown": "41 modules x 4 scenarios (short / general / legacy_forced / empty_chart = 164) + 8 Bazi luck-range boundary cases + 2 Vedic Prashna modes (Classical Tajika vs KP #42)",
+      "duplicate_h2_headings": 0,
+      "natal_3_item_leak_count": 0,
+      "kp249_classic_fabrication_count": 0,
+      "status": "PASS"
+    }
+  },
+  "s1_deliverables": {
+    "ui_files_created": [
+      "src/registry/moduleMetadataV5.ts",
+      "src/components/v5/GuideHomeView.tsx",
+      "src/components/v5/GuideExploreView.tsx",
+      "src/components/v5/GuideArchiveView.tsx",
+      "src/components/v5/GuideMeView.tsx"
+    ],
+    "ui_files_updated": [
+      "src/App.tsx",
+      "src/types.ts",
+      "src/storage.ts",
+      "src/utils/backHandler.ts",
+      "src/utils/i18nScript.ts",
+      "src/components/SettingsExtraGroups.tsx",
+      "src/screens/SettingsModal.tsx",
+      "src/screens/CastScreen.tsx",
+      "src/screens/ChartFormScreen.tsx",
+      "src/screens/CrossSystemScreen.tsx",
+      "src/screens/KanxiangScreen.tsx",
+      "src/screens/NewSystemsScreen.tsx",
+      "src/screens/QiuqianScreen.tsx",
+      "src/screens/TarotScreen.tsx",
+      "src/screens/VedicPrashnaScreen.tsx"
+    ],
+    "guide_home_features": [
+      "Neo-Chinese aesthetic preserving Paper (宣纸浅色) and Obsidian (曜石深色) themes plus zh-CN/zh-TW toggle",
+      "Hero prompt '今天想了解什么？' with persistent local question draft (shushu_v5_question_draft)",
+      "6 question categories: 感情关系 / 事业发展 / 眼前事件 / 了解自己 / 人际相处 / 日期选择",
+      "4 common shortcuts: 八字命理 / 关系合盘（宿曜） / 六爻占卜 / 塔罗牌阵 (carrying draft question into selected module)",
+      "Continue Last Exploration: honest empty state when history is empty; one-tap resume for real saved reports"
+    ],
+    "four_tab_navigation": {
+      "tabs": ["首页", "探索", "档案", "我的"],
+      "mobile_layout": "Fixed bottom tab bar with safe-area padding (<768px)",
+      "desktop_layout": "Single responsive top tab bar (>=768px)"
+    },
+    "explore_features": [
+      "All 41 modules browsable by purpose group + keyword search + favorites",
+      "Each card displays purpose, required inputs, scope/limits, and expandable time range / knowledge source / evidence tier / known gaps",
+      "Draft carry-over banner explicitly informs user of manual selection (no simulated smart recommendation)",
+      "Quick access to 古籍藏书阁 (21 books), 冷门术数专区, and 多盘联动合参"
+    ],
+    "archive_and_me_features": [
+      "Archive integrates real local history (with two-step delete confirm and full report restore), birth profiles, and favorited skills",
+      "Me integrates all 6 settings groups; font-size control remains strictly inside '外观显示' submenu (V3-FONT-04 verified)",
+      "Pro Mode one-tap direct entry & one-tap switch back, persisted in shushu_v5_app_mode"
+    ]
+  },
+  "verification_gates": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "exit_code": 0,
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "exit_code": 0,
+      "status": "PASS",
+      "total": 62,
+      "passed": 62,
+      "failed": 0,
+      "skipped": 0,
+      "duration_ms": 2068.05,
+      "v5_added_tests": [
+        "V5-ISO-01 (pure-Web v5.0.0 package, zero Capacitor/Android, isolated ports and shushu_v5_* storage leaving shushu_v4_* untouched)",
+        "V5-S0-01 (frozen e3afc4e manifest + 41-module V5 metadata inventory 1:1 alignment)",
+        "V5-S0-02 (full 174 prompt scenario parity matrix)",
+        "V5-S1-01 (mode memory, question draft persistence/clear, favorites, sanitized v5 backup)"
+      ]
+    },
+    "production_build": {
+      "command": "npm run build",
+      "exit_code": 0,
+      "status": "PASS",
+      "duration_s": 4.68,
+      "key_chunks_kb": {
+        "index_entry_js": 1321.75,
+        "index_css": 56.58,
+        "calendar_vendor_js": 837.42,
+        "ReportChatScreen_js": 363.39,
+        "react_vendor_js": 134.66,
+        "llmClient_js": 102.49,
+        "knowledgeIndex_js": 88.87,
+        "NewSystemsScreen_js": 63.54,
+        "numerologyEngine_js": 52.02,
+        "ui_icons_js": 32.89,
+        "ClassicsLibraryScreen_js": 28.44,
+        "SettingsModal_js": 22.60
+      },
+      "build_warnings": [
+        "index-Cmnn1MXS.js (1,321.75 kB) and calendar-vendor-OLNUyGfJ.js (837.42 kB) exceed Vite's default 500 kB chunk warning threshold"
+      ]
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e (with proxy env vars cleared)",
+      "exit_code": 0,
+      "status": "PASS",
+      "total": 19,
+      "passed": 19,
+      "failed": 0,
+      "duration_s": 19.8,
+      "v5_s1_specs": [
+        "V5-S1-E2E-01: 320/390/430/1280 widths zero horizontal overflow across all 4 Guide tabs and Pro Mode + zero login/payment/quota entries",
+        "V5-S1-E2E-02: Question draft persistence across reload, Explore manual-selection banner (no fake recommendation), pre-fill into Liuyao offline cast + prompt preview, Continue Last Exploration resume",
+        "V5-S1-E2E-03: 41 modules with purpose/requiredInputs/scope metadata in Explore, favorites synced to Archive, font-size strictly inside Me -> Appearance submenu",
+        "V5-S1-E2E-04: Pro Mode direct entry & persistence across reload, offline Bazi cast in Pro Mode, switch back to Guide Mode persisted, strict shushu_v4_* isolation"
+      ],
+      "inherited_pro_mode_specs_passed": 15
+    }
+  },
+  "known_gaps_and_unverified_scope": [
+    "S2 (最多两轮问题澄清与结构化) 与 S3 (41 术数本地规则智能推荐) 尚未进入开发，S1 明确采用手动选术数并提示用户，不模拟智能推荐。",
+    "继承自 V4.1.2 的已知边缘问题仍如实保留记录（本轮按 S0 冻结基线未改动底层算法与引擎）：(1) parseStrictYear 暂未拦截非整数浮点年份脏数据；(2) Classical Prashna 流派规范行仍提及 KP 1–249；(3) 离线外部追问生成器对普通占卜含否定式大运流年约束措辞。",
+    "无开源授权版《KP Reader》全文、《牙牌神数》125 签原诗、《声音唱和图》古音全表与《禽星易见》电子底本，相关模块已在探索页与报告中诚实标缺。",
+    "未调用真实外部付费大模型 API，也未在真实 iOS Safari / Android Chrome 真机浏览器中做触控软键盘与剪贴板实测（仅完成桌面 headless Chromium/Edge 多宽度 320/390/430/1280 E2E 验证）。",
+    "主入口 chunk (1,321.75 kB) 与历法库 chunk (837.42 kB) 体积偏大，后续迭代可进一步按需拆分优化首屏加载。"
+  ]
+}

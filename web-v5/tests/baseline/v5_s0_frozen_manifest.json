@@ -1,0 +1,1393 @@
+{
+  "source_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+  "source_dir": "mobile-v4",
+  "target_dir": "web-v5",
+  "copied_file_count": 262,
+  "excluded_file_count": 55,
+  "excluded_files": [
+    "android/.gitignore",
+    "android/app/.gitignore",
+    "android/app/build.gradle",
+    "android/app/capacitor.build.gradle",
+    "android/app/proguard-rules.pro",
+    "android/app/src/androidTest/java/com/getcapacitor/myapp/ExampleInstrumentedTest.java",
+    "android/app/src/main/AndroidManifest.xml",
+    "android/app/src/main/java/com/shushu/pocket/v4/MainActivity.java",
+    "android/app/src/main/res/drawable-land-hdpi/splash.png",
+    "android/app/src/main/res/drawable-land-mdpi/splash.png",
+    "android/app/src/main/res/drawable-land-xhdpi/splash.png",
+    "android/app/src/main/res/drawable-land-xxhdpi/splash.png",
+    "android/app/src/main/res/drawable-land-xxxhdpi/splash.png",
+    "android/app/src/main/res/drawable-port-hdpi/splash.png",
+    "android/app/src/main/res/drawable-port-mdpi/splash.png",
+    "android/app/src/main/res/drawable-port-xhdpi/splash.png",
+    "android/app/src/main/res/drawable-port-xxhdpi/splash.png",
+    "android/app/src/main/res/drawable-port-xxxhdpi/splash.png",
+    "android/app/src/main/res/drawable-v24/ic_launcher_foreground.xml",
+    "android/app/src/main/res/drawable/ic_launcher_background.xml",
+    "android/app/src/main/res/drawable/splash.png",
+    "android/app/src/main/res/layout/activity_main.xml",
+    "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+    "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+    "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-hdpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+    "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-mdpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+    "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-xhdpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+    "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+    "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+    "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+    "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+    "android/app/src/main/res/values/ic_launcher_background.xml",
+    "android/app/src/main/res/values/strings.xml",
+    "android/app/src/main/res/values/styles.xml",
+    "android/app/src/main/res/xml/file_paths.xml",
+    "android/app/src/test/java/com/getcapacitor/myapp/ExampleUnitTest.java",
+    "android/build.gradle",
+    "android/capacitor.settings.gradle",
+    "android/gradle.properties",
+    "android/gradle/wrapper/gradle-wrapper.jar",
+    "android/gradle/wrapper/gradle-wrapper.properties",
+    "android/gradlew",
+    "android/gradlew.bat",
+    "android/settings.gradle",
+    "android/variables.gradle",
+    "capacitor.config.ts",
+    "package-lock.json"
+  ],
+  "pre_existing_repo_uncommitted_snapshot": [
+    " D metaphysics_apk_mvp_blueprint.md",
+    " D metaphysics_apk_mvp_blueprint1.md",
+    " D metaphysics_apk_mvp_blueprint_1.md",
+    " D metaphysics_apk_mvp_blueprint_3.md",
+    " D metaphysics_apk_mvp_blueprint_5.md",
+    " D metaphysics_apk_mvp_blueprint_6.1.md",
+    " D metaphysics_apk_mvp_blueprint_6.md",
+    " M mobile-v2/tsconfig.tsbuildinfo",
+    "?? \"AI\\346\\234\\257\\346\\225\\260\\345\\257\\274\\346\\270\\270\\344\\272\\247\\345\\223\\201\\345\\256\\232\\344\\275\\215.md\"",
+    "?? app/",
+    "?? docs/",
+    "?? mobile-v2/dist/",
+    "?? mobile-v2/node_modules/",
+    "?? mobile-v2/tests/.compiled/",
+    "?? mobile-v4/tests/reports/"
+  ],
+  "copied_files": [
+    {
+      "path": ".gitignore",
+      "bytes": 464,
+      "sha256": "c2dd4875951a245b5e7e424c960396929e0ffb38305171e680806243fab054a7"
+    },
+    {
+      "path": "README.md",
+      "bytes": 6662,
+      "sha256": "340e5bbf311ee63e7244c942c55d3917b704cf0647c7f2ef143868d37972e52b"
+    },
+    {
+      "path": "index.html",
+      "bytes": 506,
+      "sha256": "54c6099f1e7e1642ac81260e760d299fd6ea8f927996ea81d84098b851e3238c"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1172,
+      "sha256": "cc7ad3350b0cca5ec4e8518fe8d1db001596f509ee28e75edf4381f587a9098d"
+    },
+    {
+      "path": "playwright.config.ts",
+      "bytes": 1247,
+      "sha256": "1c152b5274f973c1ccc23a3d93887baa8dbdf523554cc4d0c59d4b24193041b3"
+    },
+    {
+      "path": "postcss.config.js",
+      "bytes": 87,
+      "sha256": "98e8d8a143f16216f4b50a2520024f6254987049b2e199026742a96e16ba411e"
+    },
+    {
+      "path": "public/books/bingjian.json",
+      "bytes": 18973,
+      "sha256": "9d9a0b13f83e3a7adccd7725c3f770030fc8db3614b4c43c3f80e49b75ed002f"
+    },
+    {
+      "path": "public/books/catalog.json",
+      "bytes": 6372,
+      "sha256": "011751d0012302c12aa3abb6ff7abb32db28d9676f7235bc9b98cc537c10bc23"
+    },
+    {
+      "path": "public/books/daliurenzhinan.json",
+      "bytes": 74160,
+      "sha256": "999fb01e99e5c473a3e72add063569d8dc0f60bf3bccf17821c7f04e82a0895b"
+    },
+    {
+      "path": "public/books/ditiansui.json",
+      "bytes": 43451,
+      "sha256": "6458bcb09be06d62312263baa66cf8b501e6e8a2fe9a536240a96390e956b10d"
+    },
+    {
+      "path": "public/books/guolaoxingzong.json",
+      "bytes": 587736,
+      "sha256": "9342786b3d3195217589e7dbb98eefd25ba35debd6798671ed9d090ce71c2a3f"
+    },
+    {
+      "path": "public/books/heluolishu.json",
+      "bytes": 644352,
+      "sha256": "a5f171dd94982df547063c751be8e21f60819c80fa2081bc204e1092d187fd87"
+    },
+    {
+      "path": "public/books/lingqijing.json",
+      "bytes": 38843,
+      "sha256": "475b0d04d754b36b084edbf8e31a0b0753aca30303f074d3ece7e7aeaa465656"
+    },
+    {
+      "path": "public/books/meihuayishu.json",
+      "bytes": 116911,
+      "sha256": "5cd8cead030c63716bb3b3ad77ac8fc4776b4bb260a80cbf3ab4ddea0808bd92"
+    },
+    {
+      "path": "public/books/qimentongzong.json",
+      "bytes": 142922,
+      "sha256": "3e5a607273721e74e18b60c50b037f5b9f95592ee2fbcd80d6d61c09231c1de1"
+    },
+    {
+      "path": "public/books/qiongtongbaojian.json",
+      "bytes": 101697,
+      "sha256": "bb4b343647ed37afd891895294a0275a4f5978f3f82bd7c24f325e3f55ae477c"
+    },
+    {
+      "path": "public/books/sanmingtonghui.json",
+      "bytes": 609848,
+      "sha256": "818cd92998a0499755f4de61dd79a8fa8af567811f1c57eb23077d06b4f30945"
+    },
+    {
+      "path": "public/books/shenfengtongkao.json",
+      "bytes": 459679,
+      "sha256": "7cc8e9caa49315968199b8f2dea26ae76b10d0dcd9fd669114fc353a14108913"
+    },
+    {
+      "path": "public/books/taiyijinjing.json",
+      "bytes": 96529,
+      "sha256": "7aa64f7eb2eac1497ab3caa0cac3578cbf4883e980c1273987aa68711526d929"
+    },
+    {
+      "path": "public/books/xiejibianfang.json",
+      "bytes": 108341,
+      "sha256": "a682d20c3f601b75aaa89c7b40e9545a4f87e797f5e2465cc7e7ef116b472495"
+    },
+    {
+      "path": "public/books/xiuyaojing.json",
+      "bytes": 60380,
+      "sha256": "8b2b18754a0f5bebed9de59f36a7bb20f7d8f1012708683a204375b73513e5fa"
+    },
+    {
+      "path": "public/books/yanbodiaosou.json",
+      "bytes": 5860,
+      "sha256": "dddb0f45c767dbc47d72d3891062f91af0dfa682dbb4dcab5aa078ec40c11aca"
+    },
+    {
+      "path": "public/books/yuanhaiziping.json",
+      "bytes": 178500,
+      "sha256": "119c022ee0830648fb19545e1d6cd2cd38832ffd4d8537891aae7c0757e89d60"
+    },
+    {
+      "path": "public/books/yuxiaji.json",
+      "bytes": 180813,
+      "sha256": "0ff3fabd4c1dd97824e9492af362943f0444cc3dc255776d02513936d21c2f56"
+    },
+    {
+      "path": "public/books/zangshu.json",
+      "bytes": 79502,
+      "sha256": "4b21978ee695e85cc7fe77bd65fa73750518d6ee4c948d096ca3bae8b1f41c1c"
+    },
+    {
+      "path": "public/books/zengshanbuyi.json",
+      "bytes": 89835,
+      "sha256": "775d175230975ab7a1bfae1c2e45915d97b65c302ca5e7c7b4b1f72cb793bebe"
+    },
+    {
+      "path": "public/books/zhouyi.json",
+      "bytes": 137781,
+      "sha256": "dd07f22d4d3c59f668b0810354644ba3d91328d7b34f05152891a1f637452e37"
+    },
+    {
+      "path": "public/books/ziweiquanshu.json",
+      "bytes": 211243,
+      "sha256": "99f6eecc1cf6b30ca419dd61ad231408bcf533de9647a72fd34930c113ba11c9"
+    },
+    {
+      "path": "public/classics/classics_db.json",
+      "bytes": 256663,
+      "sha256": "e952c55fa84d233e9df4d5cb3f73964095b0f671b883c52377f4d56bba58d88a"
+    },
+    {
+      "path": "public/skills/bazi-ziwei.md",
+      "bytes": 11243,
+      "sha256": "16c18d366b6f721cced17bcbd0fb84396f1c5471bafb809a87c2643cf775609b"
+    },
+    {
+      "path": "public/skills/bazi.md",
+      "bytes": 12320,
+      "sha256": "d8d17fd19d7057d1b289a0562e09f9b69e0638e6480f930b59961c879e3c9c44"
+    },
+    {
+      "path": "public/skills/dayan-yijing.md",
+      "bytes": 3575,
+      "sha256": "6f82fd02fb07fa64205ce6dadb2793a890bc2c0c422e0275552b07b0b3ec5042"
+    },
+    {
+      "path": "public/skills/kanxiang-face.md",
+      "bytes": 10967,
+      "sha256": "21df8a3f111bb51f90e991e396e189d37d73a1131da21b756db82dbfaff6e0f8"
+    },
+    {
+      "path": "public/skills/kanxiang-guxiang.md",
+      "bytes": 8950,
+      "sha256": "1c02bfdfe2dbeb11bb33e9774c293f1e8ab28fc63d19338cf02e38b33c723269"
+    },
+    {
+      "path": "public/skills/kanxiang-palm.md",
+      "bytes": 7847,
+      "sha256": "4d5036d35d664c1d86d977df3068aaff53d75b80e04924f9c4f8808774d30911"
+    },
+    {
+      "path": "public/skills/kanxiang-tixiang.md",
+      "bytes": 12429,
+      "sha256": "2139b06864e7c4c367dcf0fd27428a065ef8e047905dd0b7cf97a213b4da1295"
+    },
+    {
+      "path": "public/skills/knowledge_index.json",
+      "bytes": 599038,
+      "sha256": "29c48bdd54cc34da10bc93c0ba814a2ef46697a8feb07864528f2a167cf3c6fc"
+    },
+    {
+      "path": "public/skills/lianshan-yi.md",
+      "bytes": 5272,
+      "sha256": "64ad3848eb0ed9d23425ac25b42efe9b30e239e3e23fcbb25d7dcd3ed9577862"
+    },
+    {
+      "path": "public/skills/liuren-skill.md",
+      "bytes": 2574,
+      "sha256": "6364f11ec146be8b93cbdd4b7c761d9946cc8b95e08f03e5fe3a8965c6a019a8"
+    },
+    {
+      "path": "public/skills/liuyao-divination.md",
+      "bytes": 41395,
+      "sha256": "ac69264288ad6aabf06a0db9326495b8f7898dd2bfa2e6068986672cf8997390"
+    },
+    {
+      "path": "public/skills/meihua-yishu.md",
+      "bytes": 18350,
+      "sha256": "a19ac7c38ff8ff28219d899432f24865e9e88ff8d872a09300a4acbacd61128e"
+    },
+    {
+      "path": "public/skills/mingyu.md",
+      "bytes": 7746,
+      "sha256": "2b876a445cd17424e33e8d42d266a2715241a268c5df1ef43600de28bbd5ce33"
+    },
+    {
+      "path": "public/skills/qimen-forecast.md",
+      "bytes": 8019,
+      "sha256": "d8c1403bc14bfacdcca613fb1006bc683494e738f17181dd7c9de1d625d44bb4"
+    },
+    {
+      "path": "public/skills/taiyi-skill.md",
+      "bytes": 2535,
+      "sha256": "83b49a74236e28d7e655ccb9a894101b75235529852eac097036b63837e7ecfc"
+    },
+    {
+      "path": "public/skills/tarot.md",
+      "bytes": 9412,
+      "sha256": "2e03282a4c48ea145cb49fcf5aa132381a48ea759668c20547bf5a39f74891a5"
+    },
+    {
+      "path": "public/skills/tenpai-kanxiang.md",
+      "bytes": 18419,
+      "sha256": "d86dc744b4dc8b5c23aa4627982ae33e2e334df41d61b35bee9068908446e629"
+    },
+    {
+      "path": "public/skills/vedic-calculator.md",
+      "bytes": 23435,
+      "sha256": "a549a305a01d0392375879d3b2f492191462bbf01daa8917326f3c67a3b5b1c4"
+    },
+    {
+      "path": "public/skills/vedic-career.md",
+      "bytes": 20876,
+      "sha256": "fe4e292fba4a676db9b631f535c5927a50c8ea09f3196ab143b1cb47a0076616"
+    },
+    {
+      "path": "public/skills/vedic-core.md",
+      "bytes": 40862,
+      "sha256": "f5165542eaa6f33601cf86786951b9496e4e3c825ffcede04811ba280d6c413f"
+    },
+    {
+      "path": "public/skills/vedic-love.md",
+      "bytes": 17372,
+      "sha256": "0998e8aa4b290811adeff6f1c098d25fdd2b0146fcc28a2289e687b327371296"
+    },
+    {
+      "path": "public/skills/vedic-prashna.md",
+      "bytes": 19688,
+      "sha256": "e1f16da1cf6250d693f817b83f88b0858212d52e2867a4435e5f9ca30f51c121"
+    },
+    {
+      "path": "public/skills/vedic-reader.md",
+      "bytes": 37890,
+      "sha256": "6fc363dfe2b1165ecdc35ce0175ff5625a034806580c9a8e26e01fc7fcd662fe"
+    },
+    {
+      "path": "public/skills/vedic-rectifier.md",
+      "bytes": 41487,
+      "sha256": "417fc68d588e3fc7a0deb972bad26860a6d15a26586cd125eb22b67703a8e226"
+    },
+    {
+      "path": "public/skills/vedic-synastry.md",
+      "bytes": 19583,
+      "sha256": "ab09605a49c2001a721949c5774642ec19ae99007c70e1377333bb5e5fb1bb5f"
+    },
+    {
+      "path": "public/skills/xiaoliuren-divination.md",
+      "bytes": 17325,
+      "sha256": "84a72be24d6e045595060929d2aeb16346f3608d193f62c9f4d87028556d4766"
+    },
+    {
+      "path": "public/skills/ziwei.md",
+      "bytes": 65667,
+      "sha256": "7eee0e4710570bdde73dca22463c9c45f1fbbcb39b4edf21c2fc589741217180"
+    },
+    {
+      "path": "public/tarot/cups-01.webp",
+      "bytes": 14240,
+      "sha256": "3976275f309447fb6e2281352d595ffd6ffe65dc17cf54762780e76c15d380bc"
+    },
+    {
+      "path": "public/tarot/cups-02.webp",
+      "bytes": 15942,
+      "sha256": "dabb0e3d49af380968cc6f943a0fbbad92d3651fe4a972b45b6899b138c114d9"
+    },
+    {
+      "path": "public/tarot/cups-03.webp",
+      "bytes": 22318,
+      "sha256": "0b03bffc19e9ec93234fe4363063b9acabefaded36431bb512885f602015c263"
+    },
+    {
+      "path": "public/tarot/cups-04.webp",
+      "bytes": 21708,
+      "sha256": "20774a9a3d284403f58bb61d9d9deae0209fb0db735430a1f7fc54a46dc382d8"
+    },
+    {
+      "path": "public/tarot/cups-05.webp",
+      "bytes": 15928,
+      "sha256": "55387cf5889b32ca044d42dba9ff1508e54ff0b06e89a5e8d0cbbbc84864ff6f"
+    },
+    {
+      "path": "public/tarot/cups-06.webp",
+      "bytes": 23782,
+      "sha256": "84e2cfb5fcfc71ffa04ec86d4f829bbe5787061209343c914e6db3dd6b580c67"
+    },
+    {
+      "path": "public/tarot/cups-07.webp",
+      "bytes": 17268,
+      "sha256": "5bd586c8684b6363c3c3017fee75071fec99a055b917ee7227a6f144469ad0d7"
+    },
+    {
+      "path": "public/tarot/cups-08.webp",
+      "bytes": 18652,
+      "sha256": "d7a8fba38334ea31d530712745fd36f876bbcc2559d5f849713b9615583abd74"
+    },
+    {
+      "path": "public/tarot/cups-09.webp",
+      "bytes": 14698,
+      "sha256": "1d01bb4cdd8e22d82893f3814e79c15611d83f2785b2761e34f2b4ef5085b910"
+    },
+    {
+      "path": "public/tarot/cups-10.webp",
+      "bytes": 19292,
+      "sha256": "3363f913fc604b71bc37f9072e337a6d09c2bc719d78c0c4907dae1d25ff49f4"
+    },
+    {
+      "path": "public/tarot/cups-11.webp",
+      "bytes": 15350,
+      "sha256": "86ed0a94863b2659b3cd4e1d7763b39460bc663bfbec2c00984223d3b7788b3e"
+    },
+    {
+      "path": "public/tarot/cups-12.webp",
+      "bytes": 15936,
+      "sha256": "4fcf207d697bbf22aae8fe5c737ca5618f9f2c50651f34d2d47859acc2bf5868"
+    },
+    {
+      "path": "public/tarot/cups-13.webp",
+      "bytes": 17160,
+      "sha256": "484eff4227bc16d0c25d455748a1bef892862ccf46112b84d995c7308b3715f2"
+    },
+    {
+      "path": "public/tarot/cups-14.webp",
+      "bytes": 23440,
+      "sha256": "38397f3f17b7269319f8928fd3e89719027ba0f6bb8aeea69ef1c0fa2feca7cd"
+    },
+    {
+      "path": "public/tarot/major-00.webp",
+      "bytes": 12046,
+      "sha256": "626a21781603153c0802fb2ce14c49db3b29e459d4bb6f9c7c8ee0082423f919"
+    },
+    {
+      "path": "public/tarot/major-01.webp",
+      "bytes": 14922,
+      "sha256": "e20109f5ac1e01889e926939c4c1174162dd7d5e6edc643090929c6061787886"
+    },
+    {
+      "path": "public/tarot/major-02.webp",
+      "bytes": 17286,
+      "sha256": "de839e25c9c4d00a533b740dedf91c080a8aa067bc14c3dcd48b3dcf4b06b9f8"
+    },
+    {
+      "path": "public/tarot/major-03.webp",
+      "bytes": 25474,
+      "sha256": "c5aa61e25a94176fde8067fb9e55f4f92a70bf88fcb46b89f30de69e891a35c9"
+    },
+    {
+      "path": "public/tarot/major-04.webp",
+      "bytes": 20724,
+      "sha256": "74e812696cbcaecd6fd7086ae87a2b789dfa57b4290946862ed5e68570edd9de"
+    },
+    {
+      "path": "public/tarot/major-05.webp",
+      "bytes": 18340,
+      "sha256": "ba9309caddb9d9d229e191180895d85a89858e7732b5421d4e9be0d4daace4ce"
+    },
+    {
+      "path": "public/tarot/major-06.webp",
+      "bytes": 19130,
+      "sha256": "29aefc6786d0cc0dfba2dde97e290c0911b97758f160a14144a54167173cff25"
+    },
+    {
+      "path": "public/tarot/major-07.webp",
+      "bytes": 15616,
+      "sha256": "858b52f332694c972e1e6fffafc45662aa08055452018c2451bf1155938ed0fb"
+    },
+    {
+      "path": "public/tarot/major-08.webp",
+      "bytes": 15210,
+      "sha256": "64337a96eb25df65bfa0ec307919f1b3ca7b5b470e7ee8973cb3e08239b8e14e"
+    },
+    {
+      "path": "public/tarot/major-09.webp",
+      "bytes": 13020,
+      "sha256": "e95fc0d744d25017df3229898f04fce3bd67b53a8d514b8c675c5037212982cd"
+    },
+    {
+      "path": "public/tarot/major-10.webp",
+      "bytes": 15758,
+      "sha256": "3c5ef990680a8e89f81e134864586c1cb088bad6e84ce8e83a7092ba9830c9f6"
+    },
+    {
+      "path": "public/tarot/major-11.webp",
+      "bytes": 18546,
+      "sha256": "cd60a7c5c5303758a5a6c670f364381991cc6009beed476b6c198d3e993fba03"
+    },
+    {
+      "path": "public/tarot/major-12.webp",
+      "bytes": 12974,
+      "sha256": "5d6b097729a3b31890461f7310ebf1a1e8252a45683a8b6bee3f0601515f7812"
+    },
+    {
+      "path": "public/tarot/major-13.webp",
+      "bytes": 17334,
+      "sha256": "e84975d47b5aee69d231fc9b4c126a82c55a632410e7458bb392e173dd55b22f"
+    },
+    {
+      "path": "public/tarot/major-14.webp",
+      "bytes": 16326,
+      "sha256": "c770abaedecca9138105c17e3701575fd6b12462fe23d8e4a1238b8451249037"
+    },
+    {
+      "path": "public/tarot/major-15.webp",
+      "bytes": 15954,
+      "sha256": "ad41a309180f8ef274539180654c9936d6ec89fb870f2ab95c4ed94c2518ccfe"
+    },
+    {
+      "path": "public/tarot/major-16.webp",
+      "bytes": 15422,
+      "sha256": "40b9237af1e826e1edc28cc513cbb47d6969bd7ff45d4752afb1ce3fa94380be"
+    },
+    {
+      "path": "public/tarot/major-17.webp",
+      "bytes": 18706,
+      "sha256": "b2f49eae7e8b9aa9f1f279017765d1b7e2aa62ed4bc3d17d29b1fe78ddd2fc22"
+    },
+    {
+      "path": "public/tarot/major-18.webp",
+      "bytes": 16978,
+      "sha256": "0228785aaf6fda990f40bc3574b51bb8ea099d9e30000ae7a2b9fd4b864d0b53"
+    },
+    {
+      "path": "public/tarot/major-19.webp",
+      "bytes": 18328,
+      "sha256": "c0e2310af6c0976fd7fc36a5ab3f8643e533fd878df14098140dd6d829e59adb"
+    },
+    {
+      "path": "public/tarot/major-20.webp",
+      "bytes": 15258,
+      "sha256": "c8b942203da255ad30c384d3631a0755bd66214bc3d3e2334c1e502b7c9dc549"
+    },
+    {
+      "path": "public/tarot/major-21.webp",
+      "bytes": 23454,
+      "sha256": "1b3df3cdf4aa2c4e37169dc3f613a085340ec37cf737a7fe2d84b5618db5de09"
+    },
+    {
+      "path": "public/tarot/pentacles-01.webp",
+      "bytes": 23112,
+      "sha256": "e9d48e057ce5a24c12299da756f39481c1e2cb827fa238faac7f7f56525d0b0f"
+    },
+    {
+      "path": "public/tarot/pentacles-02.webp",
+      "bytes": 18892,
+      "sha256": "3e505ae24f6df21013545e293d913448686ce3880ce7837f71049ccb7de81a11"
+    },
+    {
+      "path": "public/tarot/pentacles-03.webp",
+      "bytes": 25206,
+      "sha256": "0af62990e823a5b6ed1ada69bfe75ba0d597d33ebda4b845696a19c74653e380"
+    },
+    {
+      "path": "public/tarot/pentacles-04.webp",
+      "bytes": 21914,
+      "sha256": "be63d6b13e2b035ee365bf8d2f83f9c00807a11a8417740f84994a78963290c3"
+    },
+    {
+      "path": "public/tarot/pentacles-05.webp",
+      "bytes": 25836,
+      "sha256": "75950d0a6d7cd40bbebddc7b4af4a5e2bf197a5d75571ae49f3ff6e46822be64"
+    },
+    {
+      "path": "public/tarot/pentacles-06.webp",
+      "bytes": 26662,
+      "sha256": "98e8e6e18606fbb9a8fe89bdd16acd9755bf0c4aef8a2c506f4ceeb2c2e931a9"
+    },
+    {
+      "path": "public/tarot/pentacles-07.webp",
+      "bytes": 27584,
+      "sha256": "0e1bd50ae7d2b7cac934461d67c49e9f65dd98a4dbf9354c56d6f08a0e60d277"
+    },
+    {
+      "path": "public/tarot/pentacles-08.webp",
+      "bytes": 22714,
+      "sha256": "9327e9230378fc045d6e965ef184a7b8d3a874ee03d5ddfa3482bdb34ccbd8ea"
+    },
+    {
+      "path": "public/tarot/pentacles-09.webp",
+      "bytes": 30352,
+      "sha256": "d4d789be95c17fc2666cdf4be15d9ca97ed6e55b7f3fbd1e304018cf2aebbb05"
+    },
+    {
+      "path": "public/tarot/pentacles-10.webp",
+      "bytes": 41042,
+      "sha256": "7b2f263344e9649966fd64af86d852642c46af6efbb16c01f206b9bf5f3aff45"
+    },
+    {
+      "path": "public/tarot/pentacles-11.webp",
+      "bytes": 16930,
+      "sha256": "e416e7f57df765e806f14002e8e5788a10e5a9324e5c71145b6174fb02f793f7"
+    },
+    {
+      "path": "public/tarot/pentacles-12.webp",
+      "bytes": 21872,
+      "sha256": "41d2d66cb8014eb9b6ac9b70e0f86cc38cb80535c3a80cb011c77cada6d71bdf"
+    },
+    {
+      "path": "public/tarot/pentacles-13.webp",
+      "bytes": 28978,
+      "sha256": "c123f6b7f6262d88230b31441d1cea26a9aebec7075b351063a826af50353df1"
+    },
+    {
+      "path": "public/tarot/pentacles-14.webp",
+      "bytes": 26796,
+      "sha256": "bb1502717ea364a44a874daa52d65260b80c9bf2ec9f9e7f5024a7e4dd0a60ce"
+    },
+    {
+      "path": "public/tarot/swords-01.webp",
+      "bytes": 11826,
+      "sha256": "3bd36eab6a66eee523118944693b43b6193481310b25ab1099586f3e10618e25"
+    },
+    {
+      "path": "public/tarot/swords-02.webp",
+      "bytes": 15676,
+      "sha256": "85682748bc5357b00c97ec50157b462ad7d6bbaf5279e448013dc3a6145866de"
+    },
+    {
+      "path": "public/tarot/swords-03.webp",
+      "bytes": 15968,
+      "sha256": "294ed532aa2b37b3ff44a6327666104bd99067302d227f4893c971332ddd23d0"
+    },
+    {
+      "path": "public/tarot/swords-04.webp",
+      "bytes": 14876,
+      "sha256": "6d0a726234a164a8449303c28d97fb93b02be7252211b4404310c0991b778c96"
+    },
+    {
+      "path": "public/tarot/swords-05.webp",
+      "bytes": 18120,
+      "sha256": "259babe15adac4f70e9ce780e5d766f260d265a9fe60168e3a322c1165bdac64"
+    },
+    {
+      "path": "public/tarot/swords-06.webp",
+      "bytes": 15030,
+      "sha256": "5e66127edb7c29eab391dbdcf08ae195e35dee19c3db7832ad4a176ed8c1b5e3"
+    },
+    {
+      "path": "public/tarot/swords-07.webp",
+      "bytes": 17456,
+      "sha256": "dd8c11511d3fc00c3675bc2766ad67e842484e1950b30990d3b2bfcb9f22bb19"
+    },
+    {
+      "path": "public/tarot/swords-08.webp",
+      "bytes": 17094,
+      "sha256": "7a951c817729bad04d28e1766573790b2979f45c69d8893ad22daab2d944841e"
+    },
+    {
+      "path": "public/tarot/swords-09.webp",
+      "bytes": 15276,
+      "sha256": "5978f923beed87804da22b6403fdad8835d7fc67eb83edf69a5a6a713aaefc68"
+    },
+    {
+      "path": "public/tarot/swords-10.webp",
+      "bytes": 16996,
+      "sha256": "34179e6af6ac93447f07c9db57af2f2fcf253b4f294c96d079974880a9e09f59"
+    },
+    {
+      "path": "public/tarot/swords-11.webp",
+      "bytes": 15138,
+      "sha256": "695ee931f66f53baeba831a7dc1d4648e667432e19787e5b21017f4ea68414e3"
+    },
+    {
+      "path": "public/tarot/swords-12.webp",
+      "bytes": 15258,
+      "sha256": "8da2c1642c3e146f353db26dd90eba77bfab4feb2bc241323c1513ca5aabb8ea"
+    },
+    {
+      "path": "public/tarot/swords-13.webp",
+      "bytes": 15536,
+      "sha256": "6385f02eefc1e3060e3daab72b00b294e5f00b14cb3ad370e874ff146e6b5232"
+    },
+    {
+      "path": "public/tarot/swords-14.webp",
+      "bytes": 14448,
+      "sha256": "cdca44f7cb276602a3f2a54063791f01e119b9c329ee5aae9074108554555eb4"
+    },
+    {
+      "path": "public/tarot/wands-01.webp",
+      "bytes": 13670,
+      "sha256": "a5f493e0576fea4710ffa8a0937cae30a03d622a84baf69a7e5633008672ae18"
+    },
+    {
+      "path": "public/tarot/wands-02.webp",
+      "bytes": 15184,
+      "sha256": "ab49fc1da73b0fb37ca310f2554f43598167ebd1556d27c21df3d279ca8dde8e"
+    },
+    {
+      "path": "public/tarot/wands-03.webp",
+      "bytes": 19112,
+      "sha256": "beddc9f301e5390d4b3eb2a8b5f472734970dddde12ad0b837ad855e0f27c934"
+    },
+    {
+      "path": "public/tarot/wands-04.webp",
+      "bytes": 24932,
+      "sha256": "7d43f2d6eae4703a973275dad90ffa301e0d6e1381dad93b992a0b4710238a52"
+    },
+    {
+      "path": "public/tarot/wands-05.webp",
+      "bytes": 21934,
+      "sha256": "ff7a7b34adc7b867454b0d6d7582b6cad259b88234f89d6541ba6bc670b2b38d"
+    },
+    {
+      "path": "public/tarot/wands-06.webp",
+      "bytes": 20320,
+      "sha256": "fb3aff1e5721586c369e9de8f9923bfa8ead62c1149e0378b2fa0d7bf78c965b"
+    },
+    {
+      "path": "public/tarot/wands-07.webp",
+      "bytes": 17026,
+      "sha256": "ebb71755ed2d0306274b679766eb87c5c9f3e7f96b980a6944147dc1f8d5098c"
+    },
+    {
+      "path": "public/tarot/wands-08.webp",
+      "bytes": 17028,
+      "sha256": "95adf0455d9e6ede71872b0aa715d0ad90bedc12979bd1497fcdce8c6fe6f1f5"
+    },
+    {
+      "path": "public/tarot/wands-09.webp",
+      "bytes": 21058,
+      "sha256": "aa3f8f23e9a6982847060841ec987d1629eacbd2256c8212488163582cdc42ef"
+    },
+    {
+      "path": "public/tarot/wands-10.webp",
+      "bytes": 17320,
+      "sha256": "2808a9a4d72f5404718428e40488c440feaedda4ed64774db540887e1dba7b18"
+    },
+    {
+      "path": "public/tarot/wands-11.webp",
+      "bytes": 15052,
+      "sha256": "0eae2bb88b13bc056bca8015438ffcb4aeb58262df76ebd201b5fca0b06e354b"
+    },
+    {
+      "path": "public/tarot/wands-12.webp",
+      "bytes": 16178,
+      "sha256": "edcf1fdfb137ce39bf03305c70854c4feb9b03c755be147d069b9076f2eb7576"
+    },
+    {
+      "path": "public/tarot/wands-13.webp",
+      "bytes": 21196,
+      "sha256": "a1f014ddd36e6c7ee5f797f8f40390865cba1451575b17d7e68f338420e2dce7"
+    },
+    {
+      "path": "public/tarot/wands-14.webp",
+      "bytes": 21336,
+      "sha256": "c8fd8f03425ff25a99ef4ce3c9cee38831b975c8b540be52c0bdf4f5280f9e40"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 38127,
+      "sha256": "119add83e18300028fc6a96dfcb79d75dd321e66f9f91c82b2b78271b6a4853f"
+    },
+    {
+      "path": "src/components/DailyTransitBar.tsx",
+      "bytes": 4886,
+      "sha256": "127657eaa9a5091656044de851bace2d8e88f94065924b0e7f48fdaa0bf077da"
+    },
+    {
+      "path": "src/components/DateTimeCityPicker.tsx",
+      "bytes": 10541,
+      "sha256": "fd1e7585bb2e810f379694dd1929a7a18a6b6e7ffa298d8a55e9a329533f8c30"
+    },
+    {
+      "path": "src/components/ExternalFollowupModal.tsx",
+      "bytes": 6012,
+      "sha256": "9c3efb952eca06dd081cdf5baf4deaba05b3238a1c6e77573b497e474826b326"
+    },
+    {
+      "path": "src/components/KnowledgeCitationSheet.tsx",
+      "bytes": 19900,
+      "sha256": "5b6898aa0b9b68cf59016b3b7f24f1fdbeabdfda7ffb7a0fb2ac507aa6051137"
+    },
+    {
+      "path": "src/components/PromptExportSheet.tsx",
+      "bytes": 30555,
+      "sha256": "24f5c8a7612b299e5ea42c795058e7b04d0e9ad121346a8b909eb24bfcb1aa1d"
+    },
+    {
+      "path": "src/components/PromptFullscreenEditor.tsx",
+      "bytes": 3938,
+      "sha256": "5bf953a208de3b22ba05107c3fc8b8d9ba78698be5f2e70ddffe7bd76837d08e"
+    },
+    {
+      "path": "src/components/PromptOptionsPanel.tsx",
+      "bytes": 14978,
+      "sha256": "5b8280d7fadb0c6e32eac47e218d2b03ccf77a2a4c604268835cdf6788fd224d"
+    },
+    {
+      "path": "src/components/ReaderToolsDrawer.tsx",
+      "bytes": 9330,
+      "sha256": "5476436efe51b4a84ee6ce8c3b128a18d4c969cb80d4da0e6046b75ad3c4bae5"
+    },
+    {
+      "path": "src/components/SettingsExtraGroups.tsx",
+      "bytes": 8503,
+      "sha256": "3d26db245186585329f329d8f2f927265facd48537300cf0dcce35ddda19bc2c"
+    },
+    {
+      "path": "src/components/SheetGrip.tsx",
+      "bytes": 2371,
+      "sha256": "e9394bb4def346331a5e79ed3ac825aeced923f9510c3bfd860a3cdcb5126840"
+    },
+    {
+      "path": "src/components/charts/AstroChartView.tsx",
+      "bytes": 19106,
+      "sha256": "1344c91111c1b4b537c5e848316d1e13c75229e9cee64a323c8416c4c775cf43"
+    },
+    {
+      "path": "src/components/charts/BaziChartView.tsx",
+      "bytes": 25694,
+      "sha256": "d4609ce1bd92c05c704c4f244cc82a8fe9e84a2be49ede56b247edf50492f06d"
+    },
+    {
+      "path": "src/components/charts/LiuyaoChartView.tsx",
+      "bytes": 2261,
+      "sha256": "46c19723cba0f6705d885899abdd9a8f9e9ae505b9e1a3560415f6d0b4c59096"
+    },
+    {
+      "path": "src/components/charts/NewSystemChartView.tsx",
+      "bytes": 25762,
+      "sha256": "77f557eba5d4c097a5684ed777d63acc6dd289d266374b71f04cc650d16ad65d"
+    },
+    {
+      "path": "src/components/charts/QimenGridView.tsx",
+      "bytes": 8710,
+      "sha256": "f5cfcc571e31f0f823b15302aec590f6e7a1af352733088f9c168f71d765c522"
+    },
+    {
+      "path": "src/components/charts/QizhengChartView.tsx",
+      "bytes": 8678,
+      "sha256": "e3741e0574cf49e3f1fbce52420f0b850ebd86547a2b34d4f0b4de54f0b280cb"
+    },
+    {
+      "path": "src/components/charts/VedicChartView.tsx",
+      "bytes": 11018,
+      "sha256": "a47313b2fb7fca8d0d7db7f5fa024001cd95708be1c91866ec331f2d6530983f"
+    },
+    {
+      "path": "src/components/charts/XiaochengtuGridView.tsx",
+      "bytes": 5066,
+      "sha256": "2ac2c8fd5ad730be9e995f0f293993d05802213eeff8a112d310e7b93ba2cfd0"
+    },
+    {
+      "path": "src/components/charts/ZiweiChartView.tsx",
+      "bytes": 14449,
+      "sha256": "75d603af2a9a1409fc7a40b0374702e59de2ff0770b13ee9b28c5086ef94f8b8"
+    },
+    {
+      "path": "src/data/cities.ts",
+      "bytes": 12000,
+      "sha256": "999d64d7b87b66919e82e795b1970d544900812f62db85400fd8b870be3e764b"
+    },
+    {
+      "path": "src/engines/astroEngine.ts",
+      "bytes": 12133,
+      "sha256": "bff6c1a0ab22686229c81d899d241b176cd500fe8052fffa43592def7b96318f"
+    },
+    {
+      "path": "src/engines/baziShensha.ts",
+      "bytes": 8043,
+      "sha256": "2469c51f560fce5dd42806e446856966c2c091a724f8006790f8f9bf634540ac"
+    },
+    {
+      "path": "src/engines/baziZiweiEngine.ts",
+      "bytes": 10422,
+      "sha256": "b4d909498aea30097cd15405efe3f67ea5cb596d2f33e322af289c99a5d92239"
+    },
+    {
+      "path": "src/engines/chinese/ceziEngine.ts",
+      "bytes": 9219,
+      "sha256": "f6ed0a2fa1d4ade5b94daf282c4d21e72e6a5858e9c6898a74e189095d80e8c3"
+    },
+    {
+      "path": "src/engines/chinese/heluoEngine.ts",
+      "bytes": 9297,
+      "sha256": "6f850701efc4e340df8bf4c94ad7874bd19b113ea73c7d0f84b3cdcc7fc23823"
+    },
+    {
+      "path": "src/engines/chinese/huangjiGuiceEngine.ts",
+      "bytes": 6672,
+      "sha256": "8ab6256b3d9587a0569cfd7548bcea9a8fddf7bb12b3965092129a313bf92755"
+    },
+    {
+      "path": "src/engines/chinese/huangjiJingshiEngine.ts",
+      "bytes": 8569,
+      "sha256": "58c86dd2ba9be7ca00030d2ab3abbe01c025125e2e02ec9d9eb08145b47455d5"
+    },
+    {
+      "path": "src/engines/chinese/jinkoujueEngine.ts",
+      "bytes": 10388,
+      "sha256": "7370ba62e1e3d574a22635a982ea363c6d498d3b8c0ab5d55d739cbd0d3476f4"
+    },
+    {
+      "path": "src/engines/chinese/lingqijingEngine.ts",
+      "bytes": 9947,
+      "sha256": "1ddd12cd252570eb82be0c95d4d143e5c2c5852c91b2183a940518d2cee25b94"
+    },
+    {
+      "path": "src/engines/chinese/xiaochengtuEngine.ts",
+      "bytes": 13552,
+      "sha256": "3a9b78a0b079d560ad7435b70b139ef25607e86da769521b9c5b78854a7ff725"
+    },
+    {
+      "path": "src/engines/chinese/xiuyaoHehunEngine.ts",
+      "bytes": 9147,
+      "sha256": "8de5d2c0fe6c0263cbf047887c06d9e15805d7f221ad6077bb34ee048701b06a"
+    },
+    {
+      "path": "src/engines/chinese/xuankongEngine.ts",
+      "bytes": 9233,
+      "sha256": "9822f5dc71ffe663820e554517ac03b12674fc046db8c41c8953ff2c3f6028e1"
+    },
+    {
+      "path": "src/engines/chinese/yanqinEngine.ts",
+      "bytes": 11121,
+      "sha256": "629671382917a34bc9a644c9eb7f80ba02e3ef035877750f55edfd6381e5f5a2"
+    },
+    {
+      "path": "src/engines/chinese/yapaiEngine.ts",
+      "bytes": 10959,
+      "sha256": "81a44d4e0eb32b84ebb8c7dbb3732f0211c1a69ab5775a19a4904d4593c2b307"
+    },
+    {
+      "path": "src/engines/chinese/zeriEngine.ts",
+      "bytes": 5882,
+      "sha256": "bd6b773911dfe685af5a82ebf5797a9398a8ec56a227a15fa003035d8ef86116"
+    },
+    {
+      "path": "src/engines/divinationEngine.ts",
+      "bytes": 21647,
+      "sha256": "a7ade56a75b3537310a13608ad9c9448f9d484f0d8980061cde834c2a48482b5"
+    },
+    {
+      "path": "src/engines/kanxiangCanvas.ts",
+      "bytes": 4681,
+      "sha256": "135b0f06d8d2ecb40296417a6844b3aa4dbf4387045295254f00e9676963008a"
+    },
+    {
+      "path": "src/engines/qizhengEngine.ts",
+      "bytes": 3962,
+      "sha256": "6582de334d7edf1842058c1546cd265a8928e047601e1dec34c143238ca10a58"
+    },
+    {
+      "path": "src/engines/tarotEngine.ts",
+      "bytes": 11305,
+      "sha256": "3cac72084746c5cbe53fb2a1b8c5359b363ebdc666a4685feffe338f17a109b6"
+    },
+    {
+      "path": "src/engines/vedic/kp249Engine.ts",
+      "bytes": 11681,
+      "sha256": "c75b81a0e817f6cbe89010a0da509ccd2f8c724727d53927edab292c96a7b075"
+    },
+    {
+      "path": "src/engines/vedicEngine.ts",
+      "bytes": 5349,
+      "sha256": "4ee08bf773f2617190558d605a5222df9225062d1ca5b6d3bf6555302e4544c2"
+    },
+    {
+      "path": "src/engines/world/geomancyEngine.ts",
+      "bytes": 8182,
+      "sha256": "21cfafb2c425d07ed174407739374fb9b96f1126fc3ca20a0c7692a7e24d0b83"
+    },
+    {
+      "path": "src/engines/world/humanDesignEngine.ts",
+      "bytes": 10318,
+      "sha256": "1bae31ac602c22036470e1945c7992cd726213dfe3cd8c8e9a5a49dee973b2f3"
+    },
+    {
+      "path": "src/engines/world/lenormandEngine.ts",
+      "bytes": 8069,
+      "sha256": "73f02c1573d0af200082059b02577bfff654ae05620883b30be8db8618a27868"
+    },
+    {
+      "path": "src/engines/world/mayanTzolkinEngine.ts",
+      "bytes": 7350,
+      "sha256": "5c1961f6239b3f07b5b95e3fc7736fe1707e848db3091568151e27d1b35e710e"
+    },
+    {
+      "path": "src/engines/world/numerologyEngine.ts",
+      "bytes": 8384,
+      "sha256": "dd53aad77a5f056806fcd511361394bf4be5854f754a98374ed394fafe827fef"
+    },
+    {
+      "path": "src/engines/world/runesEngine.ts",
+      "bytes": 8262,
+      "sha256": "bda8422c821727dbb9e1c35ed3f3ca18efc132fa53c750f36d796731074c6b9f"
+    },
+    {
+      "path": "src/imageCompress.ts",
+      "bytes": 1267,
+      "sha256": "f7c2fb135a5eb900ee6f14735dccfec628c2a715293192b5993012f8a69c6b3f"
+    },
+    {
+      "path": "src/index.css",
+      "bytes": 19788,
+      "sha256": "7da62e875ff6e7abe01f1b45b3ff046e33c2ea3b4954e2a4e311f0043db4a1a0"
+    },
+    {
+      "path": "src/lunar.d.ts",
+      "bytes": 36,
+      "sha256": "8b480842d7b14014a4d8b9b295da2b7f9ed6bcbfacc0ce5a60cca4cb43db4643"
+    },
+    {
+      "path": "src/main.tsx",
+      "bytes": 246,
+      "sha256": "ea80670266a7ca3cb25c6a7e78d5243884198462e46b882a3bb80e1f0ef3664d"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch01_04_charts.ts",
+      "bytes": 7263,
+      "sha256": "543c2b390621bd276206665e3e16542d3da2a778ef78ed2612aa816e087118af"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch02_divination.ts",
+      "bytes": 6845,
+      "sha256": "92db4caf49da8fb63025e6310f57e88f7dd8f997c3da747e68ad2ed7e5f18af9"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch03_eastern.ts",
+      "bytes": 6058,
+      "sha256": "096baacd919d445a659038460259a4a1f1042e08425084bf453590a1ac901d90"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch05_vedic.ts",
+      "bytes": 8136,
+      "sha256": "2625827819e31ec4837659d490342567b2cb001db853c84634aaea4f3f17f073"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch06_world.ts",
+      "bytes": 7568,
+      "sha256": "6f4e8ed02d6d7f139f7d61a373f26ff5d26d52bb6b265507812a4e3a77fabeec"
+    },
+    {
+      "path": "src/registry/promptSpecs/batch07_rare_treasury.ts",
+      "bytes": 7338,
+      "sha256": "0b0f9f835a6d419b89884eb84eda43d215c8268dcb07a65e306424c927c88677"
+    },
+    {
+      "path": "src/registry/promptSpecs/index.ts",
+      "bytes": 951,
+      "sha256": "31fedfad98105ba57f2a4b9c2b7fc87a073f6b215310377f951bb5de4799774e"
+    },
+    {
+      "path": "src/registry/skillRegistry.ts",
+      "bytes": 19780,
+      "sha256": "b6e2c9d7b5ec5ae48320cf5b22ead4a6bd56f5fb9ff7863e98f17f107e955ec6"
+    },
+    {
+      "path": "src/screens/CastScreen.tsx",
+      "bytes": 13019,
+      "sha256": "2466dbeb7ccf1c185ce8a90332d7666f2158821460e8f541f34833e6111afc31"
+    },
+    {
+      "path": "src/screens/ChartFormScreen.tsx",
+      "bytes": 17829,
+      "sha256": "7523e8a45ad2f47d0074074f35e19a135153730abc1418a7a6de37e3d9e023ae"
+    },
+    {
+      "path": "src/screens/ClassicsLibraryScreen.tsx",
+      "bytes": 39387,
+      "sha256": "f7526083e4236498db07db2c14085e0dffe2dd5c480623269ac5435cd3b609f4"
+    },
+    {
+      "path": "src/screens/CrossSystemScreen.tsx",
+      "bytes": 20564,
+      "sha256": "7579bb550c497aa1386e06a2c2e56d0bca970fa69913c104ae075dea2baba8d4"
+    },
+    {
+      "path": "src/screens/KanxiangScreen.tsx",
+      "bytes": 10077,
+      "sha256": "1668f4087a09b1cd45549f285716f1deccca1986ad4edf4332035e9ed8e049cf"
+    },
+    {
+      "path": "src/screens/NewSystemsScreen.tsx",
+      "bytes": 26246,
+      "sha256": "f9d30de4b84861cbf372d0c9dab9c4ee9a5a0ba8d0dcf312768cba510e76bd5a"
+    },
+    {
+      "path": "src/screens/QiuqianScreen.tsx",
+      "bytes": 17186,
+      "sha256": "11823882d6fc446f6a036b15531587528c2690e94f9a4de64f12a07ac4758b89"
+    },
+    {
+      "path": "src/screens/ReportChatScreen.tsx",
+      "bytes": 69775,
+      "sha256": "e9aaa4356ef667594ce83b8ea64bfefc923264f72c495ffbc32b9d5222de7677"
+    },
+    {
+      "path": "src/screens/SettingsModal.tsx",
+      "bytes": 29976,
+      "sha256": "72b3553b31a073c8e38014caba30a09dd370869fd0ddfbfc7ff7f065cd8873ce"
+    },
+    {
+      "path": "src/screens/TarotScreen.tsx",
+      "bytes": 17477,
+      "sha256": "f0733fba6726d6cb779fd20b9cdf929e5533c662e7c8e93c710df3c26cdf115b"
+    },
+    {
+      "path": "src/screens/VedicPrashnaScreen.tsx",
+      "bytes": 14785,
+      "sha256": "7288e7f0e0f3523ba51f094fafb1da197ff13d1e4f7fa495b5ab352ce204294c"
+    },
+    {
+      "path": "src/services/chartClassicLinker.ts",
+      "bytes": 32915,
+      "sha256": "5ff132402d9da7351a6b7dfbd60798608e5c76139b566c51753cb9622e66ebc4"
+    },
+    {
+      "path": "src/services/chartFocusExtractors.ts",
+      "bytes": 12029,
+      "sha256": "c4fd675efdfc29b2c722560c61fa18f09eadbaad9dbad02798a61de649d71c93"
+    },
+    {
+      "path": "src/services/knowledgeIndex.ts",
+      "bytes": 41552,
+      "sha256": "a2b5dba66c4c1f0c623845dc127948036fc85542b9b2ccc722cd9b4c95fe2827"
+    },
+    {
+      "path": "src/services/llmClient.ts",
+      "bytes": 19200,
+      "sha256": "d284d59f21af2fa70313ceacfd3ada55f542918af3cac9c51d20f2be48e6f171"
+    },
+    {
+      "path": "src/services/promptBuilder.ts",
+      "bytes": 67793,
+      "sha256": "85ca640f121df944f9717ff45e5abad49ea65cfa06d86b49e13ab7029e7ac4a9"
+    },
+    {
+      "path": "src/services/promptEnhancements.ts",
+      "bytes": 37634,
+      "sha256": "4b3473deb7df64a653c3e204883f8ca60f6f8383aee4d0bd27b7eb854925544b"
+    },
+    {
+      "path": "src/services/promptQualityScorer.ts",
+      "bytes": 7626,
+      "sha256": "bb7c4b30a88451a11d16b3d274ef57fe25548757d259daed34dcdd32d1979fa4"
+    },
+    {
+      "path": "src/services/promptWorkspaceUtils.ts",
+      "bytes": 7655,
+      "sha256": "fc8cf7f2a95b93e2cf82678956a18767c6fe27098ddd58e60b9de3387895218f"
+    },
+    {
+      "path": "src/services/rareTreasuryKnowledge.ts",
+      "bytes": 58693,
+      "sha256": "1aef7787f29c799c134ab087e00b0d1c2f92cf7f6bd82840e40db75fc202594d"
+    },
+    {
+      "path": "src/services/skillLoader.ts",
+      "bytes": 1739,
+      "sha256": "2848c73722f2a5c066e19a302e84d210867a64cf09cf92cc00e76e8edd21f01d"
+    },
+    {
+      "path": "src/storage.ts",
+      "bytes": 11966,
+      "sha256": "21cc77aa149e62daeab290b0de1f256624fd1be090218cd4361240344dcc742f"
+    },
+    {
+      "path": "src/types.ts",
+      "bytes": 4529,
+      "sha256": "b899c8eb2fad3546c5041d952fe9de4ef9279d96a4fc630d45cb8774526b4cc5"
+    },
+    {
+      "path": "src/utils/backHandler.ts",
+      "bytes": 1702,
+      "sha256": "b61b04494d1182c71fea018c2a4bac9cb68234e3e94fc9f949bca9fa85d636c4"
+    },
+    {
+      "path": "src/utils/dateTime.ts",
+      "bytes": 4590,
+      "sha256": "e749b34788504ab63dfba682b4065e60792446e8ebbfc66aefc2697ee3dfad0e"
+    },
+    {
+      "path": "src/utils/i18nScript.ts",
+      "bytes": 7076,
+      "sha256": "849a914aae121c2e5dfe7a59cf41b43659b82fffa1635cf9c61c43650fd59eb2"
+    },
+    {
+      "path": "tailwind.config.js",
+      "bytes": 499,
+      "sha256": "73fcde6f0ca860399b123f655163040f86bfbd4bdc8e7ee74f530c432c444634"
+    },
+    {
+      "path": "tests/baseline/module_registry_manifest.json",
+      "bytes": 19282,
+      "sha256": "07091e185a0927ce73a580bc77f400df98e3dcfa411c68f4640e7937f41b00c3"
+    },
+    {
+      "path": "tests/baseline/s0_baseline_record.json",
+      "bytes": 1473,
+      "sha256": "c554e925dbb83eccbf94d45cc3be45c0bda93ff473b3ba8905d01b2b15240ae0"
+    },
+    {
+      "path": "tests/baseline/s0_snapshots_before.json",
+      "bytes": 65375,
+      "sha256": "7bf822556fec99cb6a176a1243829ae37d20f26bd932398c19e67e4e47ce6ed7"
+    },
+    {
+      "path": "tests/baseline/s2_coverage_and_acceptance_report.json",
+      "bytes": 3369,
+      "sha256": "5270b7f26e58af5a143fb9ad92ea2868690e0ae64bbb86901bdd7896598fa4fb"
+    },
+    {
+      "path": "tests/baseline/s3_acceptance_report.json",
+      "bytes": 1554,
+      "sha256": "039cd471f6c53be0df7532d6e9af17dd56679cfdfc1389d60ea2ea8644671c0d"
+    },
+    {
+      "path": "tests/baseline/s4_acceptance_report.json",
+      "bytes": 1309,
+      "sha256": "f983bf4bd17eff437d6c7764aa49bae5d2d4fcfc8c6f2f4eaedf8bf7bb8d312b"
+    },
+    {
+      "path": "tests/baseline/s5_1_acceptance_report.json",
+      "bytes": 4969,
+      "sha256": "b6a11471427a9e4b39489a942b89d6e6e07cc44739cf8efad7ac676b5a08f3e7"
+    },
+    {
+      "path": "tests/baseline/s5_acceptance_report.json",
+      "bytes": 3164,
+      "sha256": "77a136a74ea7ecfb45991120a2bfbe86158d4e6e700a27b03b37b5df873c7af9"
+    },
+    {
+      "path": "tests/baseline/s6_1_prompt_scope_audit.json",
+      "bytes": 8999,
+      "sha256": "63c0ec34a4fb74d745c2d0abff0cd37697f915939383d1c038afccde6840bac4"
+    },
+    {
+      "path": "tests/baseline/standard_charts_db_35.json",
+      "bytes": 6731,
+      "sha256": "31fe98e551972ca446c1295bf9a9dd79a6da07782b0c92a87f0aba614b797774"
+    },
+    {
+      "path": "tests/baseline/v3_final_acceptance_report.json",
+      "bytes": 6093,
+      "sha256": "c500c8ff0777e4289ee2fd49796952c5d82293f44d3c42972c6f07250a87eb8f"
+    },
+    {
+      "path": "tests/baseline/v4_1_acceptance_report.json",
+      "bytes": 17032,
+      "sha256": "eb3f08ace21376587f5c47504810d9242599b3f88484b2410a72e31543cf8631"
+    },
+    {
+      "path": "tests/baseline/v4_1_knowledge_kp_report.json",
+      "bytes": 9922,
+      "sha256": "efeb8b37b23ad86f2f28da6b14e8c4f2d27673b74e1302251a783259205f8d04"
+    },
+    {
+      "path": "tests/baseline/v4_acceptance_report.json",
+      "bytes": 4224,
+      "sha256": "729a5c7210ba8fef47653e60b944435086211e348ed565e3a5da6836df64fefd"
+    },
+    {
+      "path": "tests/e2e/s5_1-reliability.spec.ts",
+      "bytes": 10419,
+      "sha256": "0d4ac1e72f4cce8040a84eb0745c75de66d02c73f0832a5a100b56b49c909a61"
+    },
+    {
+      "path": "tests/e2e/v3-fontsize-and-classic-linkage.spec.ts",
+      "bytes": 9565,
+      "sha256": "5ff828286cd5a8f5d1d4b0cb4ac7e188e51e6d2cca11696796fc9d298fc3b0f8"
+    },
+    {
+      "path": "tests/e2e/v4-rare-treasury-and-charts.spec.ts",
+      "bytes": 2680,
+      "sha256": "eb0c5a0b6724f4ad1511133a347208d42b48b9a178d4326de59fba08d356913a"
+    },
+    {
+      "path": "tests/e2e/v4_1-bazi-ziwei-and-prashna.spec.ts",
+      "bytes": 9376,
+      "sha256": "d84613fd4e7ebf05b5dd41eb4d7cc6ef220c5dc735fb8d17180a7c7cfa2838eb"
+    },
+    {
+      "path": "tests/generate-s0-baseline.ts",
+      "bytes": 12134,
+      "sha256": "3a89f75e8c20ddbabac3f2f8882f984a86a616b13a8605b345df8a84344a682d"
+    },
+    {
+      "path": "tests/helpers/algorithmDiffChecker.ts",
+      "bytes": 2753,
+      "sha256": "ec2f203588d27d7539a46df0b585441e5bcb8f5ab275b25d2286fb2e91a537fd"
+    },
+    {
+      "path": "tests/helpers/offlineEnv.ts",
+      "bytes": 4882,
+      "sha256": "2304b7e85a9636dc24a53167307b6c4cb77774c8cefa5a8e0a565be7f9c32135"
+    },
+    {
+      "path": "tests/regression/s0-registry-baseline.test.ts",
+      "bytes": 3037,
+      "sha256": "e0bf558d49df4304592446b78085cbb0310db94f810ce7062e580a125217a85d"
+    },
+    {
+      "path": "tests/regression/s1-b01-b06-reliability.test.ts",
+      "bytes": 7291,
+      "sha256": "34e13c76ee3c1d18fa8a535cd742d4d10798bdb8555f493f1a52d4239ada3c5f"
+    },
+    {
+      "path": "tests/regression/s1-pilot-u01-u03-u07.test.ts",
+      "bytes": 7861,
+      "sha256": "b60d326fcbbd69d1ecd12ffa4dcdbb9b3571a333043f5d3fb55709a7d82001b3"
+    },
+    {
+      "path": "tests/regression/s1-u13-datetime.test.ts",
+      "bytes": 4185,
+      "sha256": "1f9227adebedc21a88ff6dec00c0f75fd5addeed201882270c84447c1b01e4f2"
+    },
+    {
+      "path": "tests/regression/s2-35-modules-engines-templates.test.ts",
+      "bytes": 11008,
+      "sha256": "d6ded85449ced939770218c5ecf621bb3a3c5da4f03c9fab1289de9f47fdd766"
+    },
+    {
+      "path": "tests/regression/s2-b07-b12-reliability.test.ts",
+      "bytes": 5810,
+      "sha256": "1aff0a2ece5ef39d167eefeb92e015c272b1aaef44a694d0f074727466ef72a5"
+    },
+    {
+      "path": "tests/regression/s2-cross-system-modes-u02.test.ts",
+      "bytes": 4232,
+      "sha256": "0227eb9a21871f9af73435beab2e08c76e6aea9e9c858635030610957ecc2204"
+    },
+    {
+      "path": "tests/regression/s3-u04-u09-personalization.test.ts",
+      "bytes": 6490,
+      "sha256": "de01d763cd43054ab240c8bb23c544cedf86b8d7487628721eb4b10cde81135e"
+    },
+    {
+      "path": "tests/regression/s4-u10-u12-integration.test.ts",
+      "bytes": 6399,
+      "sha256": "49c5ed831999e6ae543049ddf01e1bf7cb54cdcca907bc2272fee33e215bf79f"
+    },
+    {
+      "path": "tests/regression/s5-ret-fixes-and-final-regression.test.ts",
+      "bytes": 4360,
+      "sha256": "da59c95d162580702b7035af8c792ff9f13e61d4df21bceab13b5335827740af"
+    },
+    {
+      "path": "tests/regression/s5_1-v3-isolation-and-guards.test.ts",
+      "bytes": 4696,
+      "sha256": "9bcfe279eb460f14905c376b104b7671f1adf6cf57feac1aec263735715177d6"
+    },
+    {
+      "path": "tests/regression/v3-chart-classic-linkage-and-fontsize.test.ts",
+      "bytes": 5602,
+      "sha256": "293a31ba6203668c744c19e6f73ae2fd87206a25375d473da3f65de7d001617b"
+    },
+    {
+      "path": "tests/regression/v3-quality-suite.test.ts",
+      "bytes": 37194,
+      "sha256": "05d11b7bb680803202d9ebd55a38228526736b705db2487a517b125856838ef1"
+    },
+    {
+      "path": "tests/regression/v4-rare-treasury-and-dual-citation.test.ts",
+      "bytes": 9493,
+      "sha256": "48680c3f26be5ddc35a5603edc846921ed49f0289babd6ad28dab065a9e91c64"
+    },
+    {
+      "path": "tests/regression/v4_1-kp249-and-rule-separation.test.ts",
+      "bytes": 14741,
+      "sha256": "7c2f980103a9a0b7f95b199099406c671feb5eb5f2bf436a122f658a1d8332da"
+    },
+    {
+      "path": "tests/regression/v4_1-rare-knowledge-suite.test.ts",
+      "bytes": 14324,
+      "sha256": "d97950c0069077d7f91f976d25e52835b3d0f8fd377894b7009c190f6b033c3c"
+    },
+    {
+      "path": "tests/regression/v4_1-specialization-audit.test.ts",
+      "bytes": 19036,
+      "sha256": "788bb5d39b7c691a1f5eb2c280e7feeda666e00031fcea0872e62e4009389426"
+    },
+    {
+      "path": "tests/run-regression.mjs",
+      "bytes": 1143,
+      "sha256": "12edeccd849434586311721b4a7551c814afd79ff2fc7f470b180efb60c98812"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 426,
+      "sha256": "50322cf7fd8cdf1115ae3380f5ee37c64387f20cb390f5451d6a7e8a2d916e30"
+    },
+    {
+      "path": "vite.config.ts",
+      "bytes": 480,
+      "sha256": "1b5afacb0d0c46063db43f4bb7ab8eaa9efa7a8e1e70b98ef4912b969e67718f"
+    }
+  ]
+}

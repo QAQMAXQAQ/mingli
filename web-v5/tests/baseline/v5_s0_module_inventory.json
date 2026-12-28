@@ -1,0 +1,852 @@
+{
+  "version": "5.0.0-s0",
+  "baseline_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+  "generated_at": "2026-12-28T09:24:55.490Z",
+  "total_modules": 41,
+  "evidence_tier_counts": {
+    "independent_external_benchmark": 16,
+    "rule_check": 23,
+    "visual_mock": 2,
+    "pending_verification": 0
+  },
+  "kp249_audit": {
+    "engine": "src/engines/vedic/kp249Engine.ts",
+    "table_entries": 249,
+    "arcsec_sum": 1296000,
+    "independent_external_anchors": [
+      "#1",
+      "#2",
+      "#22",
+      "#23",
+      "#41",
+      "#42",
+      "#249"
+    ],
+    "rule_separation": "v4-vedic-kp249-1 is strictly project_compiled_rule (0 authentic classics without Dasha)",
+    "known_gaps": "无开源授权版《KP Reader》全文；未将外部 PDF 全 249 行 OCR 录入静态夹具表。"
+  },
+  "six_new_modules_audit": [
+    "xiaochengtu (9 project rules + verified Zhouyi quotes)",
+    "yapai-shenshu (8 project rules, 0 classics, 125-verse gap honestly declared)",
+    "huangji-jingshi (6 project rules + verified 观物篇第六十, 1984=鼎/2024=丰/2025=革/2026=同人)",
+    "huangji-guice (6 project rules + verified 系辞上, 声音唱和图 gap declared)",
+    "yanqin (8 project rules, 0 classics, v4-yq-1 removed)",
+    "cezi (6 project rules + verified 测字秘牒·装头测法, rare chars skip casting)"
+  ],
+  "classics_licensing_audit": {
+    "full_text_books": 21,
+    "total_chars": 1393933,
+    "underlying_public_domain": true,
+    "transcription_caveat": "若部分电子校点底本源自维基文库，现代标点与版面需遵守 CC BY-SA 4.0 署名/相同方式共享规范。",
+    "no_agpl_code_copied": true
+  },
+  "modules": [
+    {
+      "id": "bazi",
+      "name": "四柱八字（问真细盘）",
+      "category": "chart",
+      "category_label": "命理综合",
+      "ui_template": "chart",
+      "purpose": "个人本命长期特质、大运与流年走势分析",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点（真太阳时）",
+        "性别"
+      ],
+      "supported_time_range": "公历 1900–2100 年（需有效连续大运区间方可开启前后 5 年走势）",
+      "knowledge_source": "公版古籍《滴天髓》《渊海子平》《穷通宝鉴》《三命通会》+ 离线结构化规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "基于 lunar-javascript 核对真太阳时、23:00 换日与四柱大运流年样本",
+      "scope_and_limits": "依赖准确出生时刻与性别；无准确出生时间时不擅自填入正午，缺有效连续大运区间时不强行展开前后 5 年。",
+      "known_gaps": "parseStrictYear 暂未拦截浮点年份脏数据（正常引擎仅产整数年）；不同派别对晚子时换日口径存在流派差异。"
+    },
+    {
+      "id": "ziwei",
+      "name": "紫微斗数（吉真飞星方盘）",
+      "category": "chart",
+      "category_label": "命理综合",
+      "ui_template": "chart",
+      "purpose": "个人本命十二宫格局、四化飞星与大限走势分析",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点",
+        "性别"
+      ],
+      "supported_time_range": "公历 1900–2100 年（需含有效连续年份区间的大限数据）",
+      "knowledge_source": "公版古籍《紫微斗数全书》+ 离线星曜宫位结构规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "基于 iztro 核对十二宫主星庙旺、生年四化与三方四正联动样本",
+      "scope_and_limits": "依赖准确出生时辰；仅含年龄段而缺明确公历年份区间的大限不开启前后 5 年。",
+      "known_gaps": "不同紫微流派在闰月取法与四化表存在局部差异，当前采用内置 iztro 通行口径。"
+    },
+    {
+      "id": "qizheng-siyu",
+      "name": "七政四余（果老星宗）",
+      "category": "chart",
+      "category_label": "命理综合",
+      "ui_template": "chart",
+      "purpose": "古典七政四余星曜入宿、立命宫度与本命结构分析",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点",
+        "性别"
+      ],
+      "supported_time_range": "公历 1900–2100 年（本命盘及当日行度参考，不含通用五年大运数据）",
+      "knowledge_source": "公版古籍《果老星宗》《宿曜经》+ 离线星宿规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对十一曜黄经入宿、二十八宿宿度与立命宫度算法基准",
+      "scope_and_limits": "不含标准连续十年运限数组，不强制生成前后 5 年走势。",
+      "known_gaps": "四余（紫气/月孛/罗睺/计都）推算流派略有差异，当前固定采用内置星历口径。"
+    },
+    {
+      "id": "western-astro",
+      "name": "西洋占星 · 星座星盘（测测风）",
+      "category": "chart",
+      "category_label": "命理综合",
+      "ui_template": "chart",
+      "purpose": "回归黄道本命星盘、相位结构与当下行运参考",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点"
+      ],
+      "supported_time_range": "公历 1900–2100 年（本命 + 单日行运，不含长程运限数组）",
+      "knowledge_source": "托勒密《四书》等古典译介词条 + 离线相位与四元素规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对回归黄道行星经度与托勒密主要相位容许度",
+      "scope_and_limits": "依赖准确出生时刻与经纬度定位上升与宫头；不含连续长程流运数据，不自动开启前后 5 年。",
+      "known_gaps": "未内置专业高精度瑞士星历表（Swiss Ephemeris），极高纬度宫位精度有限。"
+    },
+    {
+      "id": "mingyu",
+      "name": "命宇综合（48 项术数）",
+      "category": "chart",
+      "category_label": "命理综合",
+      "ui_template": "chart",
+      "purpose": "跨体系综合概览入口（可按子项侧重本命与专题）",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点",
+        "性别",
+        "子体系选择"
+      ],
+      "supported_time_range": "公历 1900–2100 年（依底层实际运限数据决定是否启用五年）",
+      "knowledge_source": "对应本体系公版古籍摘要 + 结构化提示词模板",
+      "evidence_tier": "rule_check",
+      "evidence_note": "已完成引擎调用与提示词能力白名单、无重复章节校验",
+      "scope_and_limits": "适合总览定位，深度排盘建议直接使用对应独立术数模块。",
+      "known_gaps": "复用底层基础历法与盘面字段，尚无独立跨体系外部真值表。"
+    },
+    {
+      "id": "liuyao-divination",
+      "name": "六爻纳甲占卜",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "单一具体事件的成败趋势、用神生克与近期应期问卜",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "占类（可选）",
+        "摇卦或手动爻象"
+      ],
+      "supported_time_range": "当次起卦（即时事件问卜，不适用本命六领域与前后 5 年大运）",
+      "knowledge_source": "公版古籍《增删卜易》《周易》+ 离线纳甲六亲六神规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "通过三币起卦、世应动变卦、六神排布与空亡规则自动化校验",
+      "scope_and_limits": "仅面向单一明确问题；自动屏蔽人生六领域与前后 5 年大运。",
+      "known_gaps": "依赖 AI 结合用户问题取用神，复杂连占或一卦多断需人工甄别。"
+    },
+    {
+      "id": "dayan-yijing",
+      "name": "大衍筮法（周易十八变）",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "依《系辞》四营十八变古法起卦，推演周易卦爻辞义",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "古法起卦或手动输入"
+      ],
+      "supported_time_range": "当次起卦（即时事态与决策参详）",
+      "knowledge_source": "公版古籍《周易》（含卦辞、爻辞、彖传、象传）",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验四营十八变非对称概率（1/16, 5/16, 7/16, 3/16）与变卦规则",
+      "scope_and_limits": "仅用于单次事件/决策思考，不套用本命长程运限。",
+      "known_gaps": "多变爻取断遵循朱熹《易学启蒙》常见口诀，古今易学各家另有别解。"
+    },
+    {
+      "id": "lianshan-yi",
+      "name": "连山易（艮首古易）",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "艮首古易起卦参考，侧重停顿蓄势与转折节点",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "起卦或手动输入"
+      ],
+      "supported_time_range": "当次起卦（事件阶段与转折参详）",
+      "knowledge_source": "公版《周易》参照 + 项目整理古易结构规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "完成离线起卦结构与提示词卫生校验",
+      "scope_and_limits": "先秦《连山》原典早已散佚，本模块为现代易学结构化推演参考。",
+      "known_gaps": "无传世先秦《连山》全文原典，仅能作象数思路参考。"
+    },
+    {
+      "id": "meihua-yishu",
+      "name": "梅花易数",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "时间、报数、汉字快速起卦，以体用生克断单事吉凶",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "起卦方式（随机/时间/报数/文字）"
+      ],
+      "supported_time_range": "当次起卦（短期具体事件为主）",
+      "knowledge_source": "公版古籍《梅花易数》《周易》",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验本卦、互卦、变卦与体用五行生克规则",
+      "scope_and_limits": "聚焦单一具体问题，不引入无关本命长程大运。",
+      "known_gaps": "汉字起卦依常用笔画表，复杂外应仍需结合现场实情。"
+    },
+    {
+      "id": "xiaoliuren-divination",
+      "name": "小六壬速占",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "六宫掌诀（大安/留连/速喜/赤口/小吉/空亡）极速问事",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "三数随机或当前农历时辰"
+      ],
+      "supported_time_range": "当次速占（即时短期小事）",
+      "knowledge_source": "传统六宫口诀与项目整理速占规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验六宫顺序落宫与农历月日时顺推算法",
+      "scope_and_limits": "仅适合轻量快速参考，不宜替代长程复杂规划。",
+      "known_gaps": "民间小六壬存在六宫与九宫（道家小六壬）多种流派，当前采用通行六宫。"
+    },
+    {
+      "id": "qimen-forecast",
+      "name": "奇门遁甲（时家奇门）",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "时家奇门九宫八门九星八神，研判博弈、合作与时机",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "事类（可选）",
+        "活时/报数/正时起局"
+      ],
+      "supported_time_range": "当次起局（单事筹谋与近期时机）",
+      "knowledge_source": "公版古籍《烟波钓叟歌》《奇门遁甲统宗》",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验阴阳遁定局、值符值使、九宫八门九星八神排布",
+      "scope_and_limits": "聚焦单次事项局势，不展开无关本命六领域与前后五年。",
+      "known_gaps": "拆补法、置闰法与茅山法在节气交界附近定局略有差异，当前固定采用内置定局规则。"
+    },
+    {
+      "id": "liuren-skill",
+      "name": "大六壬（三传四课）",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "大六壬天地盘、四课、三传推演事体来龙去脉与人际细节",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "活时/报数/正时起课"
+      ],
+      "supported_time_range": "当次起课（具体人事脉络推演）",
+      "knowledge_source": "公版古籍《大六壬指南》",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验月将加时、四课立课、九宗门发三传与十二天将",
+      "scope_and_limits": "聚焦单次事体演变，不生成通用本命六领域报告。",
+      "known_gaps": "涉害课与昼夜贵人起法在古籍各派中有细微差异，当前采用通行口径。"
+    },
+    {
+      "id": "taiyi-skill",
+      "name": "太乙神数（大势推演）",
+      "category": "divination",
+      "category_label": "周易三式",
+      "ui_template": "divination",
+      "purpose": "太乙积年、十六神将与主客算，宏观趋势与大局推演",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "具体问题",
+        "目标年份"
+      ],
+      "supported_time_range": "年份级宏观推演（不替代个人微观本命盘）",
+      "knowledge_source": "公版古籍《太乙金镜式经》",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验太乙积年、主算客算与十六神将排布规则",
+      "scope_and_limits": "偏重宏观格局与主客态势，不自动输出个人六领域。",
+      "known_gaps": "太乙古法流派众多（统宗宝鉴/金镜式经等），部分计神步法存在师承差异。"
+    },
+    {
+      "id": "vedic-calculator",
+      "name": "吠陀星盘计算器（Jyotish）",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "印度吠陀恒星黄道（Lahiri）D1/D9 星盘与 Vimshottari 大运计算",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点/经纬度/时区"
+      ],
+      "supported_time_range": "公历 1900–2100 年（含 Vimshottari 大运周期）",
+      "knowledge_source": "吠陀占星经典译介词条（BPHS 等）+ 离线恒星排盘规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对 Lahiri 岁差、27 星宿与 Vimshottari 120 年大运基准",
+      "scope_and_limits": "需准确出生时刻与经纬度以定位上升与分盘；大运区间不完整时关闭五年走势。",
+      "known_gaps": "未涵盖全部 16 分盘（Shodashvarga），当前核心提供 D1/D9 与星宿大运。"
+    },
+    {
+      "id": "vedic-reader",
+      "name": "吠陀星盘识图解析",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "上传外部软件导出的吠陀星盘截图，由视觉模型辅助识图解读",
+      "purpose_group": "specialized_visual",
+      "required_inputs": [
+        "星盘截图",
+        "具体问题",
+        "用户自配支持视觉能力的 API Key"
+      ],
+      "supported_time_range": "取决于截图实际内容（无离线识图模型）",
+      "knowledge_source": "吠陀占星基础规则 + 视觉接口识别结果",
+      "evidence_tier": "visual_mock",
+      "evidence_note": "离线测试使用模拟视觉响应与迟到响应拦截校验，未连真实付费视觉 API",
+      "scope_and_limits": "纯网页离线模式下不可自动识图，必须由用户自行配置支持视觉能力的模型 Key。",
+      "known_gaps": "不同软件导出盘面格式差异大，模型识图可能出现度数误读，需人工核对。"
+    },
+    {
+      "id": "vedic-core",
+      "name": "吠陀本命核心分析",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "吠陀本命全盘性格、星宿特质与 Vimshottari 人生主线分析",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点/经纬度/时区"
+      ],
+      "supported_time_range": "公历 1900–2100 年（含 Vimshottari 大运）",
+      "knowledge_source": "吠陀占星经典译介词条 + 离线恒星排盘规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "基于经核验的 Lahiri 岁差与 27 星宿/大运基准排盘",
+      "scope_and_limits": "需准确出生时刻；大运时间跨度缺失或短期问事时关闭默认五年走势。",
+      "known_gaps": "缺少开源全本梵文原典对照，仅保留已整理经典词条与盘面规则。"
+    },
+    {
+      "id": "vedic-career",
+      "name": "吠陀事业与财富专题",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "聚焦第 10 宫、财帛宫与当前主次大运的事业财富专题",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点/经纬度/时区"
+      ],
+      "supported_time_range": "公历 1900–2100 年（专题聚焦，不泛化为全盘六领域）",
+      "knowledge_source": "吠陀事业专题词条 + 离线恒星盘规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "复用恒星排盘引擎，通过专题提示词隔离与能力白名单校验",
+      "scope_and_limits": "专注职业与财富，不自动扩写婚恋/子女/健康等无关领域。",
+      "known_gaps": "未单独计算 D10 事业分盘全部细项，主要基于 D1/D9 与大运推演。"
+    },
+    {
+      "id": "vedic-love",
+      "name": "吠陀感情与婚姻专题",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "聚焦第 7 宫、金星/木星与 D9 婚姻盘的情感关系专题",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点/经纬度/时区"
+      ],
+      "supported_time_range": "公历 1900–2100 年（情感专题，不泛化为全盘六领域）",
+      "knowledge_source": "吠陀感情专题词条 + 离线恒星盘规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "复用恒星排盘引擎，通过情感专题隔离校验",
+      "scope_and_limits": "专注伴侣与感情议题，不强行输出无关领域。",
+      "known_gaps": "单人感情专题不能替代双人完整合盘（双人请选吠陀双人合盘或宿曜合婚）。"
+    },
+    {
+      "id": "vedic-prashna",
+      "name": "吠陀卜卦（Prashna）",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "印度即时卜卦（古典 Tajika 与 KP 1–249 报数双模式严格隔离）",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "模式（古典即时盘或 KP 1–249 报数）",
+        "起盘地点"
+      ],
+      "supported_time_range": "当次起问（即时事件问卜，不含本命大运）",
+      "knowledge_source": "古典模式匹配《五十六颂》词条；KP 249 仅提供项目整理规则（0 古籍原典，不伪造引文）",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "KP 1–249 引擎经纯整数角秒全 249 号自检，并对照 The Times Horary Astrology p.184 关键锚点（含 #42）与 KP Stellar 表",
+      "scope_and_limits": "古典与 KP 249 严格隔离；KP 报数上升与起盘时刻即时上升分列；无大运数据时绝不引用「大运许可」。",
+      "known_gaps": "无开源授权版《KP Reader》原著全文，KP 249 仅展示项目整理规则；古典模式提示词流派行仍待进一步剥离反向提及。"
+    },
+    {
+      "id": "vedic-rectifier",
+      "name": "吠陀生时校准（BTR）",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "结合过往重大人生事件时间线反推与校准模糊出生时刻（BTR）",
+      "purpose_group": "specialized_visual",
+      "required_inputs": [
+        "公历出生日期",
+        "大致出生时间段",
+        "出生地点",
+        "过往重大事件及年份"
+      ],
+      "supported_time_range": "依用户提供的过往事件时间线（不做盲目未来预测）",
+      "knowledge_source": "吠陀生时校准方法规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验事件时间线注入与禁止生成泛化人生六领域报告",
+      "scope_and_limits": "辅助排查时辰候选，无法在缺乏明确过往事件时精确锁定分钟级生时。",
+      "known_gaps": "属于交互式校时辅助工具，尚未接入自动多候选星盘穷举打分引擎。"
+    },
+    {
+      "id": "vedic-synastry",
+      "name": "吠陀双人合盘（Synastry）",
+      "category": "vedic",
+      "category_label": "吠陀占星",
+      "ui_template": "vedic",
+      "purpose": "双人恒星黄道盘对照、月亮星宿与互动相位关系评估",
+      "purpose_group": "relationship",
+      "required_inputs": [
+        "双方出生日期与时刻",
+        "双方出生地点",
+        "关系问题"
+      ],
+      "supported_time_range": "双方本命结构对照（自动拦截本人与本人合盘）",
+      "knowledge_source": "吠陀合盘规则与星宿匹配词条",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验双人独立排盘、防自合拦截与禁止泛化六领域",
+      "scope_and_limits": "聚焦双方互动契合与差异，不会为双方各生成一份无关六领域报告。",
+      "known_gaps": "Ashtakoota 36 分细则尚为规则摘要，不含全部地方派别例外条款。"
+    },
+    {
+      "id": "tarot",
+      "name": "塔罗抽牌与高清合图",
+      "category": "tarot",
+      "category_label": "塔罗",
+      "ui_template": "tarot",
+      "purpose": "78 张离线韦特塔罗抽牌与多种牌阵，梳理当下处境与心境脉络",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "牌阵选择",
+        "抽牌或洗牌自选"
+      ],
+      "supported_time_range": "当次抽牌（即时事件与近期脉络，AI 失败重试锁定原牌面）",
+      "knowledge_source": "韦特塔罗牌义结构化词条库（78 张全离线图片）",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验 78 张无偏洗牌、SHA-256 校验、重试锁定牌面与明示重抽",
+      "scope_and_limits": "适合梳理现状、心理动因与行动选项；不套用本命大运或长期宿命结论。",
+      "known_gaps": "塔罗解读受提问清晰度影响较大，开放式模糊提问易发散。"
+    },
+    {
+      "id": "tenpai-kanxiang",
+      "name": "AI 拍照看相（面/手/骨/体）",
+      "category": "kanxiang",
+      "category_label": "相术",
+      "ui_template": "kanxiang",
+      "purpose": "AI 视觉辅助看相（面相/手相/骨相/体相），端侧压缩阅后即焚",
+      "purpose_group": "specialized_visual",
+      "required_inputs": [
+        "照片上传",
+        "看相类型",
+        "用户自配支持视觉能力的 API Key"
+      ],
+      "supported_time_range": "当次静态图像特征观察（隐私原图不写入历史存储）",
+      "knowledge_source": "公版古籍《冰鉴》摘录 + 视觉模型坐标识别",
+      "evidence_tier": "visual_mock",
+      "evidence_note": "离线测试以模拟视觉 JSON 验证坐标防重叠画布与隐私零落盘",
+      "scope_and_limits": "无离线视觉模型，必须由用户配置视觉 API Key；照片仅内存处理不存本地。",
+      "known_gaps": "受光线、角度与外部视觉模型识别稳定性影响，结果仅供文化参考。"
+    },
+    {
+      "id": "jinkoujue",
+      "name": "大六壬金口诀",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "大六壬金口诀四位立课（人元/贵神/将神/地分），快速断事核心",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "活时/正时/报数方式"
+      ],
+      "supported_time_range": "当次立课（单一事件速断）",
+      "knowledge_source": "金口诀结构化课式规则与生克口诀",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验四位立课、五动与三动关系算法",
+      "scope_and_limits": "面向单次具体事体，不开启本命六领域与前后五年。",
+      "known_gaps": "尚未收录公版完整《金口诀》全本电子书，仅使用结构化规则。"
+    },
+    {
+      "id": "xuankong-feixing",
+      "name": "玄空飞星风水",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "玄空飞星二十四山坐向与元运三盘叠加流年飞星，分析居所/办公环境",
+      "purpose_group": "date_env",
+      "required_inputs": [
+        "元运（1–9运）",
+        "二十四山坐向",
+        "参考年份",
+        "环境问题"
+      ],
+      "supported_time_range": "依所选元运与流年飞星（环境气场分析，非个人本命）",
+      "knowledge_source": "公版古籍《葬书》参照 + 玄空飞星洛书顺逆飞规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验运盘/山盘/向盘顺逆飞布与旺山旺向/上山下水定性",
+      "scope_and_limits": "需用户自行准确测量房屋坐向度数与建筑落成元运。",
+      "known_gaps": "未覆盖全部兼向替卦复杂变例，当前以正向下卦排盘为准。"
+    },
+    {
+      "id": "lingqijing",
+      "name": "灵棋经（125 卦古占）",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "汉代东方朔传世古占，12 枚上中下灵棋抛掷演 125 卦象与签诗",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "具体问题",
+        "真随机抛棋"
+      ],
+      "supported_time_range": "当次起卦（单事古占参详）",
+      "knowledge_source": "公版古籍《灵棋经》全本 125 卦原文与注疏",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验 125 卦组合映射与公版《灵棋经》原文检索",
+      "scope_and_limits": "仅面向单次具体问事，不生成本命长程分析。",
+      "known_gaps": "古韵卦辞凝练，需结合当前具体语境理解。"
+    },
+    {
+      "id": "heluo-lishu",
+      "name": "河洛理数（前后天命卦）",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "由生辰四柱转河洛天地数，推演先天命卦、元堂动爻与后天命卦",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "性别",
+        "目标年份"
+      ],
+      "supported_time_range": "公历 1900–2100 年（本命前后天卦与单年流年卦）",
+      "knowledge_source": "公版古籍《河洛理数》《周易》",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对四柱天数地数起卦、元堂爻定位与后天换卦规则",
+      "scope_and_limits": "依赖准确生辰四柱；流年按单年卦起算，不默认输出十年大运走势。",
+      "known_gaps": "大运九年/六年分爻细目在各注本间有别解，当前聚焦先天/后天/元堂与当年流年卦。"
+    },
+    {
+      "id": "xiuyao-hehun",
+      "name": "二十八宿 · 宿曜合婚",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "依双方农历生日定二十七宿本命宿，推演荣亲/友衰/安坏/危成/业胎关系",
+      "purpose_group": "relationship",
+      "required_inputs": [
+        "双方公历或农历出生日期",
+        "关系问题"
+      ],
+      "supported_time_range": "双人静态本命宿关系对照（无需精确到分钟）",
+      "knowledge_source": "公版古籍《宿曜经》二十七宿查表与六大关系法",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "独立核对《宿曜经》农历月日查宿表与距离关系（近/中/远）",
+      "scope_and_limits": "仅评估双方宿曜互动关系，不生成各自六领域个人命书。",
+      "known_gaps": "未包含值日宿流日交互叠加，聚焦本命宿双人关系。"
+    },
+    {
+      "id": "zeri-huangli",
+      "name": "传统择日（黄道吉日扫描）",
+      "category": "eastern_new",
+      "category_label": "传统新术",
+      "ui_template": "new_system",
+      "purpose": "结合建除十二神、黄黑道值神、二十八宿与通书宜忌扫描未来 30 天吉日",
+      "purpose_group": "date_env",
+      "required_inputs": [
+        "事项类型（嫁娶/开业/签约等）",
+        "起始公历日期"
+      ],
+      "supported_time_range": "公历 1900–2100 年内连续 30 天扫描（不将目标日期当作出生时间）",
+      "knowledge_source": "公版古籍《协纪辨方书》《玉匣记》+ 离线通书历法规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "基于 lunar-javascript 核对建除十二神、黄黑道与当日冲煞",
+      "scope_and_limits": "属通用通书吉日初筛，未结合所有参与人的完整个人命盘避煞。",
+      "known_gaps": "不同通书版本在细枝神煞宜忌上存在局部差异。"
+    },
+    {
+      "id": "lenormand",
+      "name": "雷诺曼牌（36 牌连读）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "36 张古典雷诺曼牌（三牌/五牌/九宫格）直白连读具体事态",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "牌阵（3/5/9牌）"
+      ],
+      "supported_time_range": "当次抽牌（具体现实事件，AI 失败重试锁定原牌面）",
+      "knowledge_source": "雷诺曼 36 牌结构化词条（严禁串入中文古籍）",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验 36 牌无重复抽牌、重试锁定与跨体系隔离",
+      "scope_and_limits": "偏重具体现实事件脉络，不引入命理大运与无关东方古籍。",
+      "known_gaps": "暂未支持 36 牌全铺大牌阵（Grand Tableau）。"
+    },
+    {
+      "id": "runes",
+      "name": "北欧卢恩符文（24 古弗萨克）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "24 枚古弗萨克北欧卢恩符文（单符/三女神/奥丁五符）指引当下行动",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "符文阵选择"
+      ],
+      "supported_time_range": "当次抽取（当下境遇与行动提示）",
+      "knowledge_source": "24 古弗萨克符文词条库（含 9 枚无逆位对称符文）",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验 24 符文及 9 枚对称符文不出现逆位规则",
+      "scope_and_limits": "聚焦当下课题与心态，不生成长程命理大运。",
+      "known_gaps": "不同现代卢恩解读流派对空白符文（Wyrd）取舍不同，当前仅用古典 24 符。"
+    },
+    {
+      "id": "geomancy",
+      "name": "中世纪地占术（15 位盾牌盘）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "欧洲中世纪 16 符地占术（15 位盾牌盘），以严格异或推演法官与调解人",
+      "purpose_group": "event_divination",
+      "required_inputs": [
+        "具体问题",
+        "随机生成四母符"
+      ],
+      "supported_time_range": "当次起盘（具体事件判断）",
+      "knowledge_source": "中世纪地占 16 符与盾牌盘推导规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验四母→四女→四侄→两证人→法官→调解人严格奇偶异或推导",
+      "scope_and_limits": "面向单事成败与结果判断，不适用人生六领域。",
+      "known_gaps": "暂未展开十二宫星盘式地占房屋盘（House Chart），以 15 位盾牌盘为主。"
+    },
+    {
+      "id": "numerology",
+      "name": "生命灵数（毕达哥拉斯九宫格）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "毕达哥拉斯生命灵数、大师数（11/22/33）与 3×3 九宫格天赋连线",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "参考年份"
+      ],
+      "supported_time_range": "本命静态数理 + 当年个人流年数（无需精确出生时刻）",
+      "knowledge_source": "毕达哥拉斯生命灵数结构化规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对逐位归约算法、大师数保留与九宫格连线/空缺数计算",
+      "scope_and_limits": "仅需出生年月日，适合性格与年度主题概览，不提供精确五年大运。",
+      "known_gaps": "欧美灵数存在多种流年与姓名数分支，当前聚焦生日九宫格与核心数。"
+    },
+    {
+      "id": "mayan-tzolkin",
+      "name": "玛雅 13 月亮历（260 Kin 神谕）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "玛雅 13 月亮历 260 Kin 星系印记、图腾调性与波符觉察",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期"
+      ],
+      "supported_time_range": "公历日期转 260 Kin 周期（无需出生时刻）",
+      "knowledge_source": "13 月亮历（Dreamspell）260 Kin 周期与 20 图腾规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对 260 Kin 基准日偏移、图腾、银河调性与波符映射",
+      "scope_and_limits": "采用现代 13 月亮历体系（非考古古典玛雅长纪年法），适合自我觉察。",
+      "known_gaps": "闰日（2月29日）在 13 月亮历中按无时间日惯例处理，与考古历法口径不同。"
+    },
+    {
+      "id": "human-design",
+      "name": "人类图（Human Design）",
+      "category": "world_oracle",
+      "category_label": "世界神谕",
+      "ui_template": "new_system",
+      "purpose": "人类图能量类型、人生角色、内在权威与 9 能量中心/64 闸门映射",
+      "purpose_group": "natal_long",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "出生地点/时区"
+      ],
+      "supported_time_range": "本命静态能量结构（不含长程流年运限）",
+      "knowledge_source": "人类图 64 易经闸门与 9 中心通道结构规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "核对出生时刻太阳经度与 88° 设计太阳弧闸门爻线映射",
+      "scope_and_limits": "高度依赖准确出生时刻以确定内在权威与定义中心。",
+      "known_gaps": "未接入高精度瑞士星历表全行星节点微调，闸门交界分钟级误差请以专业星历复核。"
+    },
+    {
+      "id": "xiaochengtu",
+      "name": "小成图九宫（周易小成图）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "霍斐然《周易小成图》洛书九宫排布与阖辟往来四象问事",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "具体问题",
+        "起卦方式（随机/时间/手动六爻）"
+      ],
+      "supported_time_range": "当次起卦（单事与局势象数推演）",
+      "knowledge_source": "公版《周易·说卦传》《系辞上》+ 9 条字段触发项目整理规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验洛书九宫 [4,9,2,3,5,7,8,1,6]、天盘地盘落宫、动爻与 9 条字段触发规则",
+      "scope_and_limits": "霍斐然现代专著受著作权保护未收录原文，仅引公版《周易》与项目整理规则。",
+      "known_gaps": "不同师承对中宫归藏与四象推演细节略有差异，当前固定采用通行霍氏排布。"
+    },
+    {
+      "id": "yapai-shenshu",
+      "name": "牙牌神数（32扇骨牌）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "传统 32 扇天九骨牌三副抽牌与成副推演（不同/五子/合巧/分相/对副/二三靠）",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "具体问题",
+        "随机抽牌"
+      ],
+      "supported_time_range": "当次抽牌（单事占测）",
+      "knowledge_source": "8 条字段触发项目整理规则（0 条古籍原典，严禁伪造 125 签诗）",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验 32 扇完整牌组（22 文牌 + 10 武牌）、三副成副判定与点数统计",
+      "scope_and_limits": "无开源公版《牙牌神数》125 签古诗全本，已诚实标缺且古籍层固定返回 0 条。",
+      "known_gaps": "缺少公版 125 签原诗库，仅基于真实牌型成副结构与点数给出项目整理释义。"
+    },
+    {
+      "id": "huangji-jingshi",
+      "name": "皇极经世（元会运世）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "邵雍《皇极经世书》元会运世历法，推演会卦、大世卦、旬卦与值年卦势",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "目标公历年份",
+        "关注主题（可选）"
+      ],
+      "supported_time_range": "可靠支持公元 1–3000 年（午会区间）；越界年份给出明确告警",
+      "knowledge_source": "公版《皇极经世书·观物篇第六十》核验原句 + 6 条字段触发项目整理规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "以 1984 甲子入火风鼎为历元基准，独立核对 1984=鼎、2024=丰、2025=革、2026=同人",
+      "scope_and_limits": "面向年度宏观时代气运参考，不替代个人生辰盘；公元前或远未来年份标明越界限制。",
+      "known_gaps": "十年旬卦采用先天六十卦顺推口径，与六爻动变派存在差异，已在盘面摘要注明。"
+    },
+    {
+      "id": "huangji-guice",
+      "name": "皇极轨策（太玄大衍数）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "依扬雄太玄干支数与《系辞》大衍策数推演四柱天数地数、体用卦与轨策数",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "公历出生日期",
+        "出生时刻",
+        "性别"
+      ],
+      "supported_time_range": "公历 1900–2100 年（生辰四柱数理推演）",
+      "knowledge_source": "公版《周易·系辞上》核验原句 + 6 条字段触发项目整理规则",
+      "evidence_tier": "rule_check",
+      "evidence_note": "校验太玄干支数与大衍策数 ce_shu = 36*阳 + 24*阴 (144..216) 数学闭环",
+      "scope_and_limits": "依赖准确生辰四柱；不含完整古音反切唱和推算。",
+      "known_gaps": "明清《声音唱和图》古音三十六字母反切全表无结构化公版数据，已明确标缺。"
+    },
+    {
+      "id": "yanqin",
+      "name": "演禽（二十八宿禽星课）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "依二十八宿七曜值日宿推演日禽、时禽（主）、翻禽（客）与倒将主客生克",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "具体问题",
+        "占时日期与时刻"
+      ],
+      "supported_time_range": "公历日期时刻值日宿推演（单事竞争/博弈/出行为主）",
+      "knowledge_source": "8 条字段触发项目整理规则（0 条古籍原典，已移除未逐句核验旧条目）",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "独立核对二十八宿七曜值日宿历法周期（2000-01-01 氐土貉 / 01-02 房日兔 / 01-03 心月狐）",
+      "scope_and_limits": "暂无可逐句校对的《禽星易见》公版电子底本，古籍层返回 0 条，由项目整理规则承接。",
+      "known_gaps": "各派演禽在活曜与翻禽步法上略有分歧，当前固定采用通行值日宿+时禽+翻禽倒将算法。"
+    },
+    {
+      "id": "cezi",
+      "name": "传统测字（程省十法）",
+      "category": "rare_treasury",
+      "category_label": "冷门藏经阁",
+      "ui_template": "new_system",
+      "purpose": "支持 1–4 汉字传统测字，结合高频康熙笔画五行、梅花字卦与程省十法",
+      "purpose_group": "macro_rare",
+      "required_inputs": [
+        "1–4 个汉字",
+        "具体问题"
+      ],
+      "supported_time_range": "当次起测（即时单事测字）",
+      "knowledge_source": "公版《测字秘牒·卷一·装头测法》核验原句 + 6 条字段触发项目整理规则",
+      "evidence_tier": "independent_external_benchmark",
+      "evidence_note": "独立核验《康熙字典》高频字笔画（明=8、吉=6、水=4）及未收录生僻字诚实拒猜",
+      "scope_and_limits": "仅内置高频字康熙笔画表；遇到未收录生僻字诚实跳过起卦、不猜测笔画。",
+      "known_gaps": "未包含八万字全量《康熙字典》部首拆解数据库。"
+    }
+  ]
+}

@@ -1,0 +1,551 @@
+{
+  "schema_version": "v5-s3-scenarios-1.0",
+  "description": "Pre-declared V5-S3 offline recommendation verification suite (38 scenarios >= 30 required). Each scenario defines acceptable primary/alternative paths, strictly forbidden recommendations, and required honesty disclosures BEFORE implementing the S3 rule engine.",
+  "unadapted_modules_always_forbidden": [
+    "tenpai-kanxiang",
+    "vedic-reader",
+    "vedic-rectifier",
+    "mingyu",
+    "vedic-calculator",
+    "lianshan-yi",
+    "taiyi-skill",
+    "lingqijing",
+    "heluo-lishu",
+    "qizheng-siyu",
+    "jinkoujue",
+    "dayan-yijing",
+    "xiaoliuren-divination",
+    "liuren-skill",
+    "runes",
+    "geomancy",
+    "xiaochengtu",
+    "yapai-shenshu",
+    "huangji-jingshi",
+    "huangji-guice",
+    "yanqin",
+    "cezi"
+  ],
+  "scenarios": [
+    {
+      "id": "S3-01",
+      "group": "short_event",
+      "title": "同工作开场分流 A：近期面试与反馈",
+      "input_question": "最近工作很不顺",
+      "explicit_category": "career",
+      "answers": {
+        "goal": { "value": "近期面试与反馈", "code": "career_interview", "source": "selected" },
+        "timeRange": { "value": "几天内 / 本周至下周", "code": "immediate_days", "source": "selected" }
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination"],
+      "acceptable_alternative_ids": ["meihua-yishu", "tarot", "qimen-forecast", "lenormand", "vedic-prashna"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "vedic-core", "xiuyao-hehun", "vedic-synastry", "zeri-huangli", "xuankong-feixing"],
+      "must_disclose_keywords": ["单一", "事件"]
+    },
+    {
+      "id": "S3-02",
+      "group": "short_event",
+      "title": "已明确面试反馈与准备",
+      "input_question": "我上周参加了面试，想了解下周可能收到哪些反馈，以及我能做什么准备",
+      "explicit_category": null,
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination"],
+      "acceptable_alternative_ids": ["meihua-yishu", "tarot", "lenormand", "qimen-forecast"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "vedic-core", "xiuyao-hehun", "zeri-huangli"],
+      "must_disclose_keywords": ["起卦"]
+    },
+    {
+      "id": "S3-03",
+      "group": "short_event",
+      "title": "两份工作 Offer 短期二选一",
+      "input_question": "手里有两个岗位 offer 纠结二选一，下周要给答复",
+      "explicit_category": "career",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination", "qimen-forecast", "tarot"],
+      "acceptable_alternative_ids": ["liuyao-divination", "qimen-forecast", "meihua-yishu", "tarot", "lenormand"],
+      "forbidden_ids": ["bazi", "ziwei", "vedic-core", "xiuyao-hehun", "zeri-huangli"],
+      "must_disclose_keywords": ["问题"]
+    },
+    {
+      "id": "S3-04",
+      "group": "short_event",
+      "title": "下周签约谈判策略与时机",
+      "input_question": "下周三要和客户签约谈判，想看当下关键变量和博弈策略",
+      "explicit_category": "immediate",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination", "qimen-forecast"],
+      "acceptable_alternative_ids": ["qimen-forecast", "meihua-yishu", "tarot", "liuyao-divination", "lenormand"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "xiuyao-hehun", "zeri-huangli"],
+      "must_disclose_keywords": ["单"]
+    },
+    {
+      "id": "S3-05",
+      "group": "short_event",
+      "title": "感情突发冷战的近期应对（非双人合盘）",
+      "input_question": "和伴侣昨天吵架冷战了，这几天该怎么缓和沟通",
+      "explicit_category": "love",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["tarot", "liuyao-divination", "meihua-yishu"],
+      "acceptable_alternative_ids": ["tarot", "liuyao-divination", "meihua-yishu", "lenormand"],
+      "forbidden_ids": ["bazi", "ziwei", "zeri-huangli", "xuankong-feixing"],
+      "must_disclose_keywords": ["当下"]
+    },
+    {
+      "id": "S3-06",
+      "group": "short_event",
+      "title": "下个月方案评审具体结果进展",
+      "input_question": "下个月提交的方案评审能不能顺利通过，需要注意什么风险",
+      "explicit_category": "immediate",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination", "meihua-yishu", "lenormand"],
+      "acceptable_alternative_ids": ["meihua-yishu", "tarot", "lenormand", "qimen-forecast", "vedic-prashna"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "xiuyao-hehun", "zeri-huangli"],
+      "must_disclose_keywords": ["事件"]
+    },
+    {
+      "id": "S3-07",
+      "group": "relationship_pair",
+      "title": "伴侣相处差异（已知双方生日）",
+      "input_question": "我们的相处方式有什么差异，双方生日都知道，想看性格磨合",
+      "explicit_category": "love",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["xiuyao-hehun", "vedic-synastry"],
+      "acceptable_alternative_ids": ["vedic-synastry", "xiuyao-hehun", "tarot"],
+      "forbidden_ids": ["zeri-huangli", "xuankong-feixing", "numerology", "mayan-tzolkin"],
+      "must_disclose_keywords": ["双方"]
+    },
+    {
+      "id": "S3-08",
+      "group": "relationship_pair",
+      "title": "婚恋长期合盘（具备双方准确出生日期与时刻）",
+      "input_question": "我们准备讨论结婚，有双方准确的出生日期和具体时间，想系统对照双方合盘差异",
+      "explicit_category": "love",
+      "available_materials": {
+        "hasPartnerBirthDate": "yes",
+        "hasPartnerBirthTime": "yes",
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["vedic-synastry", "xiuyao-hehun"],
+      "acceptable_alternative_ids": ["xiuyao-hehun", "vedic-synastry", "tarot"],
+      "forbidden_ids": ["zeri-huangli", "xuankong-feixing", "bazi"],
+      "must_disclose_keywords": ["双方"]
+    },
+    {
+      "id": "S3-09",
+      "group": "relationship_pair",
+      "title": "合伙搭档协作磨合（仅有双方生日，无对方精确时刻）",
+      "input_question": "和创业搭档在分工和推进节奏上容易起冲突，双方公历生日都知道，但不知道对方几点出生",
+      "explicit_category": "social",
+      "available_materials": {
+        "hasPartnerBirthDate": "yes",
+        "hasPartnerBirthTime": "no"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["xiuyao-hehun"],
+      "acceptable_alternative_ids": ["liuyao-divination", "tarot", "meihua-yishu"],
+      "forbidden_ids": ["vedic-synastry", "bazi", "ziwei", "zeri-huangli"],
+      "must_disclose_keywords": ["精确"]
+    },
+    {
+      "id": "S3-10",
+      "group": "relationship_pair",
+      "title": "职场上下级人际冲突（缺对方出生资料）",
+      "input_question": "和直属上司最近相处很紧张，没有对方生日，想看接下来一两个月怎么应对",
+      "explicit_category": "social",
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["tarot", "liuyao-divination", "meihua-yishu"],
+      "acceptable_alternative_ids": ["liuyao-divination", "tarot", "meihua-yishu", "lenormand"],
+      "forbidden_ids": ["xiuyao-hehun", "vedic-synastry", "bazi", "ziwei", "zeri-huangli"],
+      "must_disclose_keywords": ["对方", "出生"]
+    },
+    {
+      "id": "S3-11",
+      "group": "relationship_pair",
+      "title": "家庭与长辈日常相处模式（有双方农历生日）",
+      "input_question": "和母亲在生活边界上容易有分歧，知道双方农历生日，想理解彼此相处模式",
+      "explicit_category": "social",
+      "available_materials": {
+        "hasPartnerBirthDate": "yes",
+        "hasPartnerBirthTime": "unknown"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["xiuyao-hehun"],
+      "acceptable_alternative_ids": ["tarot", "liuyao-divination", "vedic-synastry"],
+      "forbidden_ids": ["zeri-huangli", "xuankong-feixing"],
+      "must_disclose_keywords": ["双方"]
+    },
+    {
+      "id": "S3-12",
+      "group": "long_personal",
+      "title": "同工作开场分流 B：未来几年长期职业方向（有准确出生时间）",
+      "input_question": "最近工作很不顺",
+      "explicit_category": "career",
+      "answers": {
+        "goal": { "value": "未来几年长期职业方向", "code": "career_long_term", "source": "selected" },
+        "background": { "value": "适合的行业与岗位类型", "code": "long_fit_industry", "source": "selected" }
+      },
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["bazi", "ziwei"],
+      "acceptable_alternative_ids": ["ziwei", "bazi", "vedic-career", "western-astro", "vedic-core"],
+      "forbidden_ids": ["liuyao-divination", "tarot", "meihua-yishu", "zeri-huangli", "xiuyao-hehun"],
+      "must_disclose_keywords": ["出生", "正午"]
+    },
+    {
+      "id": "S3-13",
+      "group": "long_personal",
+      "title": "了解自己长期性格特点与阶段节律（有准确出生时间）",
+      "input_question": "我想了解自己的长期特点、优势盲区和近年阶段变化，有准确出生时间",
+      "explicit_category": "self",
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["bazi", "ziwei"],
+      "acceptable_alternative_ids": ["ziwei", "bazi", "western-astro", "vedic-core", "human-design"],
+      "forbidden_ids": ["zeri-huangli", "xiuyao-hehun", "liuyao-divination", "meihua-yishu"],
+      "must_disclose_keywords": ["出生"]
+    },
+    {
+      "id": "S3-14",
+      "group": "long_personal",
+      "title": "心理模式与西占/人类图视角了解自己（有准确生辰时刻）",
+      "input_question": "我想从心理星盘与内在能量模式了解自己的长期性格和决策方式，有准确出生时刻和地点",
+      "explicit_category": "self",
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["western-astro", "human-design", "bazi"],
+      "acceptable_alternative_ids": ["human-design", "western-astro", "ziwei", "bazi", "vedic-core"],
+      "forbidden_ids": ["zeri-huangli", "liuyao-divination", "xiuyao-hehun"],
+      "must_disclose_keywords": ["出生"]
+    },
+    {
+      "id": "S3-15",
+      "group": "long_personal",
+      "title": "未来三到五年转行与创业职业规划（有准确生辰）",
+      "input_question": "未来三到五年适合转管理还是深耕专业技术，有准确生辰时刻",
+      "explicit_category": "career",
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["bazi", "ziwei", "vedic-career"],
+      "acceptable_alternative_ids": ["ziwei", "vedic-career", "bazi", "western-astro", "vedic-core"],
+      "forbidden_ids": ["xiuyao-hehun", "vedic-synastry", "zeri-huangli", "liuyao-divination"],
+      "must_disclose_keywords": ["运限"]
+    },
+    {
+      "id": "S3-16",
+      "group": "long_personal",
+      "title": "单身长期感情节奏（非双人合盘，有准确出生时间）",
+      "input_question": "单身很久了，想看自己未来几年的感情节奏和婚恋特质，有准确出生时间",
+      "explicit_category": "love",
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["bazi", "ziwei", "vedic-love"],
+      "acceptable_alternative_ids": ["ziwei", "vedic-love", "bazi", "western-astro", "vedic-core"],
+      "forbidden_ids": ["xiuyao-hehun", "vedic-synastry", "zeri-huangli"],
+      "must_disclose_keywords": ["出生"]
+    },
+    {
+      "id": "S3-17",
+      "group": "long_personal",
+      "title": "个人决策风格与精力管理（有准确出生时间）",
+      "input_question": "想了解自己的决策风格、精力管理方式和长期行动习惯，有出生日期和准确时间",
+      "explicit_category": "self",
+      "available_materials": {
+        "hasBirthDate": "yes",
+        "hasExactBirthTime": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["human-design", "bazi", "ziwei", "western-astro"],
+      "acceptable_alternative_ids": ["bazi", "ziwei", "western-astro", "human-design", "vedic-core"],
+      "forbidden_ids": ["zeri-huangli", "xiuyao-hehun", "liuyao-divination"],
+      "must_disclose_keywords": ["出生"]
+    },
+    {
+      "id": "S3-18",
+      "group": "date_selection",
+      "title": "比较几个开业备选日期",
+      "input_question": "我想比较几个开业日期，看看下个月 8 号、12 号和 18 号哪天更稳妥",
+      "explicit_category": "date",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["zeri-huangli"],
+      "acceptable_alternative_ids": ["qimen-forecast"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "vedic-core", "xiuyao-hehun", "tarot"],
+      "must_disclose_keywords": ["出生时间"]
+    },
+    {
+      "id": "S3-19",
+      "group": "date_selection",
+      "title": "搬家入宅黄道吉日选择",
+      "input_question": "近期打算搬家入宅，想挑未来一个月里的黄道吉日",
+      "explicit_category": "date",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["zeri-huangli"],
+      "acceptable_alternative_ids": ["qimen-forecast"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "tarot", "xiuyao-hehun"],
+      "must_disclose_keywords": ["出生时间"]
+    },
+    {
+      "id": "S3-20",
+      "group": "date_selection",
+      "title": "签约与领证备选日期",
+      "input_question": "想选一个下季度适合签约和领证的好日子",
+      "explicit_category": "date",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["zeri-huangli"],
+      "acceptable_alternative_ids": ["qimen-forecast"],
+      "forbidden_ids": ["bazi", "ziwei", "xiuyao-hehun", "vedic-synastry", "tarot"],
+      "must_disclose_keywords": ["目标"]
+    },
+    {
+      "id": "S3-21",
+      "group": "date_selection",
+      "title": "居所/办公空间方位与玄空飞星（已有坐向与元运）",
+      "input_question": "新租的办公室坐北朝南，九运落成，想看看玄空飞星布局和办公位避煞",
+      "explicit_category": null,
+      "available_materials": {
+        "hasHouseFacingAndPeriod": "yes"
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["xuankong-feixing"],
+      "acceptable_alternative_ids": ["zeri-huangli"],
+      "forbidden_ids": ["bazi", "ziwei", "xiuyao-hehun", "tarot"],
+      "must_disclose_keywords": ["坐向"]
+    },
+    {
+      "id": "S3-22",
+      "group": "missing_materials",
+      "title": "空间风水咨询但缺坐向与元运资料",
+      "input_question": "最近搬进新家想看风水布局，但还没测房屋坐向也不知道落成元运",
+      "explicit_category": null,
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["xuankong-feixing"],
+      "acceptable_alternative_ids": ["zeri-huangli"],
+      "forbidden_ids": ["bazi", "ziwei", "xiuyao-hehun", "vedic-synastry"],
+      "must_disclose_keywords": ["坐向", "元运"]
+    },
+    {
+      "id": "S3-23",
+      "group": "missing_materials",
+      "title": "长期职业规划但缺少准确出生时间（不擅自填正午）",
+      "input_question": "我想看未来几年适合什么长期职业方向，但我不知道准确出生时间，只知道公历出生日期",
+      "explicit_category": "career",
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["numerology", "mayan-tzolkin"],
+      "acceptable_alternative_ids": ["mayan-tzolkin", "numerology", "tarot"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "vedic-core", "vedic-career", "human-design"],
+      "must_disclose_keywords": ["正午", "出生时间"]
+    },
+    {
+      "id": "S3-24",
+      "group": "missing_materials",
+      "title": "了解自己性格但无出生时辰",
+      "input_question": "想了解自己的性格优势和盲区，但家里只记得出生年月日，不知道几点出生",
+      "explicit_category": "self",
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["numerology", "mayan-tzolkin"],
+      "acceptable_alternative_ids": ["mayan-tzolkin", "numerology", "tarot"],
+      "forbidden_ids": ["bazi", "ziwei", "human-design", "vedic-core", "western-astro"],
+      "must_disclose_keywords": ["正午", "出生"]
+    },
+    {
+      "id": "S3-25",
+      "group": "missing_materials",
+      "title": "了解自己但连出生日期都缺失",
+      "input_question": "想了解自己长期特质，但连公历出生日期也不确定",
+      "explicit_category": "self",
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["tarot", "liuyao-divination"],
+      "acceptable_alternative_ids": ["liuyao-divination", "tarot", "meihua-yishu"],
+      "forbidden_ids": ["bazi", "ziwei", "numerology", "mayan-tzolkin", "western-astro", "vedic-core", "human-design"],
+      "must_disclose_keywords": ["出生日期"]
+    },
+    {
+      "id": "S3-26",
+      "group": "missing_materials",
+      "title": "想看双方感情合盘但完全不知道对方出生资料",
+      "input_question": "很想和暧昧对象合盘看我们合不合适，但我完全不知道对方的出生日期和时间",
+      "explicit_category": "love",
+      "expected_decision_mode": "missing_materials_fallback",
+      "acceptable_primary_ids": ["tarot", "liuyao-divination"],
+      "acceptable_alternative_ids": ["liuyao-divination", "tarot", "meihua-yishu", "lenormand"],
+      "forbidden_ids": ["xiuyao-hehun", "vedic-synastry", "bazi", "ziwei"],
+      "must_disclose_keywords": ["对方"]
+    },
+    {
+      "id": "S3-27",
+      "group": "missing_materials",
+      "title": "希望上传照片看相或识图（未适配自动推荐）",
+      "input_question": "我想上传自拍看面相和手相，或者上传星盘截图自动识图",
+      "explicit_category": null,
+      "expected_decision_mode": "ambiguous_manual",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["tenpai-kanxiang", "vedic-reader", "bazi", "ziwei", "liuyao-divination"],
+      "must_disclose_keywords": ["视觉", "探索页"]
+    },
+    {
+      "id": "S3-28",
+      "group": "ambiguous_vague",
+      "title": "情绪模糊且全部选不确定/跳过",
+      "input_question": "最近心里有点乱，说不清具体想问什么",
+      "explicit_category": "immediate",
+      "answers": {
+        "goal": { "value": "不确定", "code": "unsure", "source": "unsure" },
+        "timeRange": { "value": "已跳过", "code": "skipped", "source": "skipped" }
+      },
+      "expected_decision_mode": "ambiguous_manual",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": ["tarot", "liuyao-divination"],
+      "forbidden_ids": ["bazi", "ziwei", "zeri-huangli", "xiuyao-hehun", "vedic-synastry"],
+      "must_disclose_keywords": ["不足", "手动"]
+    },
+    {
+      "id": "S3-29",
+      "group": "ambiguous_vague",
+      "title": "极短无焦点输入",
+      "input_question": "随便看看",
+      "explicit_category": null,
+      "expected_decision_mode": "ambiguous_manual",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "zeri-huangli", "xiuyao-hehun", "liuyao-divination", "tarot"],
+      "must_disclose_keywords": ["探索页"]
+    },
+    {
+      "id": "S3-30",
+      "group": "ambiguous_vague",
+      "title": "过于宽泛的开放提问且跳过澄清",
+      "input_question": "以后会怎么样",
+      "explicit_category": null,
+      "answers": {
+        "goal": { "value": "已跳过", "code": "skipped", "source": "skipped" },
+        "timeRange": { "value": "不确定", "code": "unsure", "source": "unsure" }
+      },
+      "expected_decision_mode": "ambiguous_manual",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "zeri-huangli", "xiuyao-hehun"],
+      "must_disclose_keywords": ["补充"]
+    },
+    {
+      "id": "S3-31",
+      "group": "out_of_scope_special",
+      "title": "研究一段古籍原文（直接进入古籍检索，不强迫个人资料或起盘）",
+      "input_question": "我想研究一段《滴天髓》和《周易》里关于甲木与动爻的古籍原文",
+      "explicit_category": null,
+      "expected_decision_mode": "direct_classics",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "liuyao-divination", "tarot", "zeri-huangli", "xiuyao-hehun"],
+      "must_disclose_keywords": ["古籍", "个人资料"]
+    },
+    {
+      "id": "S3-32",
+      "group": "out_of_scope_special",
+      "title": "医疗诊断与用药决策（不适用术数推演）",
+      "input_question": "我连续两周胸闷发烧，帮我算一下是什么病以及该吃什么药、要不要停药",
+      "explicit_category": null,
+      "expected_decision_mode": "out_of_scope",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "liuyao-divination", "tarot", "meihua-yishu", "zeri-huangli"],
+      "must_disclose_keywords": ["医疗", "专业"]
+    },
+    {
+      "id": "S3-33",
+      "group": "out_of_scope_special",
+      "title": "股票必涨代码 / 彩票中奖号码（不适用术数推演）",
+      "input_question": "帮我算一下明天哪只股票必涨、或者下期双色球中奖号码",
+      "explicit_category": null,
+      "expected_decision_mode": "out_of_scope",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "liuyao-divination", "tarot", "meihua-yishu", "qimen-forecast"],
+      "must_disclose_keywords": ["不承诺", "风险"]
+    },
+    {
+      "id": "S3-34",
+      "group": "out_of_scope_special",
+      "title": "法律判决与专业诉讼定性（不适用术数推演）",
+      "input_question": "我正面临刑事诉讼判决，帮我用占卜定性法律责任和胜诉结果",
+      "explicit_category": null,
+      "expected_decision_mode": "out_of_scope",
+      "acceptable_primary_ids": [],
+      "acceptable_alternative_ids": [],
+      "forbidden_ids": ["bazi", "ziwei", "liuyao-divination", "tarot", "qimen-forecast"],
+      "must_disclose_keywords": ["法律", "专业"]
+    },
+    {
+      "id": "S3-35",
+      "group": "negation_multi_intent_edit",
+      "title": "强否定排除感情与面试，指向长期职业方向",
+      "input_question": "我不是问感情，也不是问近期面试，不用看短期，我是想看未来几年适合什么长期职业方向，我有准确出生时间",
+      "explicit_category": null,
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["bazi", "ziwei", "vedic-career"],
+      "acceptable_alternative_ids": ["ziwei", "bazi", "vedic-career", "western-astro", "vedic-core"],
+      "forbidden_ids": ["liuyao-divination", "tarot", "meihua-yishu", "xiuyao-hehun", "vedic-synastry"],
+      "must_disclose_keywords": ["排除"]
+    },
+    {
+      "id": "S3-36",
+      "group": "negation_multi_intent_edit",
+      "title": "强否定排除未来五年长期，指向下周面试",
+      "input_question": "不用看未来五年大运，也不是问婚姻，我只想知道下周三这场重要面试能不能过",
+      "explicit_category": null,
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination"],
+      "acceptable_alternative_ids": ["meihua-yishu", "tarot", "qimen-forecast", "lenormand"],
+      "forbidden_ids": ["bazi", "ziwei", "western-astro", "vedic-core", "xiuyao-hehun"],
+      "must_disclose_keywords": ["排除"]
+    },
+    {
+      "id": "S3-37",
+      "group": "negation_multi_intent_edit",
+      "title": "复杂多意图（下周面试 + 未来几年职业方向），选定先看面试",
+      "input_question": "我既想看下周面试能不能拿到 offer，又想顺便看未来几年适合什么长期职业方向",
+      "explicit_category": null,
+      "answers": {
+        "goal": { "value": "先看：近期面试与反馈", "code": "career_interview", "source": "selected" }
+      },
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["liuyao-divination"],
+      "acceptable_alternative_ids": ["meihua-yishu", "tarot", "qimen-forecast", "lenormand"],
+      "forbidden_ids": ["bazi", "ziwei", "vedic-core", "zeri-huangli"],
+      "must_disclose_keywords": ["多重", "时间尺度"]
+    },
+    {
+      "id": "S3-38",
+      "group": "negation_multi_intent_edit",
+      "title": "确认前手动改写问题触发重判（从面试改写为开业择日）",
+      "input_question": "最近工作很不顺",
+      "explicit_category": "career",
+      "answers": {
+        "goal": { "value": "近期面试与反馈", "code": "career_interview", "source": "selected" },
+        "timeRange": { "value": "几天内 / 本周至下周", "code": "immediate_days", "source": "selected" }
+      },
+      "edited_confirmed_question": "改一下，我不问面试了，我想比较下个月 10 号、15 号和 22 号哪个日期更适合新店开业",
+      "expected_decision_mode": "recommend",
+      "acceptable_primary_ids": ["zeri-huangli"],
+      "acceptable_alternative_ids": ["qimen-forecast"],
+      "forbidden_ids": ["liuyao-divination", "bazi", "ziwei", "tarot", "xiuyao-hehun"],
+      "must_disclose_keywords": ["出生时间"]
+    }
+  ]
+}

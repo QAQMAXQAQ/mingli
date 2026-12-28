@@ -1,0 +1,266 @@
+import { getDeviceToday } from "../utils/dateTime";
+
+const TROPICAL_SIGNS = [
+  { name: "白羊座", sym: "♈", element: "火", modality: "开创", ruler: "火星", color: "#c83e37" },
+  { name: "金牛座", sym: "♉", element: "土", modality: "固定", ruler: "金星", color: "#a67532" },
+  { name: "双子座", sym: "♊", element: "风", modality: "变动", ruler: "水星", color: "#c9921a" },
+  { name: "巨蟹座", sym: "♋", element: "水", modality: "开创", ruler: "月亮", color: "#2665a8" },
+  { name: "狮子座", sym: "♌", element: "火", modality: "固定", ruler: "太阳", color: "#c83e37" },
+  { name: "处女座", sym: "♍", element: "土", modality: "变动", ruler: "水星", color: "#a67532" },
+  { name: "天秤座", sym: "♎", element: "风", modality: "开创", ruler: "金星", color: "#c9921a" },
+  { name: "天蝎座", sym: "♏", element: "水", modality: "固定", ruler: "冥王星", color: "#2665a8" },
+  { name: "射手座", sym: "♐", element: "火", modality: "变动", ruler: "木星", color: "#c83e37" },
+  { name: "摩羯座", sym: "♑", element: "土", modality: "开创", ruler: "土星", color: "#a67532" },
+  { name: "水瓶座", sym: "♒", element: "风", modality: "固定", ruler: "天王星", color: "#c9921a" },
+  { name: "双鱼座", sym: "♓", element: "水", modality: "变动", ruler: "海王星", color: "#2665a8" },
+];
+
+const HOUSE_THEMES = [
+  "命宫 · 自我形象与人生底色",
+  "财帛宫 · 正财收入与价值观",
+  "兄弟宫 · 沟通学习与短途出行",
+  "田宅宫 · 原生家庭与内在根基",
+  "子女宫 · 恋爱创意与才华表达",
+  "奴仆宫 · 日常工作与身心健康",
+  "夫妻宫 · 伴侣关系与重要合伙",
+  "疾厄宫 · 偏财资源与深度蜕变",
+  "迁移宫 · 远行深造与高阶视野",
+  "官禄宫 · 事业成就与社会地位",
+  "福德宫 · 人脉社群与长远愿景",
+  "玄秘宫 · 潜意识沉淀与隐秘贵人",
+];
+
+// 古典庙旺落陷简表
+const DIGNITY_TABLE: Record<string, { domicile: string[]; exaltation: string[]; detriment: string[]; fall: string[] }> = {
+  太阳: { domicile: ["狮子座"], exaltation: ["白羊座"], detriment: ["水瓶座"], fall: ["天秤座"] },
+  月亮: { domicile: ["巨蟹座"], exaltation: ["金牛座"], detriment: ["摩羯座"], fall: ["天蝎座"] },
+  水星: { domicile: ["双子座", "处女座"], exaltation: ["处女座"], detriment: ["射手座", "双鱼座"], fall: ["双鱼座"] },
+  金星: { domicile: ["金牛座", "天秤座"], exaltation: ["双鱼座"], detriment: ["天蝎座", "白羊座"], fall: ["处女座"] },
+  火星: { domicile: ["白羊座", "天蝎座"], exaltation: ["摩羯座"], detriment: ["天秤座", "金牛座"], fall: ["巨蟹座"] },
+  木星: { domicile: ["射手座", "双鱼座"], exaltation: ["巨蟹座"], detriment: ["双子座", "处女座"], fall: ["摩羯座"] },
+  土星: { domicile: ["摩羯座", "水瓶座"], exaltation: ["天秤座"], detriment: ["巨蟹座", "狮子座"], fall: ["白羊座"] },
+  天王星: { domicile: ["水瓶座"], exaltation: ["天蝎座"], detriment: ["狮子座"], fall: ["金牛座"] },
+  海王星: { domicile: ["双鱼座"], exaltation: ["巨蟹座"], detriment: ["处女座"], fall: ["摩羯座"] },
+  冥王星: { domicile: ["天蝎座"], exaltation: ["白羊座"], detriment: ["金牛座"], fall: ["天秤座"] },
+};
+
+function getDignity(planetName: string, signName: string): string {
+  const row = DIGNITY_TABLE[planetName];
+  if (!row) return "平";
+  if (row.domicile.includes(signName)) return "入庙";
+  if (row.exaltation.includes(signName)) return "耀升";
+  if (row.detriment.includes(signName)) return "失势";
+  if (row.fall.includes(signName)) return "落陷";
+  return "平";
+}
+
+export interface AstroPlanet {
+  id: string;
+  name: string;
+  sym: string;
+  longitude: number;
+  sign: string;
+  signSym: string;
+  element: string;
+  modality: string;
+  degree: number;
+  house: number;
+  dignity: string;
+}
+
+export interface AstroHouse {
+  house: number;
+  sign: string;
+  signSym: string;
+  ruler: string;
+  theme: string;
+  planets: string[];
+}
+
+export interface AstroAspect {
+  p1: string;
+  p2: string;
+  type: "合相" | "六合" | "刑相" | "拱相" | "冲相";
+  angle: number;
+  orb: number;
+  color: string;
+  nature: string;
+  lon1: number;
+  lon2: number;
+}
+
+function mod360(x: number): number {
+  return ((x % 360) + 360) % 360;
+}
+
+function toJulianDaysSinceJ2000(dateStr: string, timeStr: string, tzOffset = 8): number {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const [hh, mm] = (timeStr || "12:00").split(":").map(Number);
+  const utcH = (hh || 0) + (mm || 0) / 60 - tzOffset;
+  const a = Math.floor((14 - m) / 12);
+  const y2 = y + 4800 - a;
+  const m2 = m + 12 * a - 3;
+  const jdn =
+    d +
+    Math.floor((153 * m2 + 2) / 5) +
+    365 * y2 +
+    Math.floor(y2 / 4) -
+    Math.floor(y2 / 100) +
+    Math.floor(y2 / 400) -
+    32045;
+  return jdn + (utcH - 12) / 24 - 2451545.0;
+}
+
+function computePlanets(days: number, lon: number) {
+  const ascLon = mod360(280.46061837 + 360.98564736629 * days + lon);
+  const mcLon = mod360(ascLon - 90);
+  const defs = [
+    { id: "sun", name: "太阳", sym: "☉", lon: mod360(280.460 + 0.9856474 * days) },
+    { id: "moon", name: "月亮", sym: "☽", lon: mod360(218.316 + 13.176396 * days) },
+    { id: "mercury", name: "水星", sym: "☿", lon: mod360(252.251 + 4.092334 * days) },
+    { id: "venus", name: "金星", sym: "♀", lon: mod360(181.980 + 1.602130 * days) },
+    { id: "mars", name: "火星", sym: "♂", lon: mod360(355.433 + 0.524033 * days) },
+    { id: "jupiter", name: "木星", sym: "♃", lon: mod360(34.351 + 0.083091 * days) },
+    { id: "saturn", name: "土星", sym: "♄", lon: mod360(50.077 + 0.033460 * days) },
+    { id: "uranus", name: "天王星", sym: "♅", lon: mod360(313.232 + 0.011731 * days) },
+    { id: "neptune", name: "海王星", sym: "♆", lon: mod360(304.880 + 0.005981 * days) },
+    { id: "pluto", name: "冥王星", sym: "♇", lon: mod360(238.929 + 0.003975 * days) },
+    { id: "north_node", name: "北交点", sym: "☊", lon: mod360(125.0445 - 0.05295377 * days) },
+    { id: "asc", name: "上升点", sym: "AC", lon: ascLon },
+    { id: "mc", name: "中天", sym: "MC", lon: mcLon },
+  ];
+
+  const planets: AstroPlanet[] = defs.map((p) => {
+    const sIdx = Math.floor(p.lon / 30) % 12;
+    const sign = TROPICAL_SIGNS[sIdx];
+    const house = p.id === "asc" ? 1 : p.id === "mc" ? 10 : (Math.floor(mod360(p.lon - ascLon) / 30) % 12) + 1;
+    return {
+      id: p.id,
+      name: p.name,
+      sym: p.sym,
+      longitude: Number(p.lon.toFixed(2)),
+      sign: sign.name,
+      signSym: sign.sym,
+      element: sign.element,
+      modality: sign.modality,
+      degree: Number((p.lon % 30).toFixed(1)),
+      house,
+      dignity: getDignity(p.name, sign.name),
+    };
+  });
+
+  const houses: AstroHouse[] = Array.from({ length: 12 }, (_, idx) => {
+    const cuspLon = mod360(ascLon + idx * 30);
+    const sign = TROPICAL_SIGNS[Math.floor(cuspLon / 30) % 12];
+    const inHouse = planets
+      .filter((pl) => pl.house === idx + 1 && pl.id !== "asc" && pl.id !== "mc")
+      .map((pl) => `${pl.sym}${pl.name}`);
+    return {
+      house: idx + 1,
+      sign: sign.name,
+      signSym: sign.sym,
+      ruler: sign.ruler,
+      theme: HOUSE_THEMES[idx],
+      planets: inHouse,
+    };
+  });
+
+  return { ascLon, planets, houses };
+}
+
+function calcAspects(listA: AstroPlanet[], listB: AstroPlanet[], sameList: boolean): AstroAspect[] {
+  const aspectDefs: Array<{ type: AstroAspect["type"]; angle: number; orb: number; color: string; nature: string }> = [
+    { type: "合相", angle: 0, orb: 7, color: "#a67532", nature: "能量聚焦融合" },
+    { type: "六合", angle: 60, orb: 5, color: "#2e7d47", nature: "顺畅机会助力" },
+    { type: "刑相", angle: 90, orb: 6, color: "#c83e37", nature: "张力突破考验" },
+    { type: "拱相", angle: 120, orb: 6, color: "#2665a8", nature: "天赋和谐顺遂" },
+    { type: "冲相", angle: 180, orb: 7, color: "#c83e37", nature: "对立平衡课题" },
+  ];
+  const res: AstroAspect[] = [];
+  for (let i = 0; i < listA.length; i++) {
+    const startJ = sameList ? i + 1 : 0;
+    for (let j = startJ; j < listB.length; j++) {
+      const diff = Math.abs(listA[i].longitude - listB[j].longitude);
+      const sep = diff > 180 ? 360 - diff : diff;
+      for (const def of aspectDefs) {
+        const orb = Math.abs(sep - def.angle);
+        if (orb <= def.orb) {
+          res.push({
+            p1: listA[i].name,
+            p2: listB[j].name,
+            type: def.type,
+            angle: def.angle,
+            orb: Number(orb.toFixed(1)),
+            color: def.color,
+            nature: def.nature,
+            lon1: listA[i].longitude,
+            lon2: listB[j].longitude,
+          });
+          break;
+        }
+      }
+    }
+  }
+  return res.sort((a, b) => a.orb - b.orb).slice(0, 20);
+}
+
+export function calculateWesternAstroOffline(input: {
+  solar_date: string;
+  time_str: string;
+  longitude: number;
+  transit_date?: string;
+}) {
+  const natalDays = toJulianDaysSinceJ2000(input.solar_date, input.time_str, 8);
+  const { ascLon, planets: natalPlanets, houses: natalHouses } = computePlanets(natalDays, input.longitude);
+  const natalAspects = calcAspects(natalPlanets.slice(0, 10), natalPlanets.slice(0, 10), true);
+
+  const today = input.transit_date || getDeviceToday();
+  const transitDays = toJulianDaysSinceJ2000(today, "12:00", 8);
+  const { planets: transitPlanets } = computePlanets(transitDays, input.longitude);
+  const transitAspects = calcAspects(transitPlanets.slice(0, 7), natalPlanets.slice(0, 10), false);
+
+  const core10 = natalPlanets.slice(0, 10);
+  const elementCounts = ["火", "土", "风", "水"].map((el) => ({
+    element: el,
+    count: core10.filter((p) => p.element === el).length,
+  }));
+  const modalityCounts = ["开创", "固定", "变动"].map((mod) => ({
+    modality: mod,
+    count: core10.filter((p) => p.modality === mod).length,
+  }));
+
+  const sun = natalPlanets[0];
+  const moon = natalPlanets[1];
+  const asc = natalPlanets.find((p) => p.id === "asc")!;
+  const mc = natalPlanets.find((p) => p.id === "mc")!;
+  const tMoon = transitPlanets[1];
+
+  const data = {
+    school: "western-astro",
+    birth: { solar_date: input.solar_date, time_str: input.time_str, longitude: input.longitude },
+    transit_date: today,
+    asc_longitude: Number(ascLon.toFixed(2)),
+    natal_planets: natalPlanets,
+    natal_houses: natalHouses,
+    natal_aspects: natalAspects,
+    transit_planets: transitPlanets,
+    transit_aspects: transitAspects,
+    elements: elementCounts,
+    modalities: modalityCounts,
+  };
+
+  const md = [
+    "## 离线西洋占星 · 本命与流日行运详盘",
+    "",
+    `- **核心四轴与三巨头**：太阳 **${sun.sign} ${sun.degree}°**（第${sun.house}宫·${sun.dignity}） · 月亮 **${moon.sign} ${moon.degree}°**（第${moon.house}宫·${moon.dignity}） · 上升 **${asc.sign} ${asc.degree}°** · 中天 **${mc.sign} ${mc.degree}°**`,
+    `- **四元素分布**：${elementCounts.map((e) => `${e.element}${e.count}`).join(" / ")} ｜ **三模式**：${modalityCounts.map((m) => `${m.modality}${m.count}`).join(" / ")}`,
+    `- **当日流日行运（${today}）**：行运月亮落 **${tMoon.sign}**（过境本命第 **${tMoon.house}** 宫）`,
+    `- **主要流日相位**：${transitAspects.slice(0, 5).map((a) => `行运${a.p1}${a.type}本命${a.p2}(容许${a.orb}°)`).join("；") || "当日相位平和"}`,
+    "",
+    "> 上方已生成含十大行星、北交点、上升/中天、12 宫位宫头与完整相位表的详盘，点击任意星体或相位可追溯《四书》与古典占星出处。",
+  ].join("\n");
+
+  return { contextJson: data, offlineMarkdown: md };
+}
+
+export { TROPICAL_SIGNS };

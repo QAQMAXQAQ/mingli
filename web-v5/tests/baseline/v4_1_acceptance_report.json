@@ -1,0 +1,275 @@
+{
+  "version": "4.1.1-kp249-and-rule-separation",
+  "baseline_commit": "05b71f6",
+  "generated_at": "2026-12-28T13:05:00+08:00",
+  "scope_compliance": {
+    "modified_directory": "mobile-v4/",
+    "other_directories_untouched": true,
+    "workflows_untouched": true,
+    "committed_or_pushed": false,
+    "package_id": "com.shushu.pocket.v4",
+    "app_name": "术数口袋 V4",
+    "invariants_preserved": [
+      "offline_first_and_builtin_api",
+      "strict_prompt_constraints_and_truncation_limits",
+      "cross_system_per_section_isolation",
+      "no_agpl_code_copied_from_horosa_skill_main_zip"
+    ]
+  },
+  "verification_gates": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 56,
+      "passed": 56,
+      "failed": 0,
+      "duration_ms": 1009
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration_s": 4.24,
+      "offline_code_splitting": {
+        "enabled": true,
+        "strategy": "React.lazy route screens + Vite manualChunks (react-vendor, calendar-vendor, ui-icons), 100% local relative ./assets/*.js chunks",
+        "key_chunks_kb": {
+          "index_entry": 1259.38,
+          "calendar_vendor": 836.61,
+          "ReportChatScreen": 357.82,
+          "react_vendor": 134.66,
+          "llmClient": 99.12,
+          "NewSystemsScreen": 63.48,
+          "ClassicsLibraryScreen": 28.44,
+          "SettingsModal": 22.38,
+          "CrossSystemScreen": 11.44,
+          "ChartFormScreen": 10.65,
+          "VedicPrashnaScreen": 8.47
+        }
+      }
+    },
+    "e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 14,
+      "passed": 14,
+      "failed": 0,
+      "duration_s": 18.7,
+      "new_v4_1_specs": [
+        "V4.1-E2E-01: Bazi interactive chart (pillars & DaYun) and short-term vs long-term 5-year prompt consistency",
+        "V4.1-E2E-02: Ziwei 12-palace interactive chart (三方四正 linkage & dual-layer citation)",
+        "V4.1-E2E-03: Vedic Prashna isolates Classical Tajika vs KP249 (#42 Gemini 0°00′00″–1°53′20″, illegal value rejection, project-rule separation, zero 大运许可)"
+      ]
+    },
+    "android_local_build": {
+      "status": "NOT_VERIFIED_LOCAL_ENV_MISSING",
+      "evidence": "java -version returned 'Error: could not find java.dll' and ANDROID_HOME=NOT_SET; no local device/emulator attached. APK packaging remains handled by existing .github/workflows/build-android-apk-v4.yml on GitHub Actions."
+    }
+  },
+  "priority_1_five_year_luck_validation": {
+    "status": "PASS",
+    "files_modified": [
+      "src/services/promptEnhancements.ts",
+      "src/services/promptBuilder.ts",
+      "src/services/llmClient.ts",
+      "src/services/promptWorkspaceUtils.ts",
+      "src/components/ExternalFollowupModal.tsx",
+      "src/components/PromptExportSheet.tsx"
+    ],
+    "rules_enforced": [
+      "parseStrictYear rejects null, undefined, boolean, empty/whitespace strings, non-numeric strings, NaN, and years outside 1800..2200",
+      "makeValidatedInterval rejects inverted intervals (end < start) and abnormal single-step spans (>12y standard, >21y Vedic Dasha)",
+      "extractBaziTimingIntervals strictly forbids inferring end_year from next step start_year or +9 fallback in both structured da_yun and summary_zh paths",
+      "formatChartDataChinese emits explicit start_year-end_year ranges for real Bazi DaYun",
+      "hasCombinedBaziZiweiTimingCoverage requires both Bazi and Ziwei to independently cover [anchorYear-5, anchorYear+5] when both exist (no cross-patching gaps)",
+      "short-term single questions default includeFiveYearTrend=false",
+      "UI (PromptExportSheet), Copy (buildUnifiedPrompt), Built-in AI (interpretChartOrCastDirect + sendFollowupDirect), and External Follow-up (buildExternalFollowupPrompt) all share resolvePromptCapabilities"
+    ],
+    "verified_counterexamples": [
+      "2026 anchor: [{start_year:2015},{start_year:2035}] (start_year only) -> allowFiveYearTrend=false",
+      "2026 anchor: [{start_year:null/' '/'abc'/0/false, end_year:2031}] -> allowFiveYearTrend=false",
+      "2026 anchor: [{start_year:2031, end_year:2021}] (inverted) & [{start_year:2015, end_year:2035}] (abnormal span 20y) -> allowFiveYearTrend=false",
+      "2026 anchor: [{2015..2024},{2026..2035}] (2025 gap) -> allowFiveYearTrend=false",
+      "Summary path bare '2015年5岁甲子、2035年25岁乙丑' -> allowFiveYearTrend=false; explicit '2015-2024年...、2025-2034年...' -> allowFiveYearTrend=true",
+      "Combined bazi-ziwei where Bazi stops at 2024 and Ziwei covers 2016..2035 -> allowFiveYearTrend=false",
+      "Valid consecutive [2015..2024, 2025..2034] -> allowFiveYearTrend=true; short-term question -> defaultFiveYearTrend=false"
+    ]
+  },
+  "priority_2_structured_classic_matching": {
+    "status": "PASS",
+    "files_modified": [
+      "src/services/knowledgeIndex.ts",
+      "src/services/chartClassicLinker.ts",
+      "src/services/promptBuilder.ts",
+      "src/screens/ReportChatScreen.tsx",
+      "src/screens/VedicPrashnaScreen.tsx"
+    ],
+    "design": "Structured ClassicStructuredMeta (allowedSkills, purposes, methods, requiresChartConditions) evaluated against resolveStructuredMatchContext(skillId, contextJson); replaces keyword-blacklist-only filtering without modifying any original_text or explanation in public/classics/classics_db.json.",
+    "verified_cases": {
+      "classical_prashna_mode": "Matches vedic-c-2 (五十六颂·提问之道); excludes vedic-c-6 (大运许可), v4-vedic-kp249-1, and vedic_dasha_*",
+      "kp249_without_dasha": "Returns 0 authentic classics (no fabricated quote); exposes v4-vedic-kp249-1 strictly as project_compiled_rule (项目整理规则·非古籍原典); excludes vedic-c-2 (Classical Tajika) and vedic-c-6 (requires has_dasha)",
+      "no_match_strict": "Empty Prashna context {} and Yapai Shenshu return 0 classics with honest no-match notice",
+      "original_text_integrity": "Verified public/classics/classics_db.json vedic-c-6 remains 100% unmodified"
+    }
+  },
+  "priority_3_41_module_audit": {
+    "total_registered_modules": 41,
+    "prompt_hygiene_audit": "All 41 modules verified via buildUnifiedPrompt: 0 duplicate ## headings, 0 internal token leaks, 0 natal 3-item leaks into non-natal modules even under stale forced drafts.",
+    "verification_tier_summary": {
+      "external_independent_benchmark": 15,
+      "rule_verified": 24,
+      "simulated_or_vision": 2,
+      "unverified_external_truth": 0
+    },
+    "six_new_v4_modules_detailed": [
+      {
+        "id": "xiaochengtu",
+        "tier": "rule_verified",
+        "evidence_source": "霍斐然《周易小成图》洛书九宫排布 [4,9,2,3,5,7,8,1,6] + 手动 789786 动爻 [3,6] 实测",
+        "gaps": "不同流派对九宫中宫取用细节存在师承差异，暂以通行霍氏地盘+本互变天盘与阖辟往来四象为准"
+      },
+      {
+        "id": "yapai-shenshu",
+        "tier": "rule_verified",
+        "evidence_source": "传统 32 扇天九骨牌构成（22 文牌 11 对 + 10 武牌）与三副成副规则实测",
+        "gaps": "无开源公版《牙牌神数》125 签古诗全本，已明确标缺且严禁编造古诗"
+      },
+      {
+        "id": "huangji-jingshi",
+        "tier": "external_independent_benchmark",
+        "evidence_source": "邵雍《皇极经世书》1984甲子入火风鼎基准，独立核对 1984=火风鼎、2024甲辰=雷火丰、2025乙巳=泽火革、2026丙午=天火同人；支持范围公元 1–3000 年（午会区间），越界年份（-7000/0/4500）明确给出 range_warning",
+        "gaps": "十年旬卦采用先天六十卦顺推口径，与传统六爻变爻求十年卦流派存在差异，已在摘要中注明顺推口径"
+      },
+      {
+        "id": "huangji-guice",
+        "tier": "rule_verified",
+        "evidence_source": "扬雄太玄干支数 + 《系辞》大衍策数公式 ce_shu = 36*yang + 24*yin (144..216) 实测",
+        "gaps": "明清《声音唱和图》古音反切全表无结构化公版数据，已明确标缺"
+      },
+      {
+        "id": "yanqin",
+        "tier": "external_independent_benchmark",
+        "evidence_source": "《禽星易见》二十八宿七曜值日宿周期：独立核对 2000-01-01 周六=氐土貉、2000-01-02 周日=房日兔（日曜宿）、2000-01-03 周一=心月狐（月曜宿）",
+        "gaps": "不同演禽派别在活曜/翻禽步法上略有分歧，当前固定采用通行值日宿+时禽+翻禽倒将算法"
+      },
+      {
+        "id": "cezi",
+        "tier": "external_independent_benchmark",
+        "evidence_source": "《康熙字典》独立笔画核验（明=8、吉=6、水=4）+ 程省《测字秘牒》十法框架 + 生僻字「龖」诚实拒绝猜测笔画",
+        "gaps": "仅内置高频字康熙笔画表，未涵盖全部 8 万字康熙字典；未收录汉字跳过自动起卦并提示直按字形拆解"
+      }
+    ],
+    "other_35_modules_classification": {
+      "external_independent_benchmark_12": [
+        "bazi (lunar-javascript 真太阳时+23:00换日+四柱大运流年)",
+        "ziwei (iztro 十二宫主星庙旺+生年四化+大限)",
+        "qizheng-siyu (十一曜黄经入宿+立命宫度)",
+        "western-astro (回归黄道行星经度+托勒密相位)",
+        "vedic-core (Lahiri 岁差恒星黄道+27星宿+Vimshottari大运)",
+        "vedic-calculator (同 Lahiri 恒星排盘基准)",
+        "xiuyao-hehun (《宿曜经》二十七宿查表+六大关系)",
+        "zeri-huangli (lunar-javascript 建除十二神+黄黑道+冲煞)",
+        "numerology (毕达哥拉斯逐位归约+大师数 11/22/33)",
+        "mayan-tzolkin (13月亮历 260 Kin 周期基准)",
+        "human-design (太阳经度+88°设计弧闸门映射)",
+        "heluo-lishu (四柱天地数+先天/后天命卦+元堂爻)"
+      ],
+      "rule_verified_21": [
+        "mingyu",
+        "liuyao-divination",
+        "dayan-yijing",
+        "lianshan-yi",
+        "meihua-yishu",
+        "xiaoliuren-divination",
+        "qimen-forecast",
+        "liuren-skill",
+        "taiyi-skill",
+        "tarot",
+        "jinkoujue",
+        "xuankong-feixing",
+        "lingqijing",
+        "lenormand",
+        "runes",
+        "geomancy",
+        "vedic-career",
+        "vedic-love",
+        "vedic-prashna",
+        "vedic-rectifier",
+        "vedic-synastry"
+      ],
+      "simulated_or_vision_2": [
+        "tenpai-kanxiang (依赖视觉模型识别照片，离线测试使用模拟 JSON 响应)",
+        "vedic-reader (依赖视觉模型读取星盘截图，离线测试使用模拟响应)"
+      ]
+    }
+  },
+  "priority_4_research_and_licensing": {
+    "unimplemented_modules_investigation": {
+      "qiduweng_wuxing_shike": {
+        "status": "NOT_IMPLEMENTED_MISSING_VERIFIED_OPEN_SPEC",
+        "findings": "《戚都翁五星时课》属古典五星择时/时课冷门秘传分支，涉及特定五星行度、历表与口诀断例；目前无经核验的公开结构化算法规范与宽松授权星历口诀表。horosa-skill-main.zip 根目录为 AGPL 协议，严禁拷入代码或表数据。待获取公版或宽松授权可靠文献后再立项。"
+      },
+      "fourteen_shenshu": {
+        "status": "NOT_IMPLEMENTED_MISSING_VERIFIED_OPEN_TABLES",
+        "findings": "14 路神数（铁板神数、邵子神数、皇极神数、南极/北极神数等）核心依赖上万条加密数理条文库与考刻定分表，目前无开源/公版结构化全量条文表；严禁伪造条文或拷入 AGPL 仓库数据，保持诚实标缺。"
+      }
+    },
+    "classics_licensing_inventory": {
+      "full_text_books_count": 21,
+      "full_text_total_chars": 1393933,
+      "underlying_text_copyright": "全部 21 部全本古籍（《滴天髓》《渊海子平》《穷通宝鉴》《紫微斗数全书》《烟波钓叟歌》《梅花易数》《周易》《灵棋经》《冰鉴》《果老星宗》《三命通会》《神峰通考》《增删卜易》《奇门遁甲统宗》《太乙金镜式经》《大六壬指南》《宿曜经》《葬书》《协纪辨方书》《玉匣记》《河洛理数》）均为清代及以前古籍，原著本身已进入公有领域（Public Domain）。",
+      "transcription_license_caveat": "若部分电子校点文本源自维基文库（Wikisource），需注意现代标点与校勘版面遵循 CC BY-SA 4.0 署名/相同方式共享规范，发布前建议在「关于」页补充公版古籍来源与 CC BY-SA 致谢说明。",
+      "classics_db_entries_count": 402,
+      "v4_overlay_entries_count": 6,
+      "project_compiled_rules_count": 1,
+      "classics_db_license_status": "古文原句取自公版古籍，现代白话释义为本项目自编中文解析，无第三方 AGPL 或闭源商业词库拷贝；v4-vedic-kp249-1 已移出古籍原典层，单独归类为项目整理规则（非古籍原典）。"
+    }
+  },
+  "v4_1_addendum_kp249_and_rule_separation": {
+    "status": "PASS",
+    "item_1_kp249_engine": {
+      "engine_file": "src/engines/vedic/kp249Engine.ts",
+      "wired_files": [
+        "src/screens/VedicPrashnaScreen.tsx",
+        "src/components/charts/VedicChartView.tsx",
+        "src/screens/ReportChatScreen.tsx",
+        "src/services/chartClassicLinker.ts",
+        "src/services/promptBuilder.ts",
+        "src/services/promptEnhancements.ts"
+      ],
+      "chosen_ascendant_convention": "区间起点（start_arcsec / start_dms）作为 KP 第一宫报数上升；起盘时刻即时上升单独存为 instant_ascendant 并显式标注非 KP 报数上升。",
+      "independent_external_source_verification": {
+        "source": "The Times Horary Astrology KP 1-249 Table (https://astrofoxx.wordpress.com/wp-content/uploads/2018/11/jyotish-kp-the-times-horary-astrology.pdf#page=184)",
+        "test_id": "V4.1-KP-01",
+        "verified_rows": [
+          "#42: Gemini (双子座) 0°00′00″–1°53′20″, Sign Lord Mercury, Nakshatra Mrigashira, Star Lord Mars, Sub Lord Mercury",
+          "#1: Aries (白羊座) 0°00′00″–0°46′40″, Sign Lord Mars, Star Lord Ketu (Ashwini), Sub Lord Ketu",
+          "#2: Aries (白羊座) 0°46′40″–3°00′00″, Sign Lord Mars, Star Lord Ketu (Ashwini), Sub Lord Venus",
+          "#22 & #23: First sign-boundary split at 30°00′00″ (Aries 29°13′20″–30°00′00″ & Taurus 0°00′00″–1°13′20″, Sun/Rahu, sum 7200″)",
+          "#41: Taurus 27°53′20″–30°00′00″ (exact 60° boundary without split, Mars/Saturn)",
+          "#249: Pisces 27°53′20″–30°00′00″ (360°00′00″ end, Sign Lord Jupiter, Star Lord Mercury/Revati, Sub Lord Saturn)"
+        ],
+        "gaps": "当前外部来源逐行比对覆盖 #1/#2/#22/#23/#41/#42/#249 等关键锚点，未将 PDF 全 249 行逐行 OCR 录入为独立外部静态夹具表。"
+      },
+      "algorithm_self_check": {
+        "test_id": "V4.1-KP-02",
+        "coverage": "全 1..249 逐号校验：纯整数角秒、连续无断档、总和=1,296,000″(360°)、单号不跨座/不跨宿、恰好 6 处跨座边界切分为 12 半段、非法值(0/-1/250/1.5/NaN/空串/非数字)严格拒绝。",
+        "ui_e2e_test_id": "V4.1-E2E-03 (非法值 250 报错 + #42 命盘卡片/出处弹窗/古籍分栏/提示词全文一致性实测)"
+      }
+    },
+    "item_2_v4_vedic_kp249_1_rule_separation": {
+      "test_id": "V4.1-RULE-01",
+      "changes": [
+        "将 v4-vedic-kp249-1 从 V4_RARE_TREASURY_CLASSICS 与 CLASSIC_STRUCTURED_META 移除，迁移至独立 PROJECT_COMPILED_RULES (source_type: project_compiled_rule)，不伪造原书名/版本/章节/原文。",
+        "KP249 无大运时 searchClassics 与 searchFullBooks 均返回空数组，不输出【参考古籍原典精解】与【参考古籍原典】，保留诚实【古籍匹配说明】并另设【项目整理规则说明（非古籍原典，严禁当作古籍引文引用）】。",
+        "核对并覆盖：VedicChartView、ReportChatScreen 古籍分栏与徽章(显示 0)、KnowledgeCitationSheet 弹窗(原典精解 0 + 独立项目整理规则区且无古籍引文加入按钮)、buildUnifiedPrompt(复制与内置AI)、buildOneClickSummaryCopy、buildExternalFollowupPrompt 及合参分卡。",
+        "保持印度古典 Prashna (五十六颂) 与 KP249 严格隔离，全链路无大运许可及否定式大运术语泄漏。"
+      ],
+      "gaps": "本项目暂无开源/授权的 K.S. Krishnamurti 原著《KP Reader》文本，故 KP249 仅保留项目整理规则说明、不输出古籍原典引文。"
+    }
+  }
+}

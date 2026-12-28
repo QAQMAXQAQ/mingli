@@ -1,0 +1,156 @@
+{
+  "report_id": "v5-s11-s2-acceptance",
+  "generated_at": "2026-12-28T18:05:00+08:00",
+  "package": "shushu-pocket-web-v5",
+  "version": "5.0.0",
+  "source_baseline_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+  "scope_executed": ["V5-S1.1", "V5-S2"],
+  "strict_boundaries": {
+    "write_root": "web-v5/",
+    "untouched_directories": ["mobile/", "mobile-v2/", "mobile-v3/", "mobile-v4/", "docs/", ".github/"],
+    "git_commit_or_push": false,
+    "s3_auto_recommendation_implemented": false,
+    "monetization_login_quota_implemented": false,
+    "real_paid_llm_api_called": false,
+    "storage_namespace": "shushu_v5_*"
+  },
+  "stage_s1_1": {
+    "status": "passed",
+    "stage_gate_passed_before_s2": true,
+    "deliverables": {
+      "browser_real_history_router": {
+        "files": [
+          "web-v5/src/utils/webHistory.ts",
+          "web-v5/src/utils/backHandler.ts",
+          "web-v5/src/utils/viewStateCache.ts",
+          "web-v5/src/App.tsx",
+          "web-v5/src/components/v5/GuideExploreView.tsx",
+          "web-v5/src/components/PromptExportSheet.tsx",
+          "web-v5/src/screens/SettingsModal.tsx",
+          "web-v5/src/screens/CastScreen.tsx",
+          "web-v5/src/screens/ChartFormScreen.tsx",
+          "web-v5/src/screens/TarotScreen.tsx",
+          "web-v5/src/screens/VedicPrashnaScreen.tsx",
+          "web-v5/src/screens/NewSystemsScreen.tsx"
+        ],
+        "verified_behaviors": [
+          "Browser History API (pushState/replaceState/popstate) aligned 1:1 with in-app Back and Escape key",
+          "Root Home uses replaceState at seq=0 (no sentinel history trap), so browser Back at Home exits normally to previous site",
+          "Modals and overlays (ExternalFollowupModal, PromptFullscreenEditor, KnowledgeCitationSheet, Details sheet, Fullscreen Chart, SettingsModal & submenu, ReportClassicsAttach) close first before underlying screens",
+          "Same-commit overlay close + route transition coalesced via microtask/replaceState without history loops",
+          "Report sessions cached in memory and storage so Back/Forward restores identical Report ID, hexagram/cards and scroll/tab without re-drawing",
+          "Explore search query, purpose filter, expanded card, scroll position, Home draft, and skill form inputs restore across Back/Forward"
+        ]
+      },
+      "non_integer_year_dirty_data_guard": {
+        "files": [
+          "web-v5/src/services/promptEnhancements.ts",
+          "web-v5/src/registry/moduleMetadataV5.ts"
+        ],
+        "verified_behaviors": [
+          "parseStrictYear rejects float numbers (e.g. 2026.5), float strings (e.g. '2026.5', '2026.0'), non-digit suffixes, NaN/Infinity, and out-of-range years",
+          "coversFullYearWindow rejects non-integer target years and non-integer interval endpoints without Math.floor masking",
+          "Preserves legal precision: supports validated ISO YYYY-MM-DD calendar dates in Vedic Dasha with conservative full-year coverage (rejecting partial boundary inflation and invalid calendar dates like 2020-02-30), and preserves astronomical/KP/coordinate precision untouched"
+        ]
+      },
+      "classical_prashna_kp_isolation": {
+        "files": [
+          "web-v5/src/services/promptEnhancements.ts",
+          "web-v5/src/screens/VedicPrashnaScreen.tsx",
+          "web-v5/src/registry/moduleMetadataV5.ts"
+        ],
+        "verified_behaviors": [
+          "Classical Prashna (mode='classical', tajika_contact, or empty context) emits zero KP/249/子主星 wording in school rules, system prompt, standalone prompt, summary copy, and built-in AI skillName",
+          "KP 1-249 mode retains exact integer-arcsecond #42 benchmark and project-compiled-rule separation without leaking Tajika/五十六颂/大运许可",
+          "public/classics/classics_db.json original entries remain completely unmodified"
+        ]
+      },
+      "divination_followup_wording_cleanup": {
+        "files": [
+          "web-v5/src/services/promptWorkspaceUtils.ts",
+          "web-v5/src/services/llmClient.ts",
+          "web-v5/src/services/promptBuilder.ts"
+        ],
+        "verified_behaviors": [
+          "Removed negative-phrasing leaks of irrelevant natal terms (人生六领域, 大运流年, 前后 5 年, 本人出生本命, 长期本命宿命) from external follow-up prompts, built-in follow-up guards, and fallback Liuyao role config",
+          "Verified across all 10 external follow-up presets for Liuyao, Meihua, Tarot, Classical Prashna, KP249, Xiaochengtu, and Cezi"
+        ]
+      }
+    },
+    "verification": {
+      "typecheck": "pass (0 errors)",
+      "regression_tests": "65/65 pass (including V5-S1.1-REG-01..03)",
+      "production_build": "pass",
+      "e2e_tests": "21/21 pass (22.7s, including V5-S1.1-E2E-01..02 with real page.goBack/page.goForward)"
+    }
+  },
+  "stage_s2": {
+    "status": "passed",
+    "deliverables": {
+      "offline_clarifier_engine": {
+        "file": "web-v5/src/services/questionClarifier.ts",
+        "capabilities": [
+          "100% offline rule-based extraction & structuring across all 6 categories (love, career, immediate, self, social, date)",
+          "Strict max 2 clarification rounds (CLARIFY_MAX_ROUNDS = 2)",
+          "Auto-extracts explicit goal/subject/timeRange/background from user's original text and skips redundant questions (0 or 1 round when already explicit)",
+          "Supports Unsure, Skip single round, Skip all to confirm, Custom supplement, Edit confirmed text, and Back/Restore",
+          "Preserves user's exact original words verbatim and never fabricates goals, people, dates, or time windows when skipped/unsure",
+          "Flagship career split: same opening '最近工作很不顺' branches cleanly into Short-Term Interview (short_event / immediate_days) vs Long-Term Career Direction (long_personal / long_multi_year) with explicit birth-time no-noon warning",
+          "Zero S3 auto-recommendation of specific modules"
+        ]
+      },
+      "ui_and_prompt_integration": {
+        "files": [
+          "web-v5/src/types.ts",
+          "web-v5/src/storage.ts",
+          "web-v5/src/components/v5/QuestionClarifierView.tsx",
+          "web-v5/src/components/v5/GuideHomeView.tsx",
+          "web-v5/src/components/v5/GuideExploreView.tsx",
+          "web-v5/src/App.tsx",
+          "web-v5/tests/regression/v3-chart-classic-linkage-and-fontsize.test.ts"
+        ],
+        "verified_behaviors": [
+          "Guide Home exposes '理清问题并确认（最多 2 轮）' while preserving S1 direct '带问题去探索 · 手动选术数' and 1-tap Pro Mode entry",
+          "Clarifier steps integrate into AppRouteSnapshot (clarifyStep) so browser goBack/goForward restores round selections and edited confirmation without loops",
+          "Confirmed structured question persists in shushu_v5_question_draft, displays in Explore banner with preserved original words and explicit manual-selection notice, and pre-fills manually chosen skill forms & actual generated report prompts",
+          "Short-term interview confirmed question defaults 5-year trend OFF even on Bazi and never leaks natal 3-items on Liuyao; long-term career confirmed question properly enables long-term analysis on valid Bazi",
+          "V3-FONT-04 guard extended to QuestionClarifierView.tsx (font-size controls remain strictly inside Settings -> Appearance submenu)"
+        ]
+      }
+    },
+    "final_combined_verification": {
+      "typecheck": "pass (0 errors)",
+      "regression_tests": {
+        "passed": 69,
+        "failed": 0,
+        "skipped": 0,
+        "added_tests": [
+          "V5-S1.1-REG-01",
+          "V5-S1.1-REG-02",
+          "V5-S1.1-REG-03",
+          "V5-S2-REG-01",
+          "V5-S2-REG-02",
+          "V5-S2-REG-03",
+          "V5-S2-REG-04"
+        ]
+      },
+      "production_build": "pass",
+      "e2e_tests": {
+        "passed": 23,
+        "failed": 0,
+        "duration_seconds": 20.3,
+        "added_specs": [
+          "tests/e2e/v5-s11-browser-history.spec.ts (V5-S1.1-E2E-01, V5-S1.1-E2E-02)",
+          "tests/e2e/v5-s2-clarifier-flow.spec.ts (V5-S2-E2E-01, V5-S2-E2E-02)"
+        ]
+      }
+    }
+  },
+  "known_gaps_and_unverified_items": [
+    "No real physical Android/iOS browser testing performed (desktop Chromium Playwright viewports 320/390/430/1280 verified; real mobile Safari/Chrome swipe-back gesture & soft keyboard behavior require physical device testing in S9).",
+    "S2 offline rule extraction uses curated Chinese keyword/pattern rules; highly colloquial, metaphorical, or multi-intent prompts may require the user to choose from the 1-2 clarification rounds or edit the final confirmation box.",
+    "Transient local sub-overlays (e.g. citation sheet closed via X) are intentionally not re-opened on Browser Forward to avoid stale modal popups; primary screens, S2 rounds, forms, and reports restore faithfully on both Back and Forward.",
+    "S3 (41-module configurable rule recommendation), S4+ dynamic prompt enhancements, real paid LLM API testing, and monetization remain intentionally unimplemented pending authorization.",
+    "Production Vite build still emits existing >500 kB chunk warning from inherited astronomy/lunar/chart libraries; chunk optimization can be scheduled in S9."
+  ]
+}

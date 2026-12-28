@@ -1,0 +1,65 @@
+{
+  "version": "4.0.0",
+  "baseline_commit": "26ed329",
+  "generated_at": "2026-12-28T11:16:00+08:00",
+  "isolation": {
+    "package_id": "com.shushu.pocket.v4",
+    "app_name": "术数口袋 V4",
+    "storage_namespace": "shushu_v4_*",
+    "dev_port": 5174,
+    "e2e_port": 4189,
+    "ci_workflow": ".github/workflows/build-android-apk-v4.yml",
+    "apk_artifact": "shushu-pocket-android-apk-v4",
+    "legacy_versions_untouched": ["mobile", "mobile-v2", "mobile-v3", ".github/workflows/build-android-apk-v2.yml", ".github/workflows/build-android-apk-v3.yml"]
+  },
+  "license_compliance": {
+    "horosa_skill_zip_agpl_checked": true,
+    "agpl_code_copied": false,
+    "agpl_scripts_executed": false,
+    "note": "所有 V4 新增离线算法均基于公开古典术数历法与数学公式独立编写，绝不复制 AGPL 代码或伪造未公开古本条文。"
+  },
+  "rare_shushu_treasury": {
+    "total_registered_modules": 41,
+    "reused_with_original_entries_preserved": ["lingqijing", "heluo-lishu"],
+    "implemented_v4_modules": [
+      { "id": "xiaochengtu", "name": "小成图九宫", "status": "complete", "interactive_chart": "XiaochengtuGridView", "gaps": [] },
+      { "id": "yapai-shenshu", "name": "牙牌神数（32牌）", "status": "engine_complete_verse_gap_disclosed", "interactive_chart": "NewSystemChartView", "gaps": ["未内置《牙牌神数》125签全本古诗原文（避免伪造古文）"] },
+      { "id": "huangji-jingshi", "name": "皇极经世", "status": "complete", "interactive_chart": "NewSystemChartView", "gaps": [] },
+      { "id": "huangji-guice", "name": "皇极轨策", "status": "taixuan_dayan_complete_rhyme_gap_disclosed", "interactive_chart": "NewSystemChartView", "gaps": ["未内置明清《声音唱和图》三十六字母古音反切全表（避免伪造古音表）"] },
+      { "id": "yanqin", "name": "演禽（二十八宿）", "status": "complete", "interactive_chart": "NewSystemChartView", "gaps": [] },
+      { "id": "cezi", "name": "传统测字（程省十法）", "status": "core_complete_dict_gap_disclosed", "interactive_chart": "NewSystemChartView", "gaps": ["仅内置高频常用字康熙笔画表，未内置八万字全量康熙字典部首库；生僻字明确标缺不猜测笔画"] }
+    ],
+    "documented_unimplemented_gaps": [
+      {
+        "name": "戚都翁五星时课",
+        "reason": "缺乏经开源许可核验的五星时课历表与恩用仇难口诀库；拒绝复制 AGPL 代码或伪造算法/引文。"
+      },
+      {
+        "name": "14路神数（铁板神数/邵子神数等）",
+        "reason": "依赖庞大古本条文密本与各派考刻秘表，当前无开源授权全本条文库；拒绝编造条文假装完成。"
+      }
+    ]
+  },
+  "six_interactive_charts_upgraded": [
+    "BaziChartView（四柱 + 大运/流年/流月/流日交互联动）",
+    "ZiweiChartView（十二宫 + 三方四正动态高亮 + 十干飞星四化）",
+    "QizhengChartView（二十八宿/十二宫/十一曜同心圆点击高亮与联动详情条）",
+    "AstroChartView（交互式星盘 0°–360° 旋转滑块/快捷按钮 + 行星相位高亮联动）",
+    "VedicChartView（D1 本命盘 / D9 九分盘 Navamsa 切换 + 北印/南印 + 可点 Vimshottari 大运）",
+    "XiaochengtuGridView（洛书九宫触摸联动 + 四正/四隅/中宫与阖辟往来高亮）"
+  ],
+  "dual_layer_citation": {
+    "layers": ["命中依据", "第一层·原典原句（书名/章节/版本）", "第二层·知识库释义与流派", "可选带出处加入提示词（自动去重、可移除）"],
+    "no_fabrication_verified": true
+  },
+  "verification_results": {
+    "typecheck": "PASS (0 errors)",
+    "test_regression": "PASS (49/49 tests, 1.14s)",
+    "build": "PASS (2168 modules, 7.03s)",
+    "test_e2e": "PASS (11/11 Playwright tests on http://127.0.0.1:4189, 18.5s)"
+  },
+  "unverified_or_not_run": [
+    "未在本地运行 Gradle Android APK 打包（已配置独立 CI 工作流 .github/workflows/build-android-apk-v4.yml 供推送后云端构建）",
+    "未发起真实外部大模型 API 请求（全部采用离线与模拟接口验证）"
+  ]
+}
