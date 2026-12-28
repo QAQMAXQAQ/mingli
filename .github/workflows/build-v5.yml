@@ -47,13 +47,16 @@ jobs:
           java-version: 21
       - name: Generate V5 native project and build debug APK
         run: |
+          cp -R dist apk/dist
+          cd apk
+          npm ci
           npx --no-install cap add android
           cd android
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -p "$apk" assets/public/index.html | cmp - ../dist/index.html
-          cp "$apk" ../shushu-pocket-v5-debug.apk
+          cp "$apk" ../../shushu-pocket-v5-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: shushu-pocket-android-apk-v5
