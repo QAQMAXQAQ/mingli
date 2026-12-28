@@ -76,6 +76,27 @@ export interface ClarifySlotValue {
   evidence?: string;
 }
 
+export interface ModuleConstraintConflict {
+  skillId: string;
+  skillName: string;
+  reason: string;
+}
+
+export interface ClarifyModuleConstraints {
+  /** 用户显式排除的术数 ID（含冲突按安全优先归入排除） */
+  excludedSkillIds: string[];
+  /** 用户显式偏好/优先的术数 ID（不含已排除与冲突项） */
+  preferredSkillIds: string[];
+  /** 用户显式「仅限/只看/只要」指定的术数 ID（非空时仅允许从中推荐） */
+  onlySkillIds: string[];
+  /** 用户是否明确提出过「仅限/只看」指定（即使全部冲突或被拦截也保留标记） */
+  hadExclusiveRequest?: boolean;
+  /** 同术数或异名同术被同时排除与指定时记录的真实冲突 */
+  conflicts: ModuleConstraintConflict[];
+  /** 转折改口记录（例如“本来想看八字，现在改看紫微”） */
+  revisionNotes: string[];
+}
+
 export interface ClarifiedQuestionResult {
   id: string;
   originalQuestion: string;
@@ -99,6 +120,9 @@ export interface ClarifiedQuestionResult {
   materials?: UserMaterialChecklist;
   outOfScopeReason?: OutOfScopeReason;
   reEvaluatedFromEdit?: boolean;
+  /** S3.1: 剥离否定片段后的纯正向意图文本与 41 术数级排除/偏好/仅限/冲突约束 */
+  positiveText?: string;
+  moduleConstraints?: ClarifyModuleConstraints;
 }
 
 export interface ClarifierDraftProgress {

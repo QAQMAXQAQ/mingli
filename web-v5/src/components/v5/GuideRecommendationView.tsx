@@ -13,6 +13,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { SKILL_CATALOG } from "../../registry/skillRegistry";
+import { getSkillDisplayName } from "../../registry/moduleAliasesV5";
 import { CLARIFY_TRACK_LABELS } from "../../services/questionClarifier";
 import {
   recommendModulesOffline,
@@ -114,7 +115,9 @@ export const GuideRecommendationView: React.FC<Props> = ({
                 离线术数推荐
               </h1>
               <p className="text-[11px] text-inkMuted truncate">
-                本地可配置规则 · 1 首选 + 最多 2 备选 · 可随时手动改选
+                {result.constraintSummary.exclusiveMode
+                  ? "纯离线规则 · 仅限指定模式 · 不附加无关备选"
+                  : "本地可配置规则 · 1 首选 + 最多 2 备选 · 可随时手动改选"}
               </p>
             </div>
           </div>
@@ -185,6 +188,56 @@ export const GuideRecommendationView: React.FC<Props> = ({
                 >
                   不含 {t}
                 </span>
+              ))}
+            </div>
+          )}
+
+          {result.excludedSkillIds.length > 0 && (
+            <div
+              data-testid="v5-s3-excluded-skills"
+              className="flex flex-wrap items-center gap-1.5 text-[11px] text-inkMuted"
+            >
+              <span>已排除术数（首选与全部备选均不推）：</span>
+              {result.excludedSkillIds.map((id) => (
+                <span
+                  key={id}
+                  data-excluded-skill-id={id}
+                  className="px-2 py-0.5 rounded-md bg-obsidian border border-[var(--danger-border)] text-ink"
+                >
+                  不推 {getSkillDisplayName(id)}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(result.onlySkillIds.length > 0 || result.preferredSkillIds.length > 0) && (
+            <div
+              data-testid="v5-s3-preferred-skills"
+              data-exclusive={result.onlySkillIds.length > 0 ? "true" : "false"}
+              className="flex flex-wrap items-center gap-1.5 text-[11px] text-inkMuted"
+            >
+              <span>{result.onlySkillIds.length > 0 ? "仅限指定术数：" : "优先偏好术数："}</span>
+              {(result.onlySkillIds.length > 0 ? result.onlySkillIds : result.preferredSkillIds).map((id) => (
+                <span
+                  key={id}
+                  data-preferred-skill-id={id}
+                  className="px-2 py-0.5 rounded-md bg-gold/15 border border-gold/35 text-gold font-medium"
+                >
+                  {result.onlySkillIds.length > 0 ? "仅看 " : "优先 "}
+                  {getSkillDisplayName(id)}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {result.conflicts.length > 0 && (
+            <div
+              data-testid="v5-s3-conflict-notice"
+              className="rounded-xl alert-danger border border-[var(--danger-border)] px-3 py-2 text-xs space-y-1"
+            >
+              <div className="font-semibold">检测到互斥的术数条件（按排除优先已拦截）</div>
+              {result.conflicts.map((c) => (
+                <p key={c.skillId}>{c.reason}</p>
               ))}
             </div>
           )}
@@ -417,7 +470,9 @@ export const GuideRecommendationView: React.FC<Props> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-gold text-btnInk font-bold shrink-0">
-                    首选推荐
+                    {result.constraintSummary.exclusiveMode && result.alternatives.length === 0
+                      ? "仅限指定"
+                      : "首选推荐"}
                   </span>
                   <h3 className="font-cn-serif text-lg font-bold text-ink break-words">
                     {result.primary.skillName}
@@ -425,6 +480,15 @@ export const GuideRecommendationView: React.FC<Props> = ({
                 </div>
                 <MaterialStatusBadge status={result.primary.materialMatchStatus} />
               </div>
+
+              {result.constraintSummary.exclusiveMode && result.alternatives.length === 0 && (
+                <div
+                  data-testid="v5-s3-exclusive-badge"
+                  className="text-[11px] px-3 py-1.5 rounded-xl bg-gold/10 border border-gold/30 text-gold"
+                >
+                  已按你的「仅限指定」要求只展示此项，不附带其他备选术数。
+                </div>
+              )}
 
               <div className="space-y-2 text-xs sm:text-sm leading-relaxed">
                 <p className="text-ink">
@@ -522,12 +586,13 @@ export const GuideRecommendationView: React.FC<Props> = ({
             </div>
           )}
 
-          {/* Out-of-scope or Ambiguous Honest Guidance Card (zero forced recommendation) */}
+          {/* Out-of-scope, Conflict, All-Excluded, or Ambiguous Honest Guidance Card (zero forced recommendation) */}
           {!result.primary && !result.directToolAction && (
             <div
               data-testid="v5-s3-honest-boundary"
               className={`rounded-3xl border p-4 sm:p-5 space-y-2.5 text-xs sm:text-sm leading-relaxed ${
-                result.decisionMode === "out_of_scope"
+                result.decisionMode === "out_of_scope" ||
+                result.matchedRuleId === "rule_module_constraint_conflict"
                   ? "alert-danger border-[var(--danger-border)]"
                   : "bg-panel border-gold/40 text-ink"
               }`}
@@ -535,11 +600,33 @@ export const GuideRecommendationView: React.FC<Props> = ({
               <div className="font-cn-serif font-bold">
                 {result.decisionMode === "out_of_scope"
                   ? "未自动推荐任何术数模块"
+                  : result.matchedRuleId === "rule_module_constraint_conflict"
+                  ? "检测到冲突的排除/指定条件，已暂缓自动推荐"
+                  : result.matchedRuleId === "rule_all_candidates_excluded_manual"
+                  ? "可用候选术数已全部排除，请前往探索页手动挑选"
+                  : result.matchedRuleId === "rule_unadapted_only_manual"
+                  ? "指定术数暂未适配自动推荐，可前往探索页手动打开"
+                  : result.matchedRuleId === "rule_requested_module_missing_materials"
+                  ? "指定术数缺少必需前提资料，暂未自动推荐（严禁擅自填正午）"
+                  : result.matchedRuleId === "rule_scope_mismatch_only_manual"
+                  ? "指定术数与当前问题用途不匹配，请调整问题或手动选择"
                   : "未硬凑单一推荐，请按需补充或手动选择"}
               </div>
               {result.honestNotices.map((n, idx) => (
                 <p key={idx}>{n}</p>
               ))}
+              {result.decisionMode !== "out_of_scope" && (
+                <div className="pt-1 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-testid="v5-s3-boundary-edit-btn"
+                    onClick={onEditQuestion}
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-obsidian border border-gold/45 text-gold text-xs font-semibold btn-press"
+                  >
+                    修改问题 / 调整排除条件
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

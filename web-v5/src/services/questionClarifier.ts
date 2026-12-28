@@ -1,6 +1,9 @@
+import { getSkillDisplayName, normalizeTextForMatching } from "../registry/moduleAliasesV5";
+import { parsePolarityAndModuleConstraints } from "./moduleConstraintParser";
 import type {
   ClarifiedQuestionResult,
   ClarifyDetectedIntent,
+  ClarifyModuleConstraints,
   ClarifySlotKey,
   ClarifySlotValue,
   ClarifySubjectType,
@@ -33,8 +36,10 @@ export interface ClarifyRoundPrompt {
 
 export interface NegationParseResult {
   positiveText: string;
+  intentText: string;
   negatedSegments: string[];
   negatedTopics: string[];
+  moduleConstraints: ClarifyModuleConstraints;
 }
 
 export interface ExplicitExtraction {
@@ -46,6 +51,7 @@ export interface ExplicitExtraction {
   inferredSubjectType: ClarifySubjectType;
   positiveText: string;
   negatedTopics: string[];
+  moduleConstraints: ClarifyModuleConstraints;
   isMultiIntent: boolean;
   detectedIntents: ClarifyDetectedIntent[];
   materials: UserMaterialChecklist;
@@ -73,109 +79,20 @@ export const CLARIFY_SLOT_LABELS: Record<ClarifySlotKey, string> = {
   background: "补充重点 / 现状",
 };
 
-const NEGATED_TOPIC_LABELS: ReadonlyArray<[RegExp, string]> = [
-  [/感情|婚恋|婚姻|恋爱|伴侣|桃花|分手|复合/, "感情/婚恋"],
-  [/面试|复试|终面|笔试|offer|跳槽/, "近期面试/求职"],
-  [/未来\s*[3-9三四五六七八九十]?\s*年|前后\s*5\s*年|五年|5年|十年|大运|大限|长期/, "未来多年/长期大运"],
-  [/短期|近期|下周|这周|眼前/, "短期/单次事件"],
-  [/合盘|合婚|双人|双方/, "双人合盘"],
-  [/择日|黄历|吉日|选日子|挑日子/, "日期选择"],
-  [/事业|工作|职业|创业/, "事业/工作"],
-];
-
-const MATERIAL_CLAUSE_RE =
-  /(?:不知道|没有|没(?:有)?准确|缺|不清楚|不方便提供|还没测|连[^，。！？；,\.!?;]{0,8}都|只知道|只记得).{0,16}(?:出生时间|出生时刻|生辰|时辰|几点|出生日期|生日|坐向|朝向|元运|落成)/;
-
-const NEGATION_LEAD_RE =
-  /^(?:改一下[，,\s]*)?(?:我)?(?:不是(?:想)?(?:问|看|为了|要|指|算)?|并非|并不是|别|不要|不用|不必|无须|无需|不问|不看|不想问|不想看|不打算|没打算|不考虑|不涉及|排除|别帮我(?:看|算|测)|不要帮我(?:看|算|测))/;
-
-const CONTRAST_SPLIT_RE = /(?:但是|不过|而是|其实是?|主要是|只是|只想(?:问|看|知道)?|重点是|更想(?:问|看)?|真正想(?:问|看)?|我想|我是想|改问|改为)/;
-
 /**
- * P1-1: 离线汉语否定与转折分句解析器
- * - 区分「资料缺失陈述」（如“不知道出生时间”“没有对方生日”）与「意图否定排除」（如“不是问感情”“不用看未来五年”）
- * - 正确剥离被否定的主题片段，保留真实正向意图文本，并记录已排除的主题供透明展示
+ * P1-1 & S3.1: 离线汉语否定、转折与 41 术数约束解析器（统一委托至 moduleConstraintParser）
+ * - 区分「资料缺失陈述」与「意图/术数否定排除」
+ * - 剥离被否定片段，保留纯正向 positiveText 与 intentText，并输出 41 术数级排除/偏好/仅限/冲突
  */
 export function parseNegationsAndPositiveText(rawText: string): NegationParseResult {
-  const q = rawText.trim();
-  if (!q) return { positiveText: "", negatedSegments: [], negatedTopics: [] };
-
-  const rawClauses = q
-    .split(/[，。！？；,!?;]+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const positiveParts: string[] = [];
-  const negatedSegments: string[] = [];
-
-  for (const clause of rawClauses) {
-    // 资料缺失句属于「资料约束」而非「主题否定」
-    if (MATERIAL_CLAUSE_RE.test(clause)) {
-      positiveParts.push(clause);
-      continue;
-    }
-
-    // 处理句内先否定后转折（如：“不是问感情而是想看长期职业方向”）
-    const contrastMatch = clause.match(CONTRAST_SPLIT_RE);
-    if (contrastMatch && contrastMatch.index !== undefined && contrastMatch.index > 0) {
-      const left = clause.slice(0, contrastMatch.index).trim();
-      const right = clause.slice(contrastMatch.index).trim();
-      if (NEGATION_LEAD_RE.test(left) || /(?:不是|并非|不用|不问|不看|别|不要|没打算)/.test(left)) {
-        negatedSegments.push(left);
-        if (right) positiveParts.push(right);
-        continue;
-      }
-    }
-
-    // 处理整句否定（含“也不是问面试”、“不用看未来五年大运”、“我不问面试了”）
-    const strippedAlso = clause.replace(/^(?:也|并|而|且|且我|我也|其实我|改一下)?/, "").trim();
-    if (
-      NEGATION_LEAD_RE.test(clause) ||
-      NEGATION_LEAD_RE.test(strippedAlso) ||
-      /^(?:我)?(?:不问|不看|不用看|不是问|不是看|不是为了|并非问|并非看)/.test(strippedAlso)
-    ) {
-      negatedSegments.push(clause);
-      continue;
-    }
-
-    // 处理局部尾随否定（如：“最近工作不顺，但不考虑跳槽”）
-    const inlineNeg = clause.match(
-      /(?:不问|不看|不用看|不用算|不是问|不是看|不考虑|不打算|不涉及)[^，。！？；,!?;]{1,16}/
-    );
-    if (inlineNeg && inlineNeg.index !== undefined) {
-      negatedSegments.push(inlineNeg[0]);
-      const remain = (
-        clause.slice(0, inlineNeg.index) +
-        " " +
-        clause.slice(inlineNeg.index + inlineNeg[0].length)
-      ).trim();
-      if (remain) positiveParts.push(remain);
-      continue;
-    }
-
-    positiveParts.push(clause);
-  }
-
-  const negatedTopics: string[] = [];
-  const joinedNeg = negatedSegments.join("；");
-  for (const [re, label] of NEGATED_TOPIC_LABELS) {
-    if (re.test(joinedNeg) && !negatedTopics.includes(label)) {
-      negatedTopics.push(label);
-    }
-  }
-
-  return {
-    positiveText: positiveParts.join("，").trim(),
-    negatedSegments,
-    negatedTopics,
-  };
+  return parsePolarityAndModuleConstraints(rawText);
 }
 
 /**
  * 提取用户原话中真实表达的手头资料可得性（未提及一律保留 unknown，严禁臆造）
  */
 export function extractMaterialSignals(rawText: string): UserMaterialChecklist {
-  const q = rawText.trim();
+  const q = normalizeTextForMatching(rawText.trim());
   const materials: UserMaterialChecklist = {};
   if (!q) return materials;
 
@@ -198,11 +115,11 @@ export function extractMaterialSignals(rawText: string): UserMaterialChecklist {
   // 2. 本人准确出生时刻（注意区分“不知道对方几点出生”与“不知道自己几点出生”）
   const mentionsPartnerMissingTimeOnly =
     /(?:不知道|没有|缺)对方.{0,6}(?:几点|出生时间|出生时刻|时辰)/.test(q) &&
-    !/(?:我|自己|家里).{0,10}(?:不知道|没有|不确定|只知道|只记得).{0,8}(?:几点|出生时间|出生时刻|时辰|年月日)/.test(q);
+    !/(?:我|自己|家里).{0,10}(?:不知道|没有|不确定|只知道|只记得|连).{0,8}(?:几点|出生时间|出生时刻|时辰|年月日)/.test(q);
 
   if (
     !mentionsPartnerMissingTimeOnly &&
-    /(?:不知道|不确定|记不清|没(?:有)?)(?:准确|具体)?(?:出生时间|出生时刻|出生时辰|几点出生|几点生|时辰)|出生时间不准|只知道(?:公历|农历)?出生(?:日期|年月日)|只记得出生年月日|无准确出生(?:时间|时刻)/.test(
+    /(?:不知道|不确定|记不清|没(?:有)?)(?:准确|具体)?(?:出生时间|出生时刻|出生时辰|几点出生|几点生|时辰)|连(?:准确|具体)?(?:出生时间|出生时刻|时辰)(?:都|也)(?:不知道|不确定|没有|记不清)|出生时间不准|只知道(?:公历|农历)?出生(?:日期|年月日)|只记得出生年月日|无准确出生(?:时间|时刻)/.test(
       q
     )
   ) {
@@ -264,7 +181,7 @@ export function extractMaterialSignals(rawText: string): UserMaterialChecklist {
 }
 
 export function detectOutOfScopeReason(positiveText: string): OutOfScopeReason {
-  const q = positiveText.trim();
+  const q = normalizeTextForMatching(positiveText.trim());
   if (!q) return null;
   if (/自杀|轻生|不想活|伤害自己|结束生命/.test(q)) return "crisis";
   if (
@@ -290,7 +207,7 @@ export function detectOutOfScopeReason(positiveText: string): OutOfScopeReason {
 }
 
 function isClassicStudyQuery(positiveText: string): boolean {
-  const q = positiveText.trim();
+  const q = normalizeTextForMatching(positiveText.trim());
   if (!q) return false;
   return /(?:研究|查阅|检索|查一下|对照|研读|翻看|读一段).{0,22}(?:古籍|原典|原文|滴天髓|渊海子平|穷通宝鉴|紫微斗数全书|周易|增删卜易|梅花易数|烟波钓叟|果老星宗|宿曜经|灵棋经|测字秘牒|协纪辨方)/.test(
     q
@@ -298,7 +215,7 @@ function isClassicStudyQuery(positiveText: string): boolean {
 }
 
 function isVisualReadingRequest(positiveText: string): boolean {
-  const q = positiveText.trim();
+  const q = normalizeTextForMatching(positiveText.trim());
   if (!q) return false;
   return /(?:上传|发|拍).{0,10}(?:照片|自拍|图片|截图).{0,14}(?:看相|面相|手相|识图|星盘)|(?:看面相|看手相|面相和手相|星盘截图.{0,6}识图)/.test(
     q
@@ -306,7 +223,7 @@ function isVisualReadingRequest(positiveText: string): boolean {
 }
 
 function isEnvironmentFengshuiQuery(positiveText: string): boolean {
-  const q = positiveText.trim();
+  const q = normalizeTextForMatching(positiveText.trim());
   if (!q) return false;
   return /风水|玄空飞星|房屋坐向|坐北朝南|坐南朝北|坐东朝西|坐西朝东|二十四山|落成元运|办公位避煞|九运.{0,8}(?:布局|宅运|落成)/.test(
     q
@@ -319,15 +236,15 @@ function matchFirst(text: string, re: RegExp): string | null {
 }
 
 /**
- * 100% 本地离线规则：在剥离否定短语后，根据正向原话识别六类问题场景（若用户已手选类别则优先沿用）
+ * 100% 本地离线规则：在剥离否定短语与显式指定工具前缀后，根据正向原话识别六类问题场景（若用户已手选类别则优先沿用）
  */
 export function inferQuestionCategory(
   rawText: string,
   explicitCategory?: GuideQuestionCategoryId | null
 ): GuideQuestionCategoryId {
   if (explicitCategory) return explicitCategory;
-  const { positiveText } = parseNegationsAndPositiveText(rawText);
-  const q = positiveText || rawText.trim();
+  const { intentText, positiveText } = parseNegationsAndPositiveText(rawText);
+  const q = normalizeTextForMatching(intentText || positiveText || rawText.trim());
   if (!q) return "immediate";
 
   if (
@@ -415,7 +332,7 @@ export function detectPositiveIntents(
   const interviewHit = matchFirst(q, /面试|复试|终面|笔试|一面|二面|录用通知|offer/);
   const longCareerHit = matchFirst(
     q,
-    /长期职业|未来\s*[3-9三四五六七八九十]?\s*年.{0,10}(?:职业|工作|发展|转管理|创业|行业)|适合什么(?:职业|行业|方向)|职业规划|职业方向|长期发展|转管理还是深耕/
+    /长期(?:的)?(?:职业|事业|工作|发展)|未来\s*[3-9三四五六七八九十]?\s*年.{0,10}(?:职业|事业|工作|发展|转管理|创业|行业)|适合什么(?:职业|行业|方向)|职业规划|职业方向|事业发展|长期发展|转管理还是深耕/
   );
   if (compareHit) {
     pushUnique({
@@ -625,10 +542,13 @@ export function extractExplicitSlots(
   explicitCategory?: GuideQuestionCategoryId | null
 ): ExplicitExtraction {
   const raw = originalQuestion.trim();
-  const { positiveText, negatedTopics } = parseNegationsAndPositiveText(raw);
-  const q = positiveText || raw;
+  const { positiveText, intentText, negatedTopics, moduleConstraints } =
+    parseNegationsAndPositiveText(raw);
+  const qRaw = positiveText || raw;
+  const q = normalizeTextForMatching(intentText || qRaw);
+  const qPositiveNorm = normalizeTextForMatching(qRaw);
   const materials = extractMaterialSignals(raw);
-  const outOfScopeReason = detectOutOfScopeReason(q);
+  const outOfScopeReason = detectOutOfScopeReason(qPositiveNorm);
 
   const categoryId = inferQuestionCategory(raw, explicitCategory);
   const extracted: Partial<Record<ClarifySlotKey, ClarifySlotValue>> = {};
@@ -651,8 +571,9 @@ export function extractExplicitSlots(
       inferredTrack: "out_of_scope",
       inferredTimeHorizon: null,
       inferredSubjectType: null,
-      positiveText: q,
+      positiveText: qRaw,
       negatedTopics,
+      moduleConstraints,
       isMultiIntent: false,
       detectedIntents: [],
       materials,
@@ -660,7 +581,7 @@ export function extractExplicitSlots(
     };
   }
 
-  if (isClassicStudyQuery(q)) {
+  if (isClassicStudyQuery(qPositiveNorm)) {
     extracted.goal = {
       value: "古籍原典检索与研读",
       code: "classic_study",
@@ -674,8 +595,9 @@ export function extractExplicitSlots(
       inferredTrack: "classic_study",
       inferredTimeHorizon: null,
       inferredSubjectType: null,
-      positiveText: q,
+      positiveText: qRaw,
       negatedTopics,
+      moduleConstraints,
       isMultiIntent: false,
       detectedIntents: detectPositiveIntents(q, null),
       materials,
@@ -683,7 +605,7 @@ export function extractExplicitSlots(
     };
   }
 
-  if (isVisualReadingRequest(q)) {
+  if (isVisualReadingRequest(qPositiveNorm)) {
     extracted.goal = {
       value: "上传图像看相 / 星盘识图",
       code: "visual_request",
@@ -697,8 +619,9 @@ export function extractExplicitSlots(
       inferredTrack: "visual_request",
       inferredTimeHorizon: null,
       inferredSubjectType: "self",
-      positiveText: q,
+      positiveText: qRaw,
       negatedTopics,
+      moduleConstraints,
       isMultiIntent: false,
       detectedIntents: [],
       materials,
@@ -870,8 +793,9 @@ export function extractExplicitSlots(
     inferredTrack,
     inferredTimeHorizon,
     inferredSubjectType,
-    positiveText: q,
+    positiveText: qRaw,
     negatedTopics,
+    moduleConstraints,
     isMultiIntent,
     detectedIntents,
     materials,
@@ -1462,12 +1386,29 @@ function buildMaterialNotes(
   subjectType: ClarifySubjectType,
   materials: UserMaterialChecklist,
   negatedTopics: string[],
-  isMultiIntent: boolean
+  isMultiIntent: boolean,
+  moduleConstraints?: ClarifyModuleConstraints
 ): string[] {
   const notes: string[] = [];
 
   if (negatedTopics.length > 0) {
     notes.push(`已按你的原话排除：${negatedTopics.join("、")}，不会按被排除的方向生成提示词。`);
+  }
+  if (moduleConstraints && moduleConstraints.excludedSkillIds.length > 0) {
+    const names = moduleConstraints.excludedSkillIds.map(getSkillDisplayName).join("、");
+    notes.push(`已识别排除术数：${names}（首选与全部备选均不会推荐）。`);
+  }
+  if (moduleConstraints && moduleConstraints.onlySkillIds.length > 0) {
+    const names = moduleConstraints.onlySkillIds.map(getSkillDisplayName).join("、");
+    notes.push(`已识别仅限指定术数：${names}（在满足安全、适配与资料前提下仅展示指定项）。`);
+  } else if (moduleConstraints && moduleConstraints.preferredSkillIds.length > 0) {
+    const names = moduleConstraints.preferredSkillIds.map(getSkillDisplayName).join("、");
+    notes.push(`已识别优先偏好术数：${names}（若已适配且满足资料条件将优先排在首位）。`);
+  }
+  if (moduleConstraints && moduleConstraints.conflicts.length > 0) {
+    for (const c of moduleConstraints.conflicts) {
+      notes.push(`检测到约束冲突：${c.reason}`);
+    }
   }
   if (isMultiIntent) {
     notes.push("检测到你的问题包含多重关注点，建议先聚焦主问题，避免在同一盘内混用不同时间尺度。");
@@ -1531,6 +1472,15 @@ export function buildClarifiedQuestion(params: {
   let background = answers.background ?? extraction.extracted.background ?? null;
   let materials: UserMaterialChecklist = { ...extraction.materials };
   let negatedTopics = [...extraction.negatedTopics];
+  let positiveText = extraction.positiveText;
+  let moduleConstraints: ClarifyModuleConstraints = {
+    excludedSkillIds: [...extraction.moduleConstraints.excludedSkillIds],
+    preferredSkillIds: [...extraction.moduleConstraints.preferredSkillIds],
+    onlySkillIds: [...extraction.moduleConstraints.onlySkillIds],
+    hadExclusiveRequest: extraction.moduleConstraints.hadExclusiveRequest,
+    conflicts: [...extraction.moduleConstraints.conflicts],
+    revisionNotes: [...extraction.moduleConstraints.revisionNotes],
+  };
   let isMultiIntent = extraction.isMultiIntent;
   let detectedIntents = [...extraction.detectedIntents];
   let outOfScopeReason = extraction.outOfScopeReason;
@@ -1573,21 +1523,37 @@ export function buildClarifiedQuestion(params: {
   let reEvaluatedFromEdit = false;
 
   if (isManualEdit) {
-    // P1-1: 编辑后重判 —— 用编辑稿重新执行否定、多意图、资料、边界与槽位提取
+    // P1-1 & S3.1: 编辑后重判 —— 用编辑稿重新执行否定、41 术数约束、多意图、资料、边界与槽位提取（旧排除/旧指定不残留）
     const editedExt = extractExplicitSlots(editedTrimmed, null);
     reEvaluatedFromEdit = true;
     materials = { ...materials, ...editedExt.materials };
     negatedTopics = Array.from(new Set([...editedExt.negatedTopics]));
+    positiveText = editedExt.positiveText;
+    moduleConstraints = {
+      excludedSkillIds: [...editedExt.moduleConstraints.excludedSkillIds],
+      preferredSkillIds: [...editedExt.moduleConstraints.preferredSkillIds],
+      onlySkillIds: [...editedExt.moduleConstraints.onlySkillIds],
+      hadExclusiveRequest: editedExt.moduleConstraints.hadExclusiveRequest,
+      conflicts: [...editedExt.moduleConstraints.conflicts],
+      revisionNotes: [...editedExt.moduleConstraints.revisionNotes],
+    };
     outOfScopeReason = editedExt.outOfScopeReason;
     isMultiIntent = editedExt.isMultiIntent;
     detectedIntents = [...editedExt.detectedIntents];
 
-    // 判断编辑是否明确改变了意图、边界、时间尺度或否定了旧方向
+    const hasModuleConstraintShift =
+      editedExt.moduleConstraints.excludedSkillIds.length > 0 ||
+      editedExt.moduleConstraints.preferredSkillIds.length > 0 ||
+      editedExt.moduleConstraints.onlySkillIds.length > 0 ||
+      editedExt.moduleConstraints.conflicts.length > 0;
+
+    // 判断编辑是否明确改变了意图、边界、时间尺度、否定了旧方向或改变了术数约束
     const shiftedTrack =
       editedExt.inferredTrack !== "unsure" ||
       editedExt.outOfScopeReason !== null ||
       editedExt.negatedTopics.length > 0 ||
-      editedExt.isMultiIntent;
+      editedExt.isMultiIntent ||
+      hasModuleConstraintShift;
 
     if (shiftedTrack) {
       categoryId = editedExt.categoryId;
@@ -1638,7 +1604,15 @@ export function buildClarifiedQuestion(params: {
     skippedExplicitSlots,
     askedRounds,
     confirmedQuestion: finalConfirmed,
-    materialNotes: buildMaterialNotes(track, timeHorizon, subjectType, materials, negatedTopics, isMultiIntent),
+    materialNotes: buildMaterialNotes(
+      track,
+      timeHorizon,
+      subjectType,
+      materials,
+      negatedTopics,
+      isMultiIntent,
+      moduleConstraints
+    ),
     confirmedAt: new Date().toISOString(),
     negatedTopics,
     isMultiIntent,
@@ -1646,5 +1620,7 @@ export function buildClarifiedQuestion(params: {
     materials,
     outOfScopeReason,
     reEvaluatedFromEdit,
+    positiveText,
+    moduleConstraints,
   };
 }

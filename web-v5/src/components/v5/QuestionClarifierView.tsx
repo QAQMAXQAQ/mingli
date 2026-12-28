@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { GUIDE_QUESTION_CATEGORIES } from "../../registry/moduleMetadataV5";
+import { getSkillDisplayName } from "../../registry/moduleAliasesV5";
 import {
   buildClarifiedQuestion,
   CLARIFY_MAX_ROUNDS,
@@ -507,7 +508,7 @@ export const QuestionClarifierView: React.FC<Props> = ({
                   data-testid="v5-s2-negated-chips"
                   className="flex flex-wrap items-center gap-1.5 text-[11px] text-inkMuted"
                 >
-                  <span>已识别排除：</span>
+                  <span>已识别排除方向：</span>
                   {effectivePreview.negatedTopics.map((topic) => (
                     <span
                       key={topic}
@@ -518,6 +519,65 @@ export const QuestionClarifierView: React.FC<Props> = ({
                   ))}
                 </div>
               )}
+
+              {effectivePreview.moduleConstraints &&
+                effectivePreview.moduleConstraints.excludedSkillIds.length > 0 && (
+                  <div
+                    data-testid="v5-s2-excluded-skills"
+                    className="flex flex-wrap items-center gap-1.5 text-[11px] text-inkMuted"
+                  >
+                    <span>已识别排除术数：</span>
+                    {effectivePreview.moduleConstraints.excludedSkillIds.map((id) => (
+                      <span
+                        key={id}
+                        data-excluded-skill-id={id}
+                        className="px-2 py-0.5 rounded-md bg-panel border border-[var(--danger-border)] text-ink"
+                      >
+                        不推 {getSkillDisplayName(id)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              {effectivePreview.moduleConstraints &&
+                (effectivePreview.moduleConstraints.onlySkillIds.length > 0 ||
+                  effectivePreview.moduleConstraints.preferredSkillIds.length > 0) && (() => {
+                  const mc = effectivePreview.moduleConstraints!;
+                  const isExclusive = mc.onlySkillIds.length > 0;
+                  const ids = isExclusive ? mc.onlySkillIds : mc.preferredSkillIds;
+                  return (
+                    <div
+                      data-testid="v5-s2-preferred-skills"
+                      data-exclusive={isExclusive ? "true" : "false"}
+                      className="flex flex-wrap items-center gap-1.5 text-[11px] text-inkMuted"
+                    >
+                      <span>{isExclusive ? "已识别仅限指定：" : "已识别优先偏好："}</span>
+                      {ids.map((id) => (
+                        <span
+                          key={id}
+                          data-preferred-skill-id={id}
+                          className="px-2 py-0.5 rounded-md bg-gold/15 border border-gold/40 text-gold font-medium"
+                        >
+                          {isExclusive ? "仅看 " : "优先 "}
+                          {getSkillDisplayName(id)}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
+
+              {effectivePreview.moduleConstraints &&
+                effectivePreview.moduleConstraints.conflicts.length > 0 && (
+                  <div
+                    data-testid="v5-s2-conflict-notice"
+                    className="rounded-xl alert-danger border border-[var(--danger-border)] px-3 py-2 text-[11px] space-y-1"
+                  >
+                    <div className="font-semibold">检测到互斥条件（按排除优先处理）</div>
+                    {effectivePreview.moduleConstraints.conflicts.map((c) => (
+                      <p key={c.skillId}>{c.reason}</p>
+                    ))}
+                  </div>
+                )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 {(["goal", "subject", "timeRange", "background"] as ClarifySlotKey[]).map((k) => {

@@ -1,0 +1,149 @@
+{
+  "report_id": "v5-s31-negation-preference-and-unified-filter-acceptance",
+  "generated_at": "2026-12-28T18:55:00+08:00",
+  "package": "shushu-pocket-web-v5",
+  "version": "5.0.0",
+  "source_baseline_commit": "e3afc4eec3cf991bf64d870d4745237636c79195",
+  "scope_executed": ["V5-S3.1"],
+  "strict_boundaries": {
+    "write_root": "web-v5/",
+    "untouched_directories": ["mobile/", "mobile-v2/", "mobile-v3/", "mobile-v4/", "docs/", ".github/"],
+    "classics_db_unmodified": true,
+    "git_commit_or_push": false,
+    "s4_or_later_implemented": false,
+    "monetization_login_quota_implemented": false,
+    "real_paid_llm_api_called": false,
+    "storage_namespace": "shushu_v5_*"
+  },
+  "root_cause_fixed": [
+    "Previously, moduleRecommender.ts evaluated preference/branch regexes (e.g. isWesternPref matching /星盘|星座|西占|心理/, isStylePref, isInterview) directly against raw confirmedQuestion, causing negated phrases like '我不想看星盘' to positively boost western-astro.",
+    "Previously, there was no 41-module alias parser or structured module-level constraint model (excludedSkillIds / preferredSkillIds / onlySkillIds / conflicts), so '不想看八字，只想看紫微斗数' could neither exclude bazi nor restrict output strictly to ziwei, and '不考虑塔罗，下周面试有机会吗' leaked tarot in alternatives.",
+    "Previously, recommendation branches did not share a single unified post-filtering gate enforcing exclusions, conflicts, adaptation status, material compatibility, and track scope consistently across primary AND all alternatives."
+  ],
+  "pre_declared_counterexamples": {
+    "file": "web-v5/tests/baseline/v5_s31_counterexample_scenarios.json",
+    "authored_before_implementation": true,
+    "total_scenarios": 40,
+    "minimum_required": 30,
+    "groups": [
+      "mandatory_core (3)",
+      "negative_no_boost (4)",
+      "chained_negation (5)",
+      "prefer_vs_only (6)",
+      "aliases_41 (5)",
+      "contrast_conflict (4)",
+      "edit_reeval (3)",
+      "all_excluded_fallback (3)",
+      "guardrails_unadapted_materials_safety (7)"
+    ],
+    "mandatory_three_verified": [
+      {
+        "scenario_id": "S31-01",
+        "input": "我不想看星盘，只想了解自己长期的事业发展",
+        "verified_result": "decisionMode=recommend, primary=bazi, alternatives=[ziwei, vedic-career], western-astro absent from primary AND all alternatives; verified in both V5-S3.1-REG-01 and V5-S3.1-E2E-01."
+      },
+      {
+        "scenario_id": "S31-02",
+        "input": "不想看八字，只想看紫微斗数了解自己的长期特点",
+        "verified_result": "decisionMode=recommend, primary=ziwei, alternatives=[] (exact 0 alternatives), bazi excluded; toggling missing birth time live-blocks ziwei without filling noon; verified in both V5-S3.1-REG-01 and V5-S3.1-E2E-01."
+      },
+      {
+        "scenario_id": "S31-03",
+        "input": "不考虑塔罗，下周面试有机会吗",
+        "verified_result": "decisionMode=recommend, primary=liuyao-divination, alternatives=[meihua-yishu, qimen-forecast], tarot absent from primary AND all alternatives; verified in both V5-S3.1-REG-01 and V5-S3.1-E2E-01."
+      }
+    ]
+  },
+  "deliverables": {
+    "alias_registry_41": {
+      "file": "web-v5/src/registry/moduleAliasesV5.ts",
+      "modules_covered": 41,
+      "family_aliases_covered": 6,
+      "features": [
+        "Complete 1:1 alias entries for all 41 SKILL_CATALOG IDs (official names, short names, colloquial names, English names/abbreviations)",
+        "1:1 Traditional-to-Simplified normalization for matching without altering user originalQuestion or confirmedQuestion",
+        "Longest-match-first non-overlapping matching preventing generic alias collisions (e.g. 大六壬金口诀 vs 大六壬 vs 六壬, 吠陀星盘 vs 星盘)",
+        "Strict ASCII word-boundary matching preventing ordinary English words from false triggers"
+      ]
+    },
+    "polarity_and_constraint_parser": {
+      "file": "web-v5/src/services/moduleConstraintParser.ts",
+      "features": [
+        "Separates missing-material statements from module/topic exclusions",
+        "Supports leading negation, chained negation (A、B和C), post-positioned negation (A、B都别看), and wrapper exclusions (除了A和B之外)",
+        "Distinguishes preference priority (优先看/更想用/改看) vs exclusive-only mode (只想看/只看/仅看/只要/其他不用)",
+        "Distinguishes clear contrastive revisions (本来想看A，现在不看A改看B / 本来不想看B，想了想还是看B) from true conflicts (不想看A，只想看A / 不要星盘，只看西洋占星)",
+        "Outputs stripped positiveText and intentText so negated words NEVER participate in preference scoring or misclassify question purpose"
+      ]
+    },
+    "unified_recommender_and_clarifier": {
+      "files": [
+        "web-v5/src/types.ts",
+        "web-v5/src/services/questionClarifier.ts",
+        "web-v5/src/services/moduleRecommender.ts"
+      ],
+      "features": [
+        "All preference regexes run strictly on stripped positiveText and double-check excludedSet",
+        "Single unified resolveTrackRecommendations filter gate applied across all 5 recommendation tracks (primary + all alternatives)",
+        "Never bypasses safety out_of_scope (medical/legal/financial_gambling/crisis), 22 unadapted modules, missing-materials no-noon boundary, or cross-purpose scope boundaries",
+        "Re-evaluates module constraints cleanly on manual edit (zero stale exclusions/only-targets carried over)",
+        "Defense-in-depth fallback re-parses legacy persisted ClarifiedQuestionResult objects missing moduleConstraints/positiveText",
+        "Graceful manual fallback (primary=null, alternatives=[]) when all eligible candidates are excluded, on true conflict, or when exclusive targets are unadapted/material-blocked/scope-mismatched"
+      ]
+    },
+    "ui_updates": {
+      "files": [
+        "web-v5/src/components/v5/QuestionClarifierView.tsx",
+        "web-v5/src/components/v5/GuideRecommendationView.tsx"
+      ],
+      "features": [
+        "Displays parsed excluded skills (v5-s2-excluded-skills / v5-s3-excluded-skills), preferred/exclusive skills (v5-s2-preferred-skills / v5-s3-preferred-skills), exclusive-only badge (v5-s3-exclusive-badge), and conflict warnings (v5-s2-conflict-notice / v5-s3-conflict-notice)",
+        "Live-updates exclusions, preferences, conflicts, and material blocks upon editing confirmation text or toggling material availability",
+        "Contextual honest boundary panel with direct edit-question & Explore-41 fallback CTAs; zero font-size controls leaked (V3-FONT-04 verified)"
+      ]
+    }
+  },
+  "verification_summary": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "result": "pass",
+      "errors": 0
+    },
+    "regression_suite": {
+      "command": "npm run test:regression",
+      "result": "pass",
+      "passed": 79,
+      "failed": 0,
+      "new_tests_added": [
+        "V5-S3.1-REG-01 (40 pre-declared counterexample scenarios asserting primary, ALL alternatives, forbidden, constraints, disclosures)",
+        "V5-S3.1-REG-02 (all 41 module aliases, word boundaries, universal exclusion invariant, and all 22 unadapted non-bypass)",
+        "V5-S3.1-REG-03 (legacy persisted draft without moduleConstraints/positiveText + positiveText negative-word stripping)"
+      ],
+      "existing_suites_retained": "All 76 prior tests (S0-S5, V3, V4, V4.1, V5-S0..S3, P1.1..P1.3) remain 100% passing."
+    },
+    "production_build": {
+      "command": "npm run build",
+      "result": "pass",
+      "notes": "Non-blocking Vite >500kB chunk warning remains deferred to V5-S9."
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "result": "pass",
+      "passed": 27,
+      "failed": 0,
+      "duration_seconds": 23.1,
+      "browser": "Playwright Chromium (headless 320px / 390px / 430px / 1280px viewports)",
+      "new_tests_added": [
+        "V5-S3.1-E2E-01 (Browser reproduction of all 3 mandatory user counterexamples, edit re-evaluation, no-birth-time live block on Ziwei-only, Browser Back retention, zero overflow at 390px)",
+        "V5-S3.1-E2E-02 (Alias conflict interception, all-excluded manual fallback -> Explore 41 modules, unadapted-only guard, medical out_of_scope non-bypass, zero overflow at 320px and 1280px)"
+      ]
+    }
+  },
+  "known_gaps_and_unverified_items": [
+    "No physical iOS Safari, Android Chrome, or mobile WebView testing was performed; browser verification ran in headless Playwright Chromium viewports (320px/390px/430px/1280px).",
+    "No real paid external LLM API calls were made; all recommendation, clarification, and E2E tests are 100% offline/mocked.",
+    "V5-S4 through V5-S9 (result interpretation layer, BYOK refinement, share cards, guided multi-system workflow, PWA packaging, chunk splitting) are intentionally out of scope for V5-S3.1.",
+    "Pure local rule-based Chinese polarity/alias parsing covers explicit negations, chained lists, post-negation, wrapper exclusions, contrastive revisions, and conflicts across all 41 modules, but sarcastic/ironic phrasing or unlisted niche slang without explicit negation/preference cues falls back conservatively rather than guessing.",
+    "Main Vite entry chunk remains >500kB (non-blocking warning, deferred to V5-S9)."
+  ]
+}
