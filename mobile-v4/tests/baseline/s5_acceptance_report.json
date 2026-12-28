@@ -1,0 +1,69 @@
+{
+  "stage": "S5_FINAL_ACCEPTANCE",
+  "baseCommit": "281f667f236b0da1c60c098817d77d323aca7419",
+  "recordedAt": "2026-12-25T12:15:00+08:00",
+  "scope": {
+    "requirementsVerified": [
+      "U01", "U02", "U03", "U04", "U05", "U06", "U07",
+      "U08", "U09", "U10", "U11", "U12", "U13", "U14"
+    ],
+    "defectsClosed": [
+      "B01", "B02", "B03", "B04", "B05", "B06",
+      "B07", "B08", "B09", "B10", "B11", "B12",
+      "S1-RET-01", "S1-RET-02", "S1-RET-03"
+    ],
+    "originalMobileUntouched": true,
+    "committedOrPushed": false
+  },
+  "verification": {
+    "environment": "Windows PowerShell 5.1, Node v24.14.0, offline isolated storage & mock LLM API (zero real network calls)",
+    "regressionTests": {
+      "command": "npm run test:regression",
+      "total": 33,
+      "passed": 33,
+      "failed": 0,
+      "durationMs": 810.8
+    },
+    "typecheck": {
+      "command": "node node_modules/typescript/bin/tsc --noEmit --incremental false",
+      "exitCode": 0
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "modulesTransformed": 2157,
+      "durationSeconds": 5.27,
+      "exitCode": 0
+    },
+    "androidDebugApk": {
+      "builtLocally": false,
+      "androidDirExists": true,
+      "reason": "Local machine lacks working Java SE Runtime (java.dll missing, JAVA_HOME empty) and Android SDK (ANDROID_HOME / ANDROID_SDK_ROOT empty). Debug APK can be built cleanly via .github/workflows/build-android-apk-v2.yml after user approves commit/push."
+    }
+  },
+  "module35Classification": {
+    "totalRegistered": 35,
+    "dedicatedTemplatesAndDirections": 35,
+    "productionEngineOrMockExecuted": 35,
+    "independentStandardAnswerCases": 7,
+    "rulePropertyVerified": 26,
+    "mockVisionFlowOnly": 2,
+    "missingAuthoritativeSamples": 28,
+    "note": "35/35 indicates full registry, template, direction list, and engine/mock entry coverage; it does NOT claim independent third-party authoritative verification for the 28 modules lacking external reference samples."
+  },
+  "invariantsChecked": {
+    "mandatoryPhrasesPreserved": true,
+    "truncationLimitsPreserved": [1200, 3500, 320, 4000, 12000],
+    "residualZonghuaWordingCount": 0,
+    "themesAndScriptAnd4TierFontIntact": true
+  },
+  "unverifiedItems": [
+    "Android 真机实测（320/360/390/430px 窄屏四档字号、宣纸/曜石、简繁、软键盘、横滑与双指捏合、系统返回、底部安全区与升级安装保留旧数据）",
+    "真实联网大模型（DeepSeek / Gemini / 视觉模型）对新版排版与引文约束的实际遵循度",
+    "本地未安装 JDK 与 Android SDK，本次未在本地产出 Debug APK 文件",
+    "28 个非标准样例模块的独立第三方权威算法对照样本"
+  ],
+  "releaseDecision": {
+    "status": "CONDITIONALLY_READY_FOR_CI_APK_AND_DEVICE_UAT",
+    "summary": "全部 33/33 离线回归、U01-U14、B01-B12 及 S1-RET-01~03 缺陷修复、类型检查与 Vite 生产构建均已通过；待用户授权提交推送触发 build-android-apk-v2.yml 产出 Debug APK 并完成 Android 真机验收后即可正式放行。"
+  }
+}

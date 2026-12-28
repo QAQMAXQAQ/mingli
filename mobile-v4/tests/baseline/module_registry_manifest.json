@@ -1,0 +1,614 @@
+{
+  "totalRegistered": 35,
+  "modules": [
+    {
+      "id": "bazi",
+      "name": "四柱八字（问真细盘）",
+      "category": "chart",
+      "ui_template": "chart",
+      "engineEntry": "src/engines/baziZiweiEngine.ts#calculateBaziZiweiOffline",
+      "ruleVersion": "v2-s1-pilot",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "longitude",
+        "gender",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "lunar-javascript + 真太阳时换算（子平格局）",
+      "testType": "deterministic-standard",
+      "verificationStatus": "s1_pilot_target"
+    },
+    {
+      "id": "ziwei",
+      "name": "紫微斗数（吉真飞星方盘）",
+      "category": "chart",
+      "ui_template": "chart",
+      "engineEntry": "src/engines/baziZiweiEngine.ts#calculateBaziZiweiOffline",
+      "ruleVersion": "v2-s1-pilot",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "longitude",
+        "gender",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "iztro 三合/飞星四化",
+      "testType": "deterministic-standard",
+      "verificationStatus": "s1_pilot_target"
+    },
+    {
+      "id": "qizheng-siyu",
+      "name": "七政四余（果老星宗）",
+      "category": "chart",
+      "ui_template": "chart",
+      "engineEntry": "src/engines/qizhengEngine.ts#calculateQizhengOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "longitude",
+        "gender",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "果老星宗回归黄道近似算法",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "western-astro",
+      "name": "西洋占星 · 星座星盘（测测风）",
+      "category": "chart",
+      "ui_template": "chart",
+      "engineEntry": "src/engines/astroEngine.ts#calculateWesternAstroOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "longitude",
+        "gender",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "西洋回归黄道近似算法",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "mingyu",
+      "name": "命宇综合（48 项术数）",
+      "category": "chart",
+      "ui_template": "chart",
+      "engineEntry": "src/engines/baziZiweiEngine.ts#calculateBaziZiweiOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "longitude",
+        "gender",
+        "subsystem",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "八字+紫微双盘合参引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "liuyao-divination",
+      "name": "六爻纳甲占卜",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v2-s1-pilot",
+      "inputContract": [
+        "question",
+        "intent",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "纳甲六爻固定卦例（manual_input）",
+      "testType": "deterministic-fixed-cast",
+      "verificationStatus": "s1_pilot_target"
+    },
+    {
+      "id": "dayan-yijing",
+      "name": "大衍筮法（周易十八变）",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "大衍筮法（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "lianshan-yi",
+      "name": "连山易（艮首古易）",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "连山易（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "meihua-yishu",
+      "name": "梅花易数",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "cast_mode",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "梅花易数（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "xiaoliuren-divination",
+      "name": "小六壬速占",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "小六壬六宫掌诀（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "qimen-forecast",
+      "name": "奇门遁甲（时家奇门）",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "purpose",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "时家奇门九宫（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "liuren-skill",
+      "name": "大六壬（三传四课）",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "大六壬四课三传（manual_input）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "taiyi-skill",
+      "name": "太乙神数（大势推演）",
+      "category": "divination",
+      "ui_template": "divination",
+      "engineEntry": "src/engines/divinationEngine.ts#castDivinationOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "year",
+        "tone"
+      ],
+      "expectedSource": "太乙神数积年排局",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-calculator",
+      "name": "吠陀星盘计算器（Jyotish）",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "latitude",
+        "longitude",
+        "timezone",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-reader",
+      "name": "吠陀星盘识图解析",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/services/llmClient.ts#analyzeVedicImageDirect",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "file",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "mock-vision",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-core",
+      "name": "吠陀本命核心分析",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "latitude",
+        "longitude",
+        "timezone",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-career",
+      "name": "吠陀事业与财富专题",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "latitude",
+        "longitude",
+        "timezone",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-love",
+      "name": "吠陀感情与婚姻专题",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "latitude",
+        "longitude",
+        "timezone",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-prashna",
+      "name": "吠陀卜卦（Prashna）",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "latitude",
+        "longitude",
+        "timezone",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-rectifier",
+      "name": "吠陀生时校准（BTR）",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "solar_date",
+        "time_str",
+        "latitude",
+        "longitude",
+        "timezone",
+        "life_events",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "vedic-synastry",
+      "name": "吠陀双人合盘（Synastry）",
+      "category": "vedic",
+      "ui_template": "vedic",
+      "engineEntry": "src/engines/vedicEngine.ts#calculateVedicChartOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "person_a",
+        "person_b",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "Lahiri 恒星黄道吠陀引擎",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "tarot",
+      "name": "塔罗抽牌与高清合图",
+      "category": "tarot",
+      "ui_template": "tarot",
+      "engineEntry": "src/engines/tarotEngine.ts#drawTarotOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "spread",
+        "question",
+        "mode",
+        "tone"
+      ],
+      "expectedSource": "78 张韦特塔罗牌库（随机/固定）",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "tenpai-kanxiang",
+      "name": "AI 拍照看相（面/手/骨/体）",
+      "category": "kanxiang",
+      "ui_template": "kanxiang",
+      "engineEntry": "src/services/llmClient.ts#analyzeKanxiangDirect",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "type",
+        "images",
+        "focus",
+        "tone"
+      ],
+      "expectedSource": "视觉模型模拟请求",
+      "testType": "mock-vision",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "jinkoujue",
+      "name": "大六壬金口诀",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/jinkoujueEngine.ts#castJinkoujueOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "cast_mode",
+        "manual_input",
+        "tone"
+      ],
+      "expectedSource": "大六壬金口诀四位课体",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "xuankong-feixing",
+      "name": "玄空飞星风水",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/xuankongEngine.ts#calculateXuankongOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "period",
+        "facing_mountain",
+        "year",
+        "tone"
+      ],
+      "expectedSource": "沈氏玄空九宫飞星",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "lingqijing",
+      "name": "灵棋经（125 卦古占）",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/lingqijingEngine.ts#castLingqijingOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "tone"
+      ],
+      "expectedSource": "灵棋经十二棋卦象",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "heluo-lishu",
+      "name": "河洛理数（前后天命卦）",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/heluoEngine.ts#calculateHeluoOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "profile",
+        "question",
+        "year",
+        "tone"
+      ],
+      "expectedSource": "河洛理数前后天卦",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "xiuyao-hehun",
+      "name": "二十八宿 · 宿曜合婚",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/xiuyaoEngine.ts#calculateXiuyaoHehunOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "profile_a",
+        "profile_b",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "宿曜经二十七宿合婚",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "zeri-huangli",
+      "name": "传统择日（黄道吉日扫描）",
+      "category": "eastern_new",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/chinese/zeriEngine.ts#calculateZeriOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "event_type",
+        "start_date",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "建除十二神与黄黑道择日",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "lenormand",
+      "name": "雷诺曼牌（36 牌连读）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/lenormandEngine.ts#drawLenormandOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "spread",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "36 张雷诺曼牌库",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "runes",
+      "name": "北欧卢恩符文（24 古弗萨克）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/runesEngine.ts#drawRunesOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "spread",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "24 枚古弗萨克卢恩符文",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "geomancy",
+      "name": "中世纪地占术（15 位盾牌盘）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/geomancyEngine.ts#castGeomancyOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "question",
+        "tone"
+      ],
+      "expectedSource": "16 符象盾牌盘",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "numerology",
+      "name": "生命灵数（毕达哥拉斯九宫格）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/numerologyEngine.ts#calculateNumerologyOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "profile",
+        "year",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "毕达哥拉斯九宫灵数",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "mayan-tzolkin",
+      "name": "玛雅 13 月亮历（260 Kin 神谕）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/mayanTzolkinEngine.ts#calculateMayanTzolkinOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "profile",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "玛雅 260 Kin 历法",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    },
+    {
+      "id": "human-design",
+      "name": "人类图（Human Design）",
+      "category": "world_oracle",
+      "ui_template": "new_system",
+      "engineEntry": "src/engines/world/humanDesignEngine.ts#calculateHumanDesignOffline",
+      "ruleVersion": "v1-baseline",
+      "inputContract": [
+        "profile",
+        "question",
+        "tone"
+      ],
+      "expectedSource": "人类图闸门与能量中心",
+      "testType": "registry-smoke",
+      "verificationStatus": "s0_registry_entry_only"
+    }
+  ]
+}
