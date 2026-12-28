@@ -1,0 +1,61 @@
+name: Build V5 Web and Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web-v5/**"
+      - ".github/workflows/build-v5.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TZ: Asia/Shanghai
+    defaults:
+      run:
+        working-directory: web-v5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-v5/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:regression
+      - name: Build V5 website
+        run: |
+          npm run build
+          test -s dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shushu-pocket-web-v5
+          path: web-v5/dist/
+          if-no-files-found: error
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Generate V5 native project and build debug APK
+        run: |
+          npx --no-install cap add android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" assets/public/index.html | cmp - ../dist/index.html
+          cp "$apk" ../shushu-pocket-v5-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shushu-pocket-android-apk-v5
+          path: web-v5/shushu-pocket-v5-debug.apk
+          if-no-files-found: error

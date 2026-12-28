@@ -2,6 +2,7 @@
 node_modules/
 
 # Build & TypeScript cache
+/android/
 dist/
 *.tsbuildinfo
 
