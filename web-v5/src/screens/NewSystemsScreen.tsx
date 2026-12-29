@@ -1,11 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Zap } from "lucide-react";
 import { castJinkoujueOffline, type EngineResult } from "../engines/chinese/jinkoujueEngine";
-import { calculateXuankongOffline, TWENTY_FOUR_MOUNTAINS } from "../engines/chinese/xuankongEngine";
+import {
+  calculateXuankongOffline,
+  getPalaceDirectionForMountain,
+  TWENTY_FOUR_MOUNTAINS,
+  XUANKONG_PERIOD_YEAR_RANGES,
+} from "../engines/chinese/xuankongEngine";
 import { castLingqijingOffline } from "../engines/chinese/lingqijingEngine";
 import { calculateHeluoOffline } from "../engines/chinese/heluoEngine";
 import { calculateXiuyaoHehunOffline } from "../engines/chinese/xiuyaoHehunEngine";
-import { calculateZeriOffline, ZERI_EVENT_TYPES } from "../engines/chinese/zeriEngine";
+import { calculateZeriOffline, ZERI_EVENT_TYPES, ZERI_MAX_SCAN_DAYS } from "../engines/chinese/zeriEngine";
+import {
+  validateXuankongInput,
+  validateZeriInput,
+} from "../services/crossSystemInputValidator";
 import { castXiaochengtuOffline } from "../engines/chinese/xiaochengtuEngine";
 import { castYapaiOffline } from "../engines/chinese/yapaiEngine";
 import { calculateHuangjiJingshiOffline } from "../engines/chinese/huangjiJingshiEngine";
@@ -64,11 +73,14 @@ export const NewSystemsScreen: React.FC<Props> = ({
     xctMode: "random" | "time" | "manual";
     xctManual: string;
     ceziChars: string;
-    period: number;
+    period: number | null;
     facingMountain: string;
+    buildYear: string;
+    compassDegree: string;
     targetYear: number;
     zeriEvent: string;
     zeriStartDate: string;
+    zeriEndDate: string;
     spread: string;
   }>(skill.id, initialQuestion);
   const [question, setQuestion] = useState(cached?.question ?? initialQuestion);
@@ -101,14 +113,17 @@ export const NewSystemsScreen: React.FC<Props> = ({
   const [xctManual, setXctManual] = useState(cached?.xctManual ?? "");
   const [ceziChars, setCeziChars] = useState(cached?.ceziChars ?? "明");
 
-  // Xuankong state
-  const [period, setPeriod] = useState(cached?.period ?? 9);
-  const [facingMountain, setFacingMountain] = useState(cached?.facingMountain ?? "午");
+  // Xuankong state（严格要求：绝不默认九运或午向）
+  const [period, setPeriod] = useState<number | null>(cached?.period ?? null);
+  const [facingMountain, setFacingMountain] = useState<string>(cached?.facingMountain ?? "");
+  const [buildYear, setBuildYear] = useState<string>(cached?.buildYear ?? "");
+  const [compassDegree, setCompassDegree] = useState<string>(cached?.compassDegree ?? "");
   const [targetYear, setTargetYear] = useState(cached?.targetYear ?? new Date().getFullYear());
 
-  // Zeri state
-  const [zeriEvent, setZeriEvent] = useState<string>(cached?.zeriEvent ?? "开市");
-  const [zeriStartDate, setZeriStartDate] = useState(() => cached?.zeriStartDate ?? getDeviceToday());
+  // Zeri state（严格要求：绝不默认签约或今天起 30 天）
+  const [zeriEvent, setZeriEvent] = useState<string>(cached?.zeriEvent ?? "");
+  const [zeriStartDate, setZeriStartDate] = useState<string>(() => cached?.zeriStartDate ?? "");
+  const [zeriEndDate, setZeriEndDate] = useState<string>(() => cached?.zeriEndDate ?? "");
 
   // Lenormand / Runes spread
   const [spread, setSpread] = useState<string>(cached?.spread ?? (skill.sub_options[0] || "three"));
@@ -124,9 +139,12 @@ export const NewSystemsScreen: React.FC<Props> = ({
       ceziChars,
       period,
       facingMountain,
+      buildYear,
+      compassDegree,
       targetYear,
       zeriEvent,
       zeriStartDate,
+      zeriEndDate,
       spread,
     });
   }, [
@@ -141,9 +159,12 @@ export const NewSystemsScreen: React.FC<Props> = ({
     ceziChars,
     period,
     facingMountain,
+    buildYear,
+    compassDegree,
     targetYear,
     zeriEvent,
     zeriStartDate,
+    zeriEndDate,
     spread,
   ]);
 
@@ -172,7 +193,13 @@ export const NewSystemsScreen: React.FC<Props> = ({
       case "jinkoujue":
         return castJinkoujueOffline({ question: q, cast_mode: jkMode, manual_input: jkNum });
       case "xuankong-feixing":
-        return calculateXuankongOffline({ question: q, period, facing_mountain: facingMountain, year: targetYear });
+        return calculateXuankongOffline({
+          question: q,
+          period: period ?? undefined,
+          facing_mountain: facingMountain || undefined,
+          year: targetYear,
+          strict: true,
+        });
       case "lingqijing":
         return castLingqijingOffline({ question: q });
       case "heluo-lishu":
@@ -180,7 +207,13 @@ export const NewSystemsScreen: React.FC<Props> = ({
       case "xiuyao-hehun":
         return calculateXiuyaoHehunOffline({ profileA: selectedProfileA, profileB: selectedProfileB, question: q });
       case "zeri-huangli":
-        return calculateZeriOffline({ question: q, event_type: zeriEvent, start_date: zeriStartDate, days: 30 });
+        return calculateZeriOffline({
+          question: q,
+          event_type: zeriEvent,
+          start_date: zeriStartDate,
+          end_date: zeriEndDate,
+          strict: true,
+        });
       case "lenormand":
         return drawLenormandOffline({ question: q, spread: spread as "three" | "five" | "nine" });
       case "runes":
@@ -210,12 +243,79 @@ export const NewSystemsScreen: React.FC<Props> = ({
     }
   };
 
+  const currentDraftKey = JSON.stringify({
+    skillId: skill.id,
+    q: question.trim(),
+    spread,
+    jkMode,
+    jkNum,
+    xctMode,
+    xctManual,
+    ceziChars,
+    period,
+    facingMountain,
+    buildYear,
+    compassDegree,
+    targetYear,
+    zeriEvent,
+    zeriStartDate,
+    zeriEndDate,
+    profileA: {
+      id: selectedProfileA.id,
+      name: selectedProfileA.name,
+      gender: selectedProfileA.gender,
+      solar_date: selectedProfileA.solar_date,
+      time_str: selectedProfileA.time_str,
+      latitude: selectedProfileA.latitude,
+      longitude: selectedProfileA.longitude,
+      timezone: selectedProfileA.timezone,
+      dst_preference: selectedProfileA.dst_preference ?? null,
+    },
+    profileB: skill.id === "xiuyao-hehun" ? { id: selectedProfileB.id, name: selectedProfileB.name, solar_date: selectedProfileB.solar_date } : null,
+    useCustomB,
+  });
+
+  useEffect(() => {
+    if (lockedDraftRef.current && lockedDraftRef.current.key !== currentDraftKey) {
+      lockedDraftRef.current = null;
+      setLockedSummary("");
+    }
+  }, [currentDraftKey]);
+
   const handleSubmit = async (withAi: boolean, forceRecast = false) => {
     setError("");
+    const q = question.trim() || `请为我做一份专业的${skill.name}分析与建议`;
     // B10: 宿曜合婚双方为同一档案时明确提示，不静默默认自己与自己
     if (skill.id === "xiuyao-hehun" && !useCustomB && selectedProfileA.id === selectedProfileB.id) {
       setError("合婚双方当前为同一档案，请切换对方档案或勾选手动填写对方生辰后再推演。");
       return;
+    }
+    if (skill.id === "xuankong-feixing") {
+      const xkCheck = validateXuankongInput(
+        {
+          period,
+          facingMountain,
+          buildYear,
+          compassDegree,
+          annualYear: String(targetYear),
+        },
+        q
+      );
+      if (!xkCheck.ok) {
+        setError(xkCheck.errors.join("；"));
+        return;
+      }
+    }
+    if (skill.id === "zeri-huangli") {
+      const zrCheck = validateZeriInput({
+        eventType: zeriEvent,
+        startDate: zeriStartDate,
+        endDate: zeriEndDate,
+      });
+      if (!zrCheck.ok) {
+        setError(zrCheck.errors.join("；"));
+        return;
+      }
     }
     const reqId = ++reqSeqRef.current;
     if (forceRecast) {
@@ -224,12 +324,10 @@ export const NewSystemsScreen: React.FC<Props> = ({
     }
     setLoading(true);
     try {
-      const q = question.trim() || `请为我做一份专业的${skill.name}分析与建议`;
-      const draftKey = `${skill.id}|${spread}|${jkMode}|${jkNum}|${xctMode}|${xctManual}|${ceziChars}|${period}|${facingMountain}|${targetYear}|${zeriEvent}|${zeriStartDate}|${profileAId}|${profileBId}|${useCustomB}|${customDateB}`;
-      let draft = lockedDraftRef.current?.key === draftKey ? lockedDraftRef.current : null;
+      let draft = lockedDraftRef.current?.key === currentDraftKey ? lockedDraftRef.current : null;
       if (!draft) {
         draft = {
-          key: draftKey,
+          key: currentDraftKey,
           reportId: `sess_${Date.now()}`,
           createdAt: new Date().toISOString(),
           offline: runEngine(q),
@@ -389,7 +487,9 @@ export const NewSystemsScreen: React.FC<Props> = ({
         {skill.id === "xuankong-feixing" && (
           <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
             <div>
-              <label className="text-xs font-medium text-gold block mb-2">建宅元运（2024–2043 为下元九运）</label>
+              <label className="text-xs font-medium text-gold block mb-2">
+                建宅或大修元运（必填 · 8运=2004–2023，9运=2024–2043，绝不默认九运）
+              </label>
               <div className="grid grid-cols-9 gap-1">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => (
                   <button
@@ -404,24 +504,52 @@ export const NewSystemsScreen: React.FC<Props> = ({
                   </button>
                 ))}
               </div>
+              {period !== null && (
+                <div className="text-[11px] text-inkMuted mt-1">{XUANKONG_PERIOD_YEAR_RANGES[period]?.label}</div>
+              )}
             </div>
             <div>
-              <label className="text-xs font-medium text-gold block mb-2">选择向首（二十四山，自动配坐山）</label>
-              <div className="grid grid-cols-6 gap-1.5">
+              <label className="text-xs font-medium text-gold block mb-2">
+                选择实测二十四山向首（必填 · 绝不默认午向；坐南朝北对应向首 壬/子/癸）
+              </label>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
                 {TWENTY_FOUR_MOUNTAINS.map((m) => (
                   <button
                     key={m.name}
                     type="button"
                     onClick={() => setFacingMountain(m.name)}
-                    className={`py-1.5 rounded-lg text-xs border ${
+                    className={`py-1.5 px-1 rounded-lg text-xs border ${
                       facingMountain === m.name
                         ? "bg-gold/20 border-gold text-gold font-bold"
                         : "bg-obsidian border-line text-inkMuted"
                     }`}
                   >
-                    坐{m.opposite}向{m.name}
+                    坐{m.opposite}向{m.name}（朝{getPalaceDirectionForMountain(m.name)}）
                   </button>
                 ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] text-inkMuted block mb-1">落成/大修年份（选填校验）</label>
+                <input
+                  type="number"
+                  value={buildYear}
+                  onChange={(e) => setBuildYear(e.target.value)}
+                  placeholder="如 2016"
+                  className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-xs text-ink outline-none focus:border-gold"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-inkMuted block mb-1">罗盘向首度数（选填校验）</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={compassDegree}
+                  onChange={(e) => setCompassDegree(e.target.value)}
+                  placeholder="0–359.9°"
+                  className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-xs text-ink outline-none focus:border-gold"
+                />
               </div>
             </div>
           </div>
@@ -431,7 +559,9 @@ export const NewSystemsScreen: React.FC<Props> = ({
         {skill.id === "zeri-huangli" && (
           <div className="rounded-2xl bg-panel border border-line p-4 space-y-3">
             <div>
-              <label className="text-xs font-medium text-gold block mb-2">选择择吉事项</label>
+              <label className="text-xs font-medium text-gold block mb-2">
+                选择真实择吉事项（必选 · 绝不默认签约或开市）
+              </label>
               <div className="flex flex-wrap gap-1.5">
                 {ZERI_EVENT_TYPES.map((ev) => (
                   <button
@@ -447,14 +577,27 @@ export const NewSystemsScreen: React.FC<Props> = ({
                 ))}
               </div>
             </div>
-            <div>
-              <label className="text-xs font-medium text-gold block mb-1.5">起始扫描日期（向后扫描 30 天）</label>
-              <input
-                type="date"
-                value={zeriStartDate}
-                onChange={(e) => setZeriStartDate(e.target.value)}
-                className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
-              />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-xs font-medium text-gold block mb-1.5">起始日期（必填）</label>
+                <input
+                  type="date"
+                  value={zeriStartDate}
+                  onChange={(e) => setZeriStartDate(e.target.value)}
+                  className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gold block mb-1.5">
+                  结束日期（必填 · ≤ {ZERI_MAX_SCAN_DAYS} 天）
+                </label>
+                <input
+                  type="date"
+                  value={zeriEndDate}
+                  onChange={(e) => setZeriEndDate(e.target.value)}
+                  className="w-full rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
+                />
+              </div>
             </div>
           </div>
         )}

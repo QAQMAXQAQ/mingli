@@ -1,0 +1,195 @@
+{
+  "schema_version": "v5-s5.1-report-1.0",
+  "phase": "V5-S5.1",
+  "title": "智能合参输入真实性、风水/择日严禁强配与默认、全量41术数合参核对、草稿指纹失效与双人真实浏览器验证",
+  "generated_at": "2026-12-29T13:14:00+08:00",
+  "base_commit": "5081a86",
+  "workspace_scope": "e:/mingli/web-v5/ only (zero writes to mobile/, mobile-v2/, mobile-v3/, mobile-v4/, mingyu, docs/, or .github/ workflows; zero git commit/push)",
+  "paid_external_api_calls": 0,
+  "fixes_delivered": [
+    {
+      "id": "S5.1-FIX-01",
+      "requirement": "家里风水怎么样不得强配择日、签约、默认九运午向；坐南朝北八运落成不能算成九运坐子向午；实测坐向、元运等必填，缺失/矛盾阻止并提示",
+      "implementation": [
+        "moduleRecommender.ts 与 crossSystemRecommender.ts 新增 hasExplicitDateSelectionNeed 严格门禁：纯空间风水提问（如「家里风水怎么样」「坐南朝北八运落成，家里风水怎么样」）绝不附带或强配 zeri-huangli（传统择日）与默认签约；environment 合参须同时满足已实测坐向元运（hasHouseFacingAndPeriod==='yes'）且用户明确提出择日需求。",
+        "questionClarifier.ts 增强房屋坐向与元运语序识别（兼容「坐南朝北八运落成」与「八运落成坐南朝北」）；GuideRecommendationView.tsx 修正环境资料按钮激活态（仅 ==='yes' 高亮，不再把 unknown 误标为已实测）。",
+        "xuankongEngine.ts 与 crossSystemInputValidator.ts（validateXuankongInput）：玄空元运（1–9 运）与二十四山向首在合参及独立页均初始化为空、必填，绝不默认九运或午向；支持落成年份、实测罗盘度数及提问文本双向交叉矛盾检测，显式阻止「坐南朝北八运落成」被算成「九运坐子向午（坐北朝南）」及其他方位/元运/非正对二十四山矛盾。"
+      ]
+    },
+    {
+      "id": "S5.1-FIX-02",
+      "requirement": "仅在有明确需求时择日，录入真实事项和起止日期，杜绝默认签约、今天30天及静默截断",
+      "implementation": [
+        "zeriEngine.ts 移除静默 clamp（原 Math.min(60, Math.max(14, days || 30))），支持显式 end_date 与 strict 模式：精确按真实起止日期含首尾扫描（1–60 天，例如 5 天/7 天就精确扫描 5 天/7 天，不扩成 14 天），超 60 天、倒序日期、非法公历日期（如 2026-02-30）或缺失事项均直接报错阻止，严禁静默截断。",
+        "CrossSystemScreen.tsx 与 NewSystemsScreen.tsx 中传统择日事项、起始日期、结束日期均初始为空，必填校验，绝不默认「签约」「开市」或「今天起 30 天」。"
+      ]
+    },
+    {
+      "id": "S5.1-FIX-03",
+      "requirement": "对全部手动/智能合参术数逐一核对UI输入→实际算法参数→输出证据→提示词，移除占位与无关资料，不支持就明确限制",
+      "implementation": [
+        "新增 crossSystemInputValidator.ts（CROSS_SYSTEM_MODULE_CONTRACTS 覆盖全部 41 术数：19 项智能+手动合参、6 项手动合参、16 项明确限制仅限独立入口）与统一离线执行器 crossSystemExecutor.ts。",
+        "新增 timezoneUtils.ts（resolveTimezoneOffsetHours），修复 vedicEngine.ts / astroEngine.ts / qizhengEngine.ts / humanDesignEngine.ts 对海外 IANA 时区（如 Asia/Tokyo、America/New_York 等）的真实偏移换算，同时保持 Asia/Shanghai (+8) 与 UTC (0) 与 174 项确定性基线字节级一致。",
+        "CrossSystemScreen.tsx 按实际选中术数动态呈现真实输入面板（甲方档案、乙方档案、玄空实测参数、择日真实事项与起止日期、印度即时卜卦古典/KP249 切换、六爻/奇门/梅花/塔罗/雷诺曼/金口诀/小成图/皇极经世/演禽真实参数），移除非生辰合参在 offlineMd 中混入无关个人生辰、移除非双人体系泄漏乙方资料，并对 16 项不支持模块显式拒绝与提示。"
+      ]
+    },
+    {
+      "id": "S5.1-FIX-04",
+      "requirement": "问题、档案内容、双方、计算输入变更不能复用旧盘；同问题AI重试不换盘",
+      "implementation": [
+        "buildCrossSystemDraftFingerprint 完整纳入问题文本、选中体系、合参模式、智能/手动状态、甲方档案全部字段内容、乙方档案全部字段内容及全部已选术数计算输入；CrossSystemScreen.tsx 与 NewSystemsScreen.tsx 监听指纹变化立即清空 lockedDraftRef，彻底杜绝任何变更复用旧盘。",
+        "当问题、双方档案内容与计算输入均未变且内置 AI 请求失败时，重试命中同一指纹并复用原锁定盘面与 reportId（已通过回归与 Playwright HTTP 500 模拟重试双验证）。"
+      ]
+    },
+    {
+      "id": "S5.1-FIX-05",
+      "requirement": "双人真实浏览器档案新增、切换、同人阻止、出生时间经纬时区分开传递、恢复与重试，验证无关体系不泄漏对方；补分章字段与古籍隔离、缺失错误冲突反例及真实生成提示词测试",
+      "implementation": [
+        "DateTimeCityPicker.tsx 增加精确纬度/经度/IANA 时区可编辑输入与测试定位；SettingsModal.tsx 增加已有档案就地编辑功能；CrossSystemScreen.tsx 支持甲乙双方自由切换并在甲乙同人时显式阻断提示（v5-s5-same-person-error），同时为 vedic-synastry 分别传入并显式展示甲乙双方出生日期、时刻、经纬度与时区。",
+        "新增回归套件 v5-s51-cross-system-audit-and-guards.test.ts（V5-S5.1-REG-01..05）与真实移动端浏览器 E2E 套件 v5-s51-fengshui-zeri-pair-audit.spec.ts（V5-S5.1-E2E-01..02），端到端验证档案新增/切换、同人阻止、北京(Asia/Shanghai)与东京(Asia/Tokyo)分开传递、无关六爻/八字章节与分段零乙方泄漏、变更失效与同问重试、刷新重载恢复、分章字段与古籍隔离及真实提示词 9/9 通过。"
+      ]
+    },
+    {
+      "id": "S5.1-FIX-06",
+      "requirement": "保持取消替换、旧报告兼容、严格限定词、截断保护与全部既有测试无弱化",
+      "implementation": [
+        "保留全部 S0–S5 测试断言零弱化；保留 CrossSystemScreen.tsx .slice(0, 1200) 及 promptBuilder/llmClient 截断守卫；保留 174 项确定性提示词 SHA-256 字节级一致；保留智能方案取消/替换/单术数回退、手动 3 套经典模板及旧版 cross-system 报告完全兼容。"
+      ]
+    }
+  ],
+  "files_created": [
+    "web-v5/src/utils/timezoneUtils.ts",
+    "web-v5/src/services/crossSystemInputValidator.ts",
+    "web-v5/src/services/crossSystemExecutor.ts",
+    "web-v5/tests/regression/v5-s51-cross-system-audit-and-guards.test.ts",
+    "web-v5/tests/e2e/v5-s51-fengshui-zeri-pair-audit.spec.ts",
+    "web-v5/tests/baseline/v5_s51_report.json"
+  ],
+  "files_modified": [
+    "web-v5/src/engines/vedicEngine.ts",
+    "web-v5/src/engines/astroEngine.ts",
+    "web-v5/src/engines/qizhengEngine.ts",
+    "web-v5/src/engines/world/humanDesignEngine.ts",
+    "web-v5/src/engines/chinese/xuankongEngine.ts",
+    "web-v5/src/engines/chinese/zeriEngine.ts",
+    "web-v5/src/services/questionClarifier.ts",
+    "web-v5/src/services/moduleRecommender.ts",
+    "web-v5/src/services/crossSystemRecommender.ts",
+    "web-v5/src/components/DateTimeCityPicker.tsx",
+    "web-v5/src/components/v5/GuideRecommendationView.tsx",
+    "web-v5/src/screens/SettingsModal.tsx",
+    "web-v5/src/screens/CrossSystemScreen.tsx",
+    "web-v5/src/screens/NewSystemsScreen.tsx",
+    "web-v5/src/App.tsx"
+  ],
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 96,
+      "passed": 96,
+      "failed": 0,
+      "duration_ms": 6022.5,
+      "highlights": [
+        "91 existing suites (incl. 174-prompt SHA-256 deterministic baseline, 38 S3 scenarios, 40 S3.1 counterexamples, S4/S4.1/S5) 100% PASS with zero weakened assertions",
+        "5 new V5-S5.1 regression suites (V5-S5.1-REG-01..05) 100% PASS"
+      ]
+    },
+    "build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration_s": 5.62,
+      "notes": "Production bundle built cleanly; offline-manifest.json and sw.js updated automatically; non-blocking Vite >500kB chunk warning remains deferred to V5-S9."
+    },
+    "e2e_regular": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 34,
+      "passed": 34,
+      "failed": 0,
+      "duration_s": 33.3,
+      "new_specs": [
+        "V5-S5.1-E2E-01 (390px): Pure fengshui blocks forced zeri/签约/九运午向; explicit fengshui+date enforces empty required inputs, blocks 坐南朝北八运 vs 九运坐子向午 contradiction and over-60-day zeri truncation, generates exact 8运坐午向子 + 7-day 入宅 evidence & 9/9 prompt",
+        "V5-S5.1-E2E-02 (390px): Real Archive 2nd profile creation (Tokyo 1994-11-08 06:45, 35.68°N/139.65°E, Asia/Tokyo), switch back to Beijing profile, same-person block, separate A/B passing into vedic-synastry, zero partner leakage in liuyao/bazi, question-change draft invalidation vs same-question HTTP 500 retry locking reportId, and reload Archive restoration"
+      ]
+    },
+    "e2e_prod_offline": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "duration_s": 18.6,
+      "specs": ["V5-S4.1-PROD-01", "V5-S4.1-PROD-02", "V5-S4.1-PROD-03"]
+    }
+  },
+  "module_audit_41": {
+    "summary": {
+      "total_registered": 41,
+      "smart_and_manual_supported": 19,
+      "manual_only_supported": 6,
+      "restricted_standalone_only": 16,
+      "all_25_supported_verified_end_to_end": true,
+      "all_16_restricted_verified_blocked": true
+    },
+    "smart_and_manual_19": [
+      { "id": "bazi", "ui_inputs": "甲方档案（日期/时刻/经度/真太阳时/性别）", "engine": "calculateBaziZiweiOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03/05, E2E-02)", "anti_leakage": "不接收/不泄漏乙方" },
+      { "id": "ziwei", "ui_inputs": "甲方档案（日期/时刻/经度/真太阳时/性别）", "engine": "calculateBaziZiweiOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不接收/不泄漏乙方" },
+      { "id": "western-astro", "ui_inputs": "甲方档案（日期/时刻/经度/真实IANA时区）+流日", "engine": "calculateWesternAstroOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不接收/不泄漏乙方" },
+      { "id": "vedic-core", "ui_inputs": "甲方档案（日期/时刻/纬度/经度/真实IANA时区）", "engine": "calculateVedicChartOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不接收/不泄漏乙方" },
+      { "id": "vedic-career", "ui_inputs": "甲方档案（日期/时刻/纬度/经度/真实IANA时区）", "engine": "calculateVedicChartOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "专项隔离，不泄漏乙方/不注入六领域" },
+      { "id": "vedic-love", "ui_inputs": "甲方档案（日期/时刻/纬度/经度/真实IANA时区）", "engine": "calculateVedicChartOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "单人情感专项，不泄漏乙方/不注入六领域" },
+      { "id": "vedic-prashna", "ui_inputs": "古典即时盘 / KP 1–249 报数（1–249 整数校验）+ 起问地经纬时区", "engine": "calculateVedicChartOffline + lookupKp249/buildKp249Ascendant", "evidence_and_prompt": "PASS (V5-S5.1-REG-03, classical & KP#42)", "anti_leakage": "不用生辰、无大运许可、古典与KP严格隔离、不泄漏乙方" },
+      { "id": "qimen-forecast", "ui_inputs": "起局方式（随机活时/正时/报数校验）+ 问题", "engine": "castDivinationOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方、不注入六领域五年" },
+      { "id": "liuyao-divination", "ui_inputs": "起卦方式（三币随机/手动6爻6-9校验）+ 问题", "engine": "castDivinationOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03/05, E2E-02)", "anti_leakage": "不含生辰、不泄漏乙方、不注入六领域五年" },
+      { "id": "meihua-yishu", "ui_inputs": "起卦方式（随机/时间/报数/汉字校验）+ 问题", "engine": "castDivinationOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方、不注入六领域五年" },
+      { "id": "tarot", "ui_inputs": "牌阵（单牌/三牌/五牌钻石）+ 问题", "engine": "drawTarotOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方、不注入六领域五年" },
+      { "id": "lenormand", "ui_inputs": "牌阵（三牌/五牌/九宫）+ 问题", "engine": "drawLenormandOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方、不注入六领域五年" },
+      { "id": "numerology", "ui_inputs": "甲方公历出生日期 + 流年年份（不依赖时刻）", "engine": "calculateNumerologyOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不填正午、不泄漏乙方" },
+      { "id": "mayan-tzolkin", "ui_inputs": "甲方公历出生日期（不依赖时刻）", "engine": "calculateMayanTzolkinOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不填正午、不泄漏乙方" },
+      { "id": "human-design", "ui_inputs": "甲方档案（日期/时刻/真实IANA时区）", "engine": "calculateHumanDesignOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不泄漏乙方、不注入多年运限" },
+      { "id": "xiuyao-hehun", "ui_inputs": "甲方公历出生日期 + 乙方独立获授权公历出生日期（同人阻止）", "engine": "calculateXiuyaoHehunOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "仅限本分章使用双方日期" },
+      { "id": "vedic-synastry", "ui_inputs": "甲方完整生辰经纬时区 + 乙方独立完整生辰经纬时区（同人阻止）", "engine": "calculateVedicChartOffline (A & B separate)", "evidence_and_prompt": "PASS (V5-S5.1-REG-03/05, E2E-02)", "anti_leakage": "甲乙分开传递，不泄漏给同组合无关分章" },
+      { "id": "zeri-huangli", "ui_inputs": "真实择吉事项（必选）+ 起止日期（必填，1–60天，无静默截断）", "engine": "calculateZeriOffline(strict:true)", "evidence_and_prompt": "PASS (V5-S5.1-REG-02/03, E2E-01)", "anti_leakage": "仅明确择日需求触发，杜绝默认签约与今天30天，不含个人生辰" },
+      { "id": "xuankong-feixing", "ui_inputs": "实测元运（1–9运必填）+ 实测二十四山坐向（必填）+ 选填落成年/罗盘度数矛盾校验", "engine": "calculateXuankongOffline(strict:true)", "evidence_and_prompt": "PASS (V5-S5.1-REG-01/03, E2E-01)", "anti_leakage": "杜绝默认九运午向，拦截坐南朝北八运错算为九运坐子向午，不含个人生辰" }
+    ],
+    "manual_only_6": [
+      { "id": "qizheng-siyu", "ui_inputs": "甲方档案（日期/时刻/经度/真实IANA时区）", "engine": "calculateQizhengOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不泄漏乙方" },
+      { "id": "heluo-lishu", "ui_inputs": "甲方档案（日期/时刻/性别）+ 流年年份", "engine": "calculateHeluoOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不泄漏乙方" },
+      { "id": "jinkoujue", "ui_inputs": "立课方式（随机活时/正时/报数校验）+ 问题", "engine": "castJinkoujueOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方" },
+      { "id": "xiaochengtu", "ui_inputs": "起卦方式（三币随机/时辰/手动输入校验）+ 问题", "engine": "castXiaochengtuOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含生辰、不泄漏乙方" },
+      { "id": "huangji-jingshi", "ui_inputs": "推演年份（公元 1–3000 整数校验）", "engine": "calculateHuangjiJingshiOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "宏观周期，不含个人生辰、不泄漏乙方" },
+      { "id": "yanqin", "ui_inputs": "占断日期/时刻（默认当次问事时刻，非生辰）", "engine": "castYanqinOffline", "evidence_and_prompt": "PASS (V5-S5.1-REG-03)", "anti_leakage": "不含个人生辰、不泄漏乙方" }
+    ],
+    "restricted_standalone_only_16": [
+      { "id": "mingyu", "status": "blocked_in_cross_system", "reason": "命宇综合明确暂缓子项开发，不纳入智能或手动合参（V5-S5.1-REG-03 实测拦截）。" },
+      { "id": "tenpai-kanxiang", "status": "blocked_in_cross_system", "reason": "依赖上传照片与外部视觉 API Key，仅限探索页独立入口。" },
+      { "id": "vedic-reader", "status": "blocked_in_cross_system", "reason": "依赖上传星盘截图与外部视觉 API Key，仅限探索页独立入口。" },
+      { "id": "vedic-rectifier", "status": "blocked_in_cross_system", "reason": "依赖多条人生事件时间线反推生时，仅限探索页独立入口。" },
+      { "id": "vedic-calculator", "status": "blocked_in_cross_system", "reason": "已由 vedic-core 覆盖，不重复加入合参。" },
+      { "id": "dayan-yijing", "status": "blocked_in_cross_system", "reason": "仅限独立占卜页体验，未纳入多盘合参。" },
+      { "id": "lianshan-yi", "status": "blocked_in_cross_system", "reason": "仅限独立占卜页体验，未纳入多盘合参。" },
+      { "id": "xiaoliuren-divination", "status": "blocked_in_cross_system", "reason": "仅限独立占卜页体验，未纳入多盘合参。" },
+      { "id": "liuren-skill", "status": "blocked_in_cross_system", "reason": "仅限独立占卜页体验，未纳入多盘合参。" },
+      { "id": "taiyi-skill", "status": "blocked_in_cross_system", "reason": "年度宏观推演，仅限独立页面体验，未纳入多盘合参。" },
+      { "id": "lingqijing", "status": "blocked_in_cross_system", "reason": "仅限藏经阁独立入口体验，未纳入多盘合参。" },
+      { "id": "runes", "status": "blocked_in_cross_system", "reason": "仅限独立牌阵页体验，未纳入多盘合参。" },
+      { "id": "geomancy", "status": "blocked_in_cross_system", "reason": "仅限独立页面体验，未纳入多盘合参。" },
+      { "id": "yapai-shenshu", "status": "blocked_in_cross_system", "reason": "仅限冷门藏经阁独立体验，未纳入多盘合参。" },
+      { "id": "huangji-guice", "status": "blocked_in_cross_system", "reason": "仅限冷门藏经阁独立体验，未纳入多盘合参。" },
+      { "id": "cezi", "status": "blocked_in_cross_system", "reason": "需实时输入汉字拆解，仅限冷门藏经阁独立体验，未纳入多盘合参。" }
+    ]
+  },
+  "unverified_gaps": [
+    "未在物理真机 Android/iOS、Safari/WebKit 或 Firefox 浏览器实测（当前 E2E 仅基于 Playwright Chromium 320px/390px/1280px 移动端与桌面模拟，计划留待 V5-S9）。",
+    "未发起任何真实付费外部大模型 API 调用（所有内置 AI 请求与 HTTP 500 失败重试均使用本地模拟端点）。",
+    "baziZiweiEngine 的真太阳时偏移仍基于传统北京时间东经 120°E 基准换算，未针对海外非东八区钟表时间做单独换算改造（仅吠陀/西占/七政/人类图在本轮升级了多时区偏移，避免影响既有 174 项基线；海外八字钟表时区精细换算可留待后续专项校准）。",
+    "mingyu（命宇综合）按明确指令保持暂缓，不开发子项亦不纳入合参。",
+    "Vite 生产构建 >500kB chunk 体积拆分优化与子路径部署（如 /v5/）留待 V5-S9 处理。"
+  ]
+}

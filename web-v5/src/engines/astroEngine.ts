@@ -1,4 +1,6 @@
+import type { DstPreference } from "../types";
 import { getDeviceToday } from "../utils/dateTime";
+import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
 
 const TROPICAL_SIGNS = [
   { name: "白羊座", sym: "♈", element: "火", modality: "开创", ruler: "火星", color: "#c83e37" },
@@ -93,22 +95,8 @@ function mod360(x: number): number {
   return ((x % 360) + 360) % 360;
 }
 
-function toJulianDaysSinceJ2000(dateStr: string, timeStr: string, tzOffset = 8): number {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const [hh, mm] = (timeStr || "12:00").split(":").map(Number);
-  const utcH = (hh || 0) + (mm || 0) / 60 - tzOffset;
-  const a = Math.floor((14 - m) / 12);
-  const y2 = y + 4800 - a;
-  const m2 = m + 12 * a - 3;
-  const jdn =
-    d +
-    Math.floor((153 * m2 + 2) / 5) +
-    365 * y2 +
-    Math.floor(y2 / 4) -
-    Math.floor(y2 / 100) +
-    Math.floor(y2 / 400) -
-    32045;
-  return jdn + (utcH - 12) / 24 - 2451545.0;
+function toJulianDaysSinceJ2000FromUtcMs(utcMs: number): number {
+  return utcMs / 86400000 + 2440587.5 - 2451545.0;
 }
 
 function computePlanets(days: number, lon: number) {
@@ -208,14 +196,29 @@ export function calculateWesternAstroOffline(input: {
   solar_date: string;
   time_str: string;
   longitude: number;
+  timezone?: string;
+  dst_preference?: DstPreference;
   transit_date?: string;
 }) {
-  const natalDays = toJulianDaysSinceJ2000(input.solar_date, input.time_str, 8);
+  const effectiveTz = input.timezone !== undefined ? input.timezone : "Asia/Shanghai";
+  const natalResolved = requireResolvedLocalDateTimeToUtc({
+    solarDate: input.solar_date,
+    timeStr: input.time_str || "12:00",
+    timeZone: effectiveTz,
+    disambiguation: input.dst_preference ?? "reject",
+  });
+  const natalDays = toJulianDaysSinceJ2000FromUtcMs(natalResolved.utcMs);
   const { ascLon, planets: natalPlanets, houses: natalHouses } = computePlanets(natalDays, input.longitude);
   const natalAspects = calcAspects(natalPlanets.slice(0, 10), natalPlanets.slice(0, 10), true);
 
   const today = input.transit_date || getDeviceToday();
-  const transitDays = toJulianDaysSinceJ2000(today, "12:00", 8);
+  const transitResolved = requireResolvedLocalDateTimeToUtc({
+    solarDate: today,
+    timeStr: "12:00",
+    timeZone: effectiveTz,
+    disambiguation: "earlier",
+  });
+  const transitDays = toJulianDaysSinceJ2000FromUtcMs(transitResolved.utcMs);
   const { planets: transitPlanets } = computePlanets(transitDays, input.longitude);
   const transitAspects = calcAspects(transitPlanets.slice(0, 7), natalPlanets.slice(0, 10), false);
 

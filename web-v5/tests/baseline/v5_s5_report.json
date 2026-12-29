@@ -1,0 +1,135 @@
+{
+  "stage": "V5-S5",
+  "title": "智能合参（可选多体系组合推荐、分章隔离与可替换/可取消工作流）",
+  "generated_at": "2026-12-29T12:47:00+08:00",
+  "baseline_commit": "5081a86",
+  "workspace_scope": "web-v5/ only (zero changes to mobile/, mobile-v2/, mobile-v3/, mobile-v4/, mingyu deferred sub-items, docs/, or .github/ workflows; zero git commit/push)",
+  "reference_spec": "docs/v5/README.md lines 121-124 (S5 · 智能合参)",
+  "summary": {
+    "status": "PASS",
+    "paid_api_calls": 0,
+    "existing_assertions_weakened": false,
+    "mingyu_status": "explicitly_deferred_untouched"
+  },
+  "changed_files": {
+    "created": [
+      "web-v5/src/services/crossSystemRecommender.ts",
+      "web-v5/tests/regression/v5-s5-smart-cross-system.test.ts",
+      "web-v5/tests/e2e/v5-s5-smart-cross-system.spec.ts",
+      "web-v5/tests/baseline/v5_s5_report.json"
+    ],
+    "modified": [
+      "web-v5/src/types.ts",
+      "web-v5/src/services/moduleRecommender.ts",
+      "web-v5/src/services/promptBuilder.ts",
+      "web-v5/src/services/promptNineStep.ts",
+      "web-v5/src/components/v5/GuideRecommendationView.tsx",
+      "web-v5/src/screens/CrossSystemScreen.tsx",
+      "web-v5/src/screens/ReportChatScreen.tsx",
+      "web-v5/src/App.tsx"
+    ]
+  },
+  "delivered_capabilities": {
+    "optional_smart_cross_recommendation": {
+      "entry": "Guide confirmed question -> GuideRecommendationView optional S5 combo section (never forced; 1-tap dismiss/restore; single-skill fallback when cancelling down to 1 slot)",
+      "respects_constraints": [
+        "Exclusions across all 41 module aliases removed from default slots AND all replacement candidates",
+        "Preferences prioritized within eligible role pools without violating exclusions/materials",
+        "Single-skill exclusive ('只想看某单一术数') blocks auto-combo cleanly (blockedReason=exclusive_single_module) without forcing a second system",
+        "Multi-skill exclusive ('只想看A和B') combines strictly those surviving adapted systems with empty unrequested replacement pools",
+        "All 22 unadapted modules (including deferred mingyu, tenpai-kanxiang, vedic-reader, rare treasury) hard-blocked from smart combo slots and replacement pools",
+        "Safety boundaries (out_of_scope medical/legal/financial_gambling/crisis, classic_study, visual_request) and conflicts never recommend combos"
+      ],
+      "missing_materials_honesty": [
+        "No exact birth time -> avoids bazi/ziwei/western-astro/vedic-*/human-design, switches long-term career role to birth-date-only numerology/mayan-tzolkin with explicit no-noon disclosure and no 5-year dayun",
+        "No birth date -> excludes all birth-based systems (including numerology/mayan-tzolkin) and discloses omission of long-term birth chapter",
+        "No partner birth data -> blocks xiuyao-hehun and vedic-synastry, never self-substitutes user profile as partner",
+        "No house facing/period -> blocks environment combo honestly"
+      ],
+      "slot_transparency_and_controls": [
+        "Each slot displays explicit chapter title, system name, responsibility, required inputs, time scale, and material status badge",
+        "Inline replacement pills per slot (strictly filtered against exclusions, duplicates, unadapted modules, and missing materials)",
+        "Inline cancel-slot action with clean single-skill fallback CTA when reduced below 2 slots",
+        "Manual cross-system workbench entry preserved everywhere (Guide recommendation, Explore, Pro Mode, and toggle inside CrossSystemScreen)"
+      ]
+    },
+    "job_change_split_chapter_prompt_and_audit": {
+      "chapters": [
+        "Chapter 1: 长期职业方向与阶段节奏 (e.g. Bazi/Ziwei with real chart & verified continuous timing coverage)",
+        "Chapter 2: 眼前面试与近期变动事件 (e.g. Liuyao/Qimen/Meihua/Tarot strictly short-event)"
+      ],
+      "isolation_guarantees": [
+        "Per-system real chart evidence cards and strictly isolated per-system classics retrieval",
+        "Explicit anti-cross-fill instruction ('严禁跨体系补数据') and missing-data marking",
+        "Short-term event chapters and per-system segments never inject natal 6 life domains, 5-year DaYun, or irrelevant natal terms",
+        "Optional ending consensus/divergence mode toggle (independent_then_compare / independent_only / divergence_focus / focused_cross) with explicit non-fabricated conclusion guard ('严禁强行捏造统一结论'; '多个体系观点相似不代表事件发生概率更高')",
+        "Preserves strict qualifiers (严格/严禁/不得/必须), immutable truncation limits (.slice(0,1200)/(3500)/(320)/(4000)/(12000)), 174-prompt SHA-256 baseline, Preview=Copy=Built-in Send parity, retry locking same cast/report ID, and Archive reload recovery",
+        "Full backward compatibility with legacy cross-system 3-preset manual workbench and legacy contextJson cards without S5 metadata"
+      ]
+    }
+  },
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "5.26s",
+      "offline_manifest_version": "v5-06e39abfdc6f",
+      "offline_manifest_core_urls": 54,
+      "notes": "Non-blocking Vite >500kB chunk warning remains deferred to V5-S9"
+    },
+    "regression_suite": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 91,
+      "failed": 0,
+      "total": 91,
+      "new_v5_s5_tests": [
+        "V5-S5-REG-01: Job-change dual-horizon smart recommendation, role/input/time-scale transparency, replace & cancel guards",
+        "V5-S5-REG-02: Exclusions, preferences, single/multi exclusive, conflicts, 22 unadapted boundaries (incl. mingyu), safety boundaries",
+        "V5-S5-REG-03: Missing materials (no exact birth time, no birth date, no partner birth data, no house facing/period) never fabricate data",
+        "V5-S5-REG-04: Job-change split-chapter prompt, real chart evidence, per-system classics isolation, anti-cross-fill, zero short-term natal leakage, optional consensus/divergence, Preview=Copy=Send parity, legacy compatibility"
+      ],
+      "baseline_parity": {
+        "deterministic_174_matrix": "PASS (byte-for-byte match with tests/baseline/v5_174_prompt_baseline.json)"
+      }
+    },
+    "regular_e2e_suite": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 32,
+      "failed": 0,
+      "total": 32,
+      "duration": "27.9s",
+      "new_v5_s5_specs": [
+        "V5-S5-E2E-01 (390x844 mobile): Job-change split chapters, dismiss/restore, cancel slot -> single fallback -> restore, replace slots, offline cast & copy, mode toggle, Preview===Copy===Mock Send parity, HTTP 500 retry locking exact Liuyao hexagram & reportId, reload & Archive restoration, zero overflow",
+        "V5-S5-E2E-02 (320x640 mobile): Negative exclusion ('我不想看八字'), missing birth time -> numerology (no noon), missing birth date -> zero birth systems, single-exclusive non-forcing ('只想看紫微斗数'), legacy manual 3-preset cross-system compatibility, zero overflow"
+      ]
+    },
+    "prod_offline_e2e_suite": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 3,
+      "failed": 0,
+      "total": 3,
+      "duration": "19.1s",
+      "specs": [
+        "V5-S4.1-PROD-01: Fresh first visit -> ready -> immediate offline reload -> 0 HTTP errors + offline cast & copy",
+        "V5-S4.1-PROD-02: HTTP 500 & SPA text/html poisoning non-fake-ready + auto/manual retry recovery",
+        "V5-S4.1-PROD-03: Version switching v1->v2, foreign cache preservation, API/private isolation, broken v3 rollback"
+      ]
+    }
+  },
+  "unverified_items_and_known_gaps": [
+    "No physical Android/iOS mobile device testing or Safari/WebKit/Firefox cross-browser testing was executed (Playwright Chromium mobile emulation at 320px/390px/1280px only; physical cross-device verification planned for V5-S9).",
+    "No real paid external LLM API calls were made; built-in AI parity and 500-retry locking were verified via local mocked HTTP endpoints only (zero paid calls).",
+    "Two-person synastry cross-system combos (xiuyao-hehun / vedic-synastry) require a second distinct profile in Archive (self-to-self is strictly blocked); automated UI E2E for creating a second profile and executing a pair combo inside CrossSystemScreen was not added in this round.",
+    "mingyu (命宇综合) remains explicitly deferred with no sub-item expansion and is hard-blocked from automatic smart cross-system recommendation.",
+    "Vite bundle chunk splitting (>500kB warning on index & calendar-vendor chunks) remains deferred to V5-S9.",
+    "Sub-path reverse proxy deployment (e.g. /v5/) was not tested; production preview E2E ran at root http://127.0.0.1:4176/."
+  ]
+}

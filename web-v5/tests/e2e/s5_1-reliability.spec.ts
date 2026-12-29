@@ -140,8 +140,8 @@ test.describe("S5.1 Mobile V3 Reliability E2E", () => {
     await expect(page.getByText("吠陀卜卦（Prashna）")).toBeVisible();
 
     // Wait past the 1200ms delayed response
-    await page.waitForTimeout(1800);
-    expect(responseSent).toBe(true);
+    await expect.poll(() => responseSent, { timeout: 8000 }).toBe(true);
+    await page.waitForTimeout(250);
 
     // Must still be on Home, NOT hijacked into ReportChatScreen
     await expect(page.getByText("迟到的印度 Prashna 报告")).toHaveCount(0);
@@ -191,8 +191,8 @@ test.describe("S5.1 Mobile V3 Reliability E2E", () => {
     await page.locator("header").last().locator("button").first().click();
     await expect(page.getByText("吠陀星盘识图解析")).toBeVisible();
 
-    await page.waitForTimeout(1800);
-    expect(responseSent).toBe(true);
+    await expect.poll(() => responseSent, { timeout: 8000 }).toBe(true);
+    await page.waitForTimeout(250);
 
     await expect(page.getByText("迟到的吠陀识图报告")).toHaveCount(0);
     await expect(page.getByText("吠陀星盘识图解析")).toBeVisible();

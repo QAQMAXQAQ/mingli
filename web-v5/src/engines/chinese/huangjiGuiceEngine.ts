@@ -1,5 +1,5 @@
-import { Solar } from "lunar-javascript";
 import type { BirthProfile } from "../../types";
+import { resolveExactSolarAndPillars } from "../baziZiweiEngine";
 import type { EngineResult } from "./jinkoujueEngine";
 
 // 扬雄《太玄经》干支太玄数：甲己子午九，乙庚丑未八，丙辛寅申七，丁壬卯酉六，戊癸辰戌五，巳亥属四
@@ -24,31 +24,24 @@ const XIANTIAN_BAGUA = [
   { num: 8, name: "坤", symbol: "☷", yangCount: 0, yinCount: 3, wx: "土" },
 ];
 
-function parseDateTime(solarDate: string, timeStr: string) {
-  const [y, m, d] = solarDate.split("-").map(Number);
-  const [hh, mm] = (timeStr || "12:00").split(":").map(Number);
-  return {
-    y: Number.isFinite(y) ? y : 1995,
-    m: Number.isFinite(m) ? m : 6,
-    d: Number.isFinite(d) ? d : 15,
-    hh: Number.isFinite(hh) ? hh : 12,
-    mm: Number.isFinite(mm) ? mm : 0,
-  };
-}
-
 export function calculateHuangjiGuiceOffline(params: {
   profile: BirthProfile;
   question: string;
 }): EngineResult {
-  const { y, m, d, hh, mm } = parseDateTime(params.profile.solar_date, params.profile.time_str);
-  const solar = Solar.fromYmdHms(y, m, d, hh, mm, 0);
-  const ec = solar.getLunar().getEightChar();
+  const exact = resolveExactSolarAndPillars({
+    solar_date: params.profile.solar_date,
+    time_str: params.profile.time_str || "12:00",
+    longitude: params.profile.longitude,
+    timezone: params.profile.timezone,
+    dst_preference: params.profile.dst_preference,
+    use_true_solar_time: params.profile.use_true_solar_time !== false,
+  });
 
   const pillars = [
-    { label: "年柱", gz: ec.getYear() },
-    { label: "月柱", gz: ec.getMonth() },
-    { label: "日柱", gz: ec.getDay() },
-    { label: "时柱", gz: ec.getTime() },
+    { label: "年柱", gz: exact.ecAstro.getYear() },
+    { label: "月柱", gz: exact.ecAstro.getMonth() },
+    { label: "日柱", gz: exact.ecTst.getDay() },
+    { label: "时柱", gz: exact.ecTst.getTime() },
   ].map((p) => {
     const stem = p.gz.charAt(0);
     const branch = p.gz.charAt(1);

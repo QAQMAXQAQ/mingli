@@ -101,6 +101,10 @@ let cachedIndex: KnowledgeEntry[] | null = null;
 let cachedClassics: ClassicEntry[] | null = null;
 let cachedBookCatalog: FullBookCatalogItem[] | null = null;
 const cachedBooks = new Map<string, FullBookPayload>();
+let inflightIndex: Promise<KnowledgeEntry[]> | null = null;
+let inflightClassics: Promise<ClassicEntry[]> | null = null;
+let inflightBookCatalog: Promise<FullBookCatalogItem[]> | null = null;
+const inflightBooks = new Map<string, Promise<FullBookPayload | null>>();
 
 // 常用术数简繁对照表，用于让简体盘面关键词精准命中维基文库繁体古籍原文
 const SIMP_TO_TRAD: Record<string, string> = {
@@ -125,15 +129,21 @@ function toTraditionalVariant(term: string): string {
 
 export async function loadKnowledgeIndex(): Promise<KnowledgeEntry[]> {
   if (cachedIndex) return cachedIndex;
-  try {
-    const resp = await fetch("./skills/knowledge_index.json");
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    cachedIndex = Array.isArray(data) ? data : [];
-    return cachedIndex;
-  } catch {
-    return [];
-  }
+  if (inflightIndex) return inflightIndex;
+  inflightIndex = (async () => {
+    try {
+      const resp = await fetch("./skills/knowledge_index.json");
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      cachedIndex = Array.isArray(data) ? data : [];
+      return cachedIndex;
+    } catch {
+      return [];
+    } finally {
+      inflightIndex = null;
+    }
+  })();
+  return inflightIndex;
 }
 
 // V4 冷门术数藏经阁已核验原典补充条文（严禁伪造《牙牌神数》125签古诗或未公开条文，仅收录公版可核查原文）
@@ -280,49 +290,69 @@ function decorateClassicProvenance(entry: ClassicEntry): ClassicEntry {
 
 export async function loadClassicsDb(): Promise<ClassicEntry[]> {
   if (cachedClassics) return cachedClassics;
-  try {
-    const resp = await fetch("./classics/classics_db.json");
-    if (!resp.ok) {
+  if (inflightClassics) return inflightClassics;
+  inflightClassics = (async () => {
+    try {
+      const resp = await fetch("./classics/classics_db.json");
+      if (!resp.ok) {
+        cachedClassics = V4_RARE_TREASURY_CLASSICS.map(decorateClassicProvenance);
+        return cachedClassics;
+      }
+      const data = await resp.json();
+      const base = Array.isArray(data) ? data : [];
+      cachedClassics = [...base, ...V4_RARE_TREASURY_CLASSICS].map(decorateClassicProvenance);
+      return cachedClassics;
+    } catch {
       cachedClassics = V4_RARE_TREASURY_CLASSICS.map(decorateClassicProvenance);
       return cachedClassics;
+    } finally {
+      inflightClassics = null;
     }
-    const data = await resp.json();
-    const base = Array.isArray(data) ? data : [];
-    cachedClassics = [...base, ...V4_RARE_TREASURY_CLASSICS].map(decorateClassicProvenance);
-    return cachedClassics;
-  } catch {
-    cachedClassics = V4_RARE_TREASURY_CLASSICS.map(decorateClassicProvenance);
-    return cachedClassics;
-  }
+  })();
+  return inflightClassics;
 }
 
 export async function loadFullBookCatalog(): Promise<FullBookCatalogItem[]> {
   if (cachedBookCatalog) return cachedBookCatalog;
-  try {
-    const resp = await fetch("./books/catalog.json");
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    cachedBookCatalog = Array.isArray(data) ? data : [];
-    return cachedBookCatalog;
-  } catch {
-    return [];
-  }
+  if (inflightBookCatalog) return inflightBookCatalog;
+  inflightBookCatalog = (async () => {
+    try {
+      const resp = await fetch("./books/catalog.json");
+      if (!resp.ok) return [];
+      const data = await resp.json();
+      cachedBookCatalog = Array.isArray(data) ? data : [];
+      return cachedBookCatalog;
+    } catch {
+      return [];
+    } finally {
+      inflightBookCatalog = null;
+    }
+  })();
+  return inflightBookCatalog;
 }
 
 async function loadSingleBook(bookId: string): Promise<FullBookPayload | null> {
   if (cachedBooks.has(bookId)) return cachedBooks.get(bookId)!;
-  try {
-    const resp = await fetch(`./books/${bookId}.json`);
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as FullBookPayload;
-    if (data && Array.isArray(data.chapters)) {
-      cachedBooks.set(bookId, data);
-      return data;
+  const pending = inflightBooks.get(bookId);
+  if (pending) return pending;
+  const req = (async () => {
+    try {
+      const resp = await fetch(`./books/${bookId}.json`);
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as FullBookPayload;
+      if (data && Array.isArray(data.chapters)) {
+        cachedBooks.set(bookId, data);
+        return data;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      inflightBooks.delete(bookId);
     }
-    return null;
-  } catch {
-    return null;
-  }
+  })();
+  inflightBooks.set(bookId, req);
+  return req;
 }
 
 function mapSkillToClassicCategories(skillId: string): string[] {

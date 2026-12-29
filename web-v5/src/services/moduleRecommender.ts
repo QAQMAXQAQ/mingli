@@ -148,7 +148,19 @@ function getSkillName(skillId: string): string {
   return SKILL_CATALOG.find((s) => s.id === skillId)?.name || getSkillDisplayName(skillId);
 }
 
-function checkSkillMaterialCompatibility(
+/**
+ * 判断用户正向原话是否明确提出了择日/选吉日需求：
+ * 仅在明确有择日需求时才允许推荐「传统择日（zeri-huangli）」，绝不对纯风水问题（如「家里风水怎么样」）强配择日。
+ */
+export function hasExplicitDateSelectionNeed(positiveNormText: string): boolean {
+  const q = normalizeTextForMatching((positiveNormText || "").trim());
+  if (!q) return false;
+  return /择日|黄历|黄道吉日|吉日|好日子|挑个?好?日子|选个?好?日子|挑日子|选日子|定日子|备选日期|几个.{0,4}日期|哪天(?:适合|合适|更稳妥|比较好)|几号(?:适合|合适|更稳妥)|(?:搬家|入宅|动土|装修|开业|开市|签约|领证|嫁娶|结婚|安床|出行).{0,6}(?:日期|日子|择日|吉日|好日子)/.test(
+    q
+  );
+}
+
+export function checkSkillMaterialCompatibility(
   skillId: string,
   materials: UserMaterialChecklist
 ): { ok: true } | { ok: false; missingReason: string } {
@@ -932,35 +944,53 @@ export function recommendModulesOffline(input: RecommendInput): RecommendationRe
       defaultHeadline: "已为你的日期比较需求匹配「择日黄历」路径",
       reasonFor: (id) =>
         id === "zeri-huangli"
-          ? "针对开业、签约、搬迁或仪式日期对比，结合建除十二神、黄黑道与冲煞扫描未来 30 天备选日期，严格将目标日期作为择日候选，绝不当作出生时间。"
+          ? "针对你录入的真实事项与起止日期区间，结合建除十二神、黄黑道与冲煞对比备选日期，严格将目标日期作为择日候选，绝不当作出生时间，亦不默认签约或静默截断。"
           : buildDefaultSkillReason(id, "date_selection"),
-      statusFor: () => "ready",
+      statusFor: () => "needs_input",
     });
   }
 
   // ===========================================================================
-  // 6. 居所 / 办公空间环境（玄空飞星）
+  // 6. 居所 / 办公空间环境（玄空飞星；严禁无择日需求时强配传统择日）
   // ===========================================================================
   if (clarified.track === "environment") {
-    const missingEnv = effectiveMaterials.hasHouseFacingAndPeriod === "no";
-    if (missingEnv) {
-      missingMaterials.push("房屋二十四山坐向（需实地指南针/罗盘测量）", "建筑落成或大修对应的元运（1–9 运）");
-      honestNotices.push("当前缺少房屋坐向与落成元运，暂无法准确排定玄空飞星三盘；请先实测坐向与元运后再正式排盘。");
+    const missingEnvExplicit = effectiveMaterials.hasHouseFacingAndPeriod === "no";
+    const confirmedEnv = effectiveMaterials.hasHouseFacingAndPeriod === "yes";
+    const wantsDateToo = hasExplicitDateSelectionNeed(positiveNorm);
+    if (!confirmedEnv) {
+      missingMaterials.push(
+        "房屋二十四山实测坐向（需实地指南针/罗盘测量，系统绝不默认午向或坐子向午）",
+        "建筑落成或大修对应的元运（1–9 运，系统绝不默认九运）"
+      );
+      honestNotices.push(
+        missingEnvExplicit
+          ? "当前缺少房屋坐向与落成元运，暂无法准确排定玄空飞星三盘；请先实测坐向与元运后再正式排盘，系统绝不默认九运或午向。"
+          : "询问空间风水前须实地测量房屋二十四山坐向与建筑落成元运（1–9 运），排盘页必填且系统绝不默认九运或午向。"
+      );
+    }
+    if (!wantsDateToo) {
+      notRecommendedNotes.push(
+        "未推荐传统择日（zeri-huangli）：当前未提出明确的搬家/动土/入宅择日需求，系统绝不强配择日或默认签约事项。"
+      );
     }
     notRecommendedNotes.push("未推荐个人本命或合盘模块：空间环境布局以房屋坐向与元运为主体，不套用个人六领域。");
     return resolveTrackRecommendations({
       track: "environment",
-      defaultPool: config.trackDefaults.environment,
-      defaultDecisionMode: missingEnv ? "missing_materials_fallback" : "recommend",
-      defaultRuleId: missingEnv ? "rule_environment_missing_facing" : "rule_environment_ready",
-      defaultHeadline: missingEnv ? "空间布局需先补充坐向与元运资料" : "已为你的空间方位问题匹配「玄空飞星」",
+      defaultPool: wantsDateToo ? config.trackDefaults.environment : ["xuankong-feixing"],
+      defaultDecisionMode: missingEnvExplicit ? "missing_materials_fallback" : "recommend",
+      defaultRuleId: missingEnvExplicit ? "rule_environment_missing_facing" : "rule_environment_ready",
+      defaultHeadline: missingEnvExplicit
+        ? "空间布局需先补充实测坐向与元运资料"
+        : confirmedEnv
+        ? "已为你的空间方位问题匹配「玄空飞星」"
+        : "空间风水需先补齐实测坐向与元运后再使用「玄空飞星」",
       reasonFor: (id) =>
         id === "xuankong-feixing"
-          ? missingEnv
-            ? "玄空飞星专用于居家与办公空间方位分析，但需先补齐房屋二十四山坐向与建筑落成元运方能准确起盘。"
-            : "结合你提供的房屋坐向与落成元运，排定运盘/山盘/向盘与流年飞星，专注空间环境布局。"
-          : "若准备安排搬迁、动土或调整入驻日期，可先用择日黄历核对当日宜忌。",
-      statusFor: (id) => (id === "xuankong-feixing" && missingEnv ? "needs_input" : "ready"),
+          ? !confirmedEnv
+            ? "玄空飞星专用于居家与办公空间方位分析，须先录入实测房屋二十四山坐向与建筑落成元运（绝不默认九运或午向）。"
+            : "结合你提供的实测房屋坐向与落成元运，排定运盘/山盘/向盘与流年飞星，专注空间环境布局。"
+          : "仅因你同时明确提出了搬迁/动土/入宅择日需求，才附带择日黄历；进入后须填写真实事项与起止日期。",
+      statusFor: (id) => (id === "xuankong-feixing" && !confirmedEnv ? "needs_input" : id === "zeri-huangli" ? "needs_input" : "ready"),
     });
   }
 

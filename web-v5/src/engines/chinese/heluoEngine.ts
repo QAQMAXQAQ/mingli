@@ -1,5 +1,5 @@
-import { Solar } from "lunar-javascript";
 import type { BirthProfile } from "../../types";
+import { resolveExactSolarAndPillars } from "../baziZiweiEngine";
 import type { EngineResult } from "./jinkoujueEngine";
 
 // 河洛理数天干配数（戊一乙癸二，庚三辛四同，壬甲从六数，丁七丙八宫，己九无差别）
@@ -68,15 +68,23 @@ export function calculateHeluoOffline(params: {
   question: string;
   target_year?: number;
 }): EngineResult {
-  const [y, m, d] = params.profile.solar_date.split("-").map(Number);
-  const [hh, mm] = (params.profile.time_str || "12:00").split(":").map(Number);
+  const exact = resolveExactSolarAndPillars({
+    solar_date: params.profile.solar_date,
+    time_str: params.profile.time_str || "12:00",
+    longitude: params.profile.longitude,
+    timezone: params.profile.timezone,
+    dst_preference: params.profile.dst_preference,
+    use_true_solar_time: params.profile.use_true_solar_time !== false,
+  });
+  const y = exact.tstYear;
   const targetYear = params.target_year || new Date().getFullYear();
 
-  const solar = Solar.fromYmdHms(y || 1995, m || 6, d || 15, hh || 12, mm || 0, 0);
-  const lunar = solar.getLunar();
-  const ec = lunar.getEightChar();
-
-  const pillars = [ec.getYear(), ec.getMonth(), ec.getDay(), ec.getTime()];
+  const pillars = [
+    exact.ecAstro.getYear(),
+    exact.ecAstro.getMonth(),
+    exact.ecTst.getDay(),
+    exact.ecTst.getTime(),
+  ];
   const gans = pillars.map((p) => p[0]);
   const zhis = pillars.map((p) => p[1]);
 

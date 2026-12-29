@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -9,8 +9,12 @@ import {
   Edit3,
   Info,
   Layers,
+  RefreshCw,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
+  X,
+  Zap,
 } from "lucide-react";
 import { SKILL_CATALOG } from "../../registry/skillRegistry";
 import { getSkillDisplayName } from "../../registry/moduleAliasesV5";
@@ -19,10 +23,17 @@ import {
   recommendModulesOffline,
   type RecommendedModuleCard,
 } from "../../services/moduleRecommender";
+import {
+  recommendCrossSystemOffline,
+  removeCrossSystemSlot,
+  replaceCrossSystemSlot,
+} from "../../services/crossSystemRecommender";
 import type {
   ClarifiedQuestionResult,
+  CrossSystemMode,
   ReportGuideContext,
   SkillMeta,
+  SmartCrossSystemPlan,
   UserMaterialChecklist,
 } from "../../types";
 
@@ -35,6 +46,11 @@ interface Props {
     confirmedQuestion: string,
     guideContext?: ReportGuideContext
   ) => void;
+  onSelectSmartCrossSystem: (
+    plan: SmartCrossSystemPlan,
+    guideContext: ReportGuideContext
+  ) => void;
+  onOpenManualCrossSystem: () => void;
   onOpenClassics: () => void;
   onManualExplore: () => void;
   onEditQuestion: () => void;
@@ -69,6 +85,8 @@ export const GuideRecommendationView: React.FC<Props> = ({
   materialOverrides,
   onUpdateMaterials,
   onSelectSkill,
+  onSelectSmartCrossSystem,
+  onOpenManualCrossSystem,
   onOpenClassics,
   onManualExplore,
   onEditQuestion,
@@ -83,6 +101,81 @@ export const GuideRecommendationView: React.FC<Props> = ({
       }),
     [clarified, materialOverrides]
   );
+
+  const crossRec = useMemo(
+    () =>
+      recommendCrossSystemOffline({
+        clarified,
+        recommendation: result,
+        materialOverrides,
+      }),
+    [clarified, result, materialOverrides]
+  );
+
+  const [comboDismissed, setComboDismissed] = useState(false);
+  const [customPlan, setCustomPlan] = useState<SmartCrossSystemPlan | null>(crossRec.plan);
+  const [selectedCrossMode, setSelectedCrossMode] = useState<CrossSystemMode>(
+    crossRec.plan?.defaultCrossMode ?? "independent_then_compare"
+  );
+
+  useEffect(() => {
+    setCustomPlan(crossRec.plan);
+    setSelectedCrossMode(crossRec.plan?.defaultCrossMode ?? "independent_then_compare");
+    setComboDismissed(false);
+  }, [crossRec.plan?.id, crossRec.eligible]);
+
+  const handleOpenSmartCross = () => {
+    if (!customPlan || customPlan.slots.length < 2) return;
+    const finalizedPlan: SmartCrossSystemPlan = {
+      ...customPlan,
+      defaultCrossMode: selectedCrossMode,
+    };
+    const guideContext: ReportGuideContext = {
+      source: "s5_smart_cross",
+      originalQuestion: result.originalQuestion,
+      confirmedQuestion: result.confirmedQuestion,
+      track: result.track,
+      timeHorizon: clarified.timeHorizon,
+      subjectType: clarified.subjectType,
+      recommendationReason: finalizedPlan.summary,
+      missingMaterials: finalizedPlan.missingMaterials,
+      negatedTopics: clarified.negatedTopics,
+      excludedSkillIds: finalizedPlan.excludedSkillIds,
+      confirmedAt: clarified.confirmedAt,
+      smartCrossPlanSummary: {
+        scenarioType: finalizedPlan.scenarioType,
+        title: finalizedPlan.title,
+        defaultCrossMode: selectedCrossMode,
+        roles: finalizedPlan.slots.map((s) => ({
+          skillId: s.skillId,
+          skillName: s.skillName,
+          chapterTitle: s.chapterTitle,
+          responsibility: s.responsibility,
+          timeScaleLabel: s.timeScaleLabel,
+        })),
+      },
+    };
+    onSelectSmartCrossSystem(finalizedPlan, guideContext);
+  };
+
+  const handleLaunchRemainingSingle = (skillId: string, reason: string) => {
+    const skill = SKILL_CATALOG.find((s) => s.id === skillId);
+    if (!skill) return;
+    const guideContext: ReportGuideContext = {
+      source: "s3_primary",
+      originalQuestion: result.originalQuestion,
+      confirmedQuestion: result.confirmedQuestion,
+      track: result.track,
+      timeHorizon: clarified.timeHorizon,
+      subjectType: clarified.subjectType,
+      recommendationReason: reason,
+      missingMaterials: result.missingMaterials,
+      negatedTopics: clarified.negatedTopics,
+      excludedSkillIds: result.excludedSkillIds,
+      confirmedAt: clarified.confirmedAt,
+    };
+    onSelectSkill(skill, result.confirmedQuestion, guideContext);
+  };
 
   const handleOpenRecommendedSkill = (
     card: RecommendedModuleCard,
@@ -406,12 +499,12 @@ export const GuideRecommendationView: React.FC<Props> = ({
                 <button
                   type="button"
                   data-testid="v5-s3-mat-env-yes"
-                  aria-pressed={effMat.hasHouseFacingAndPeriod !== "no"}
+                  aria-pressed={effMat.hasHouseFacingAndPeriod === "yes"}
                   onClick={() =>
                     onUpdateMaterials({ ...effMat, hasHouseFacingAndPeriod: "yes" })
                   }
                   className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-medium border btn-press ${
-                    effMat.hasHouseFacingAndPeriod !== "no"
+                    effMat.hasHouseFacingAndPeriod === "yes"
                       ? "bg-gold text-btnInk border-gold"
                       : "bg-obsidian text-inkMuted border-line hover:text-ink"
                   }`}
@@ -608,6 +701,352 @@ export const GuideRecommendationView: React.FC<Props> = ({
               </div>
             </div>
           )}
+
+          {/* V5-S5: Optional Smart Cross-System Combination Recommendation (NEVER forced) */}
+          {crossRec.eligible && customPlan && (
+            <section
+              data-testid="v5-s5-combo-section"
+              data-scenario-type={customPlan.scenarioType}
+              className="rounded-3xl bg-panel border border-gold/45 p-4 sm:p-5 shadow-sm space-y-3.5"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-gold/15 border border-gold/40 text-gold font-bold shrink-0">
+                      可选 · 智能合参
+                    </span>
+                    <span className="text-[11px] text-inkMuted">不强迫合参 · 可取消或替换任一体系</span>
+                  </div>
+                  <h3
+                    data-testid="v5-s5-combo-title"
+                    className="font-cn-serif text-base font-bold text-ink leading-snug"
+                  >
+                    {customPlan.title}
+                  </h3>
+                </div>
+                {!comboDismissed ? (
+                  <button
+                    type="button"
+                    data-testid="v5-s5-cancel-combo-btn"
+                    onClick={() => setComboDismissed(true)}
+                    className="min-h-[34px] px-2.5 py-1 rounded-xl bg-obsidian border border-line hover:border-gold/60 text-xs text-inkMuted hover:text-ink inline-flex items-center gap-1 btn-press shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>暂不合参</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="v5-s5-restore-combo-btn"
+                    onClick={() => setComboDismissed(false)}
+                    className="min-h-[34px] px-2.5 py-1 rounded-xl bg-obsidian border border-gold/45 text-xs text-gold font-medium inline-flex items-center gap-1 btn-press shrink-0"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>重新展开合参</span>
+                  </button>
+                )}
+              </div>
+
+              {comboDismissed ? (
+                <p data-testid="v5-s5-combo-dismissed-notice" className="text-xs text-inkMuted leading-relaxed">
+                  已取消本次可选合参推荐，你可以直接使用上方推荐的单一术数，或随时点击「重新展开合参」与「手动工作台」。
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-inkMuted leading-relaxed">{customPlan.summary}</p>
+
+                  {!showLongPersonalToggles &&
+                    (customPlan.scenarioType === "job_change_dual_horizon" ||
+                      customPlan.slots.some(
+                        (s) => s.roleId === "long_term_career" || s.roleId === "long_term_blueprint"
+                      ) ||
+                      ((effMat.hasBirthDate === "no" || effMat.hasExactBirthTime === "no") &&
+                        customPlan.title.includes("换工作"))) && (
+                      <div
+                        data-testid="v5-s5-combo-birth-toggles"
+                        className="rounded-xl bg-obsidian border border-line p-2.5 space-y-1.5 text-[11px]"
+                      >
+                        <div className="text-ink font-medium">
+                          长期职业分章资料核对（缺准确时辰绝不填正午）：
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            data-testid="v5-s5-mat-birth-full"
+                            aria-pressed={effMat.hasBirthDate !== "no" && effMat.hasExactBirthTime === "yes"}
+                            onClick={() =>
+                              onUpdateMaterials({ ...effMat, hasBirthDate: "yes", hasExactBirthTime: "yes" })
+                            }
+                            className={`min-h-[32px] px-2.5 py-1 rounded-lg border btn-press ${
+                              effMat.hasBirthDate !== "no" && effMat.hasExactBirthTime === "yes"
+                                ? "bg-gold text-btnInk border-gold font-semibold"
+                                : "bg-panel text-inkMuted border-line hover:text-ink"
+                            }`}
+                          >
+                            有准确出生时间
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="v5-s5-mat-birth-notime"
+                            aria-pressed={effMat.hasBirthDate !== "no" && effMat.hasExactBirthTime === "no"}
+                            onClick={() =>
+                              onUpdateMaterials({ ...effMat, hasBirthDate: "yes", hasExactBirthTime: "no" })
+                            }
+                            className={`min-h-[32px] px-2.5 py-1 rounded-lg border btn-press ${
+                              effMat.hasBirthDate !== "no" && effMat.hasExactBirthTime === "no"
+                                ? "bg-gold text-btnInk border-gold font-semibold"
+                                : "bg-panel text-inkMuted border-line hover:text-ink"
+                            }`}
+                          >
+                            无准确时辰
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="v5-s5-mat-birth-none"
+                            aria-pressed={effMat.hasBirthDate === "no"}
+                            onClick={() =>
+                              onUpdateMaterials({ ...effMat, hasBirthDate: "no", hasExactBirthTime: "no" })
+                            }
+                            className={`min-h-[32px] px-2.5 py-1 rounded-lg border btn-press ${
+                              effMat.hasBirthDate === "no"
+                                ? "bg-gold text-btnInk border-gold font-semibold"
+                                : "bg-panel text-inkMuted border-line hover:text-ink"
+                            }`}
+                          >
+                            连生日也不确定
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Active Slots with explicit chapter, responsibility, inputs, time scale, replace & cancel */}
+                  <div className="space-y-2.5">
+                    {customPlan.slots.map((slot, idx) => {
+                      const otherSelectedIds = new Set(
+                        customPlan.slots.filter((s) => s.slotId !== slot.slotId).map((s) => s.skillId)
+                      );
+                      const availableReplacements = slot.replacementSkillIds.filter(
+                        (cid) => !otherSelectedIds.has(cid)
+                      );
+                      return (
+                        <div
+                          key={slot.slotId}
+                          data-testid={`v5-s5-slot-${slot.slotId}`}
+                          data-skill-id={slot.skillId}
+                          data-role-id={slot.roleId}
+                          className="rounded-2xl bg-obsidian border border-line p-3.5 space-y-2"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="text-[11px] font-semibold text-gold">
+                                分章 {idx + 1} · {slot.chapterTitle}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-cn-serif text-sm font-bold text-ink">
+                                  {slot.skillName}
+                                </span>
+                                <MaterialStatusBadge status={slot.materialStatus} />
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              data-testid={`v5-s5-remove-slot-${slot.slotId}`}
+                              onClick={() => setCustomPlan((prev) => (prev ? removeCrossSystemSlot(prev, slot.slotId) : prev))}
+                              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-panel border border-line hover:border-[var(--danger-border)] text-[11px] text-inkMuted hover:text-ink btn-press shrink-0"
+                            >
+                              取消此项
+                            </button>
+                          </div>
+
+                          <div className="space-y-1 text-xs text-inkMuted leading-relaxed">
+                            <p className="text-ink">
+                              <strong className="text-gold font-medium">本体系职责：</strong>
+                              {slot.responsibility}
+                            </p>
+                            <p>
+                              <strong className="text-ink font-medium">时间尺度：</strong>
+                              {slot.timeScaleLabel}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                              <span className="text-[11px] font-medium text-ink">所需输入：</span>
+                              {slot.requiredInputs.map((req) => (
+                                <span
+                                  key={req}
+                                  className="text-[10px] px-1.5 py-0.5 rounded bg-panel border border-line/80 text-ink"
+                                >
+                                  {req}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          {availableReplacements.length > 0 && !customPlan.exclusiveMode && (
+                            <div className="pt-1.5 border-t border-line/70 flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] text-inkMuted inline-flex items-center gap-1">
+                                <RefreshCw className="w-3 h-3 text-gold" />
+                                <span>替换为：</span>
+                              </span>
+                              {availableReplacements.slice(0, 4).map((candId) => (
+                                <button
+                                  key={candId}
+                                  type="button"
+                                  data-testid={`v5-s5-replace-${slot.slotId}-${candId}`}
+                                  onClick={() =>
+                                    setCustomPlan((prev) =>
+                                      prev
+                                        ? replaceCrossSystemSlot(prev, slot.slotId, candId, {
+                                            excludedSkillIds: crossRec.excludedSkillIds,
+                                            effectiveMaterials: crossRec.effectiveMaterials,
+                                          })
+                                        : prev
+                                    )
+                                  }
+                                  className="min-h-[30px] px-2.5 py-1 rounded-lg bg-panel border border-line hover:border-gold text-[11px] text-ink font-medium btn-press"
+                                >
+                                  {getSkillDisplayName(candId)}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Single-slot fallback when user cancels down to 1 or 0 systems (never force combo!) */}
+                  {customPlan.slots.length < 2 ? (
+                    <div
+                      data-testid="v5-s5-single-fallback-banner"
+                      className="rounded-2xl bg-obsidian border border-gold/40 p-3.5 space-y-2.5 text-xs"
+                    >
+                      <p className="text-ink leading-relaxed">
+                        {customPlan.slots.length === 1
+                          ? `已取消其余分章，当前仅留「${customPlan.slots[0].skillName}」单体系；你可以直接以该单术数开始，或恢复默认合参组合。`
+                          : "已取消全部合参分章，可直接选用上方单术数或恢复默认合参组合。"}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {customPlan.slots.length === 1 && (
+                          <button
+                            type="button"
+                            data-testid="v5-s5-launch-remaining-single"
+                            onClick={() =>
+                              handleLaunchRemainingSingle(
+                                customPlan.slots[0].skillId,
+                                customPlan.slots[0].responsibility
+                              )
+                            }
+                            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-gold text-btnInk font-semibold text-xs inline-flex items-center gap-1.5 btn-press"
+                          >
+                            <span>仅用「{customPlan.slots[0].skillName}」开始</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          data-testid="v5-s5-reset-combo-btn"
+                          onClick={() => setCustomPlan(crossRec.plan)}
+                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-panel border border-line text-ink text-xs font-medium inline-flex items-center gap-1.5 btn-press"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-gold" />
+                          <span>恢复默认合参组合</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Optional consensus / divergence mode selector */}
+                      <div data-testid="v5-s5-consensus-options" className="space-y-1.5">
+                        <div className="text-[11px] font-medium text-inkMuted">
+                          末尾对照方式（可选，均严禁跨体系补数据或强造确定结论）：
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: "independent_then_compare", label: "先分章再整理共识/分歧" },
+                              { id: "independent_only", label: "仅分章独立依据（不对照）" },
+                              { id: "divergence_focus", label: "重点拆解分歧与核验条件" },
+                            ] as const
+                          ).map((m) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              data-testid={`v5-s5-mode-${m.id}`}
+                              aria-pressed={selectedCrossMode === m.id}
+                              onClick={() => setSelectedCrossMode(m.id)}
+                              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11px] font-medium border btn-press ${
+                                selectedCrossMode === m.id
+                                  ? "border-gold bg-gold/15 text-gold font-semibold"
+                                  : "border-line bg-obsidian text-inkMuted hover:text-ink"
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {customPlan.honestNotices.length > 0 && (
+                        <div className="rounded-xl bg-obsidian/70 border border-line/80 p-3 space-y-1 text-[11px] text-inkMuted leading-relaxed">
+                          {customPlan.honestNotices.map((n, i) => (
+                            <p key={i}>• {n}</p>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button
+                          type="button"
+                          data-testid="v5-s5-enter-combo-btn"
+                          onClick={handleOpenSmartCross}
+                          className="flex-1 min-h-[46px] px-4 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 btn-press shadow-sm"
+                        >
+                          <Zap className="w-4 h-4 shrink-0" />
+                          <span>使用此合参组合（共 {customPlan.slots.length} 体系 · 离线排盘）</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="v5-s5-manual-cross-btn"
+                          onClick={onOpenManualCrossSystem}
+                          className="sm:w-auto min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-obsidian border border-line hover:border-gold/60 text-xs text-ink font-medium inline-flex items-center justify-center gap-1.5 btn-press"
+                        >
+                          <Layers className="w-3.5 h-3.5 text-gold shrink-0" />
+                          <span>手动多盘工作台</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          {!crossRec.eligible &&
+            crossRec.blockedReason &&
+            crossRec.blockedReason !== "out_of_scope" &&
+            crossRec.blockedReason !== "classic_study" &&
+            crossRec.blockedReason !== "visual_request" && (
+              <section
+                data-testid="v5-s5-combo-blocked"
+                data-blocked-reason={crossRec.blockedReason}
+                className="rounded-2xl bg-panel border border-line p-4 space-y-2 text-xs text-inkMuted leading-relaxed"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-ink inline-flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-gold shrink-0" />
+                    <span>未强迫推荐多盘合参</span>
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="v5-s5-manual-cross-btn"
+                    onClick={onOpenManualCrossSystem}
+                    className="text-gold hover:underline font-medium shrink-0"
+                  >
+                    仍需合参？前往手动多盘工作台 →
+                  </button>
+                </div>
+                {crossRec.blockedMessage && <p className="text-ink">{crossRec.blockedMessage}</p>}
+              </section>
+            )}
 
           {/* Out-of-scope, Conflict, All-Excluded, or Ambiguous Honest Guidance Card (zero forced recommendation) */}
           {!result.primary && !result.directToolAction && (

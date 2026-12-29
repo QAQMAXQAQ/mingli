@@ -62,7 +62,14 @@ import {
 import { buildOneClickSummaryCopy } from "../services/promptBuilder";
 import { computePromptFingerprint } from "../services/promptNineStep";
 import { patchSettings } from "../storage";
-import type { ChatMessage, PromptAttachedItem, PromptWorkspaceSnapshot, ReportSession, ToneMode } from "../types";
+import type {
+  ChatMessage,
+  CrossSystemEvidenceCard,
+  PromptAttachedItem,
+  PromptWorkspaceSnapshot,
+  ReportSession,
+  ToneMode,
+} from "../types";
 import { useBackHandler } from "../utils/backHandler";
 import { getDeviceToday, subscribeDeviceDateChange } from "../utils/dateTime";
 
@@ -461,6 +468,40 @@ export const ReportChatScreen: React.FC<Props> = ({
   // Real-time live lookup against strictly same-system full-text books + classics
   useEffect(() => {
     let active = true;
+    const crossCards =
+      session.skillId === "cross-system" && Array.isArray((session.contextJson as any)?.evidence_cards)
+        ? ((session.contextJson as any).evidence_cards as CrossSystemEvidenceCard[])
+        : null;
+
+    if (crossCards && crossCards.length > 0) {
+      Promise.all(
+        crossCards.map((card) => {
+          const cardTerms = (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
+          return searchDualCitations(card.system_id, cardTerms, {
+            strict: true,
+            question: session.question,
+            contextJson: { summary_zh: card.summary_zh || "" },
+          });
+        })
+      ).then((results) => {
+        if (!active) return;
+        const classics: ClassicEntry[] = [];
+        const fullBookExcerpts: FullBookExcerpt[] = [];
+        const skillQuotes: KnowledgeEntry[] = [];
+        const projectRules: ProjectRuleNote[] = [];
+        for (const r of results) {
+          for (const c of r.classics) if (!classics.some((x) => x.id === c.id)) classics.push(c);
+          for (const f of r.fullBookExcerpts) if (!fullBookExcerpts.some((x) => x.id === f.id)) fullBookExcerpts.push(f);
+          for (const q of r.skillQuotes) if (!skillQuotes.some((x) => x.id === q.id)) skillQuotes.push(q);
+          for (const p of r.projectRules) if (!projectRules.some((x) => x.id === p.id)) projectRules.push(p);
+        }
+        setLiveCitations({ classics, fullBookExcerpts, skillQuotes, projectRules });
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     const focusTerms = chartFocuses.flatMap((f) => f.searchTerms).slice(0, 10);
     const terms = focusTerms.length > 0 ? focusTerms : extractChartTerms(session.skillId, session.contextJson);
     searchDualCitations(session.skillId, terms, {
@@ -474,7 +515,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     return () => {
       active = false;
     };
-  }, [session.id, session.skillId, session.contextJson, chartFocuses]);
+  }, [session.id, session.skillId, session.contextJson, session.question, chartFocuses]);
 
   // Android back button closes overlays inside ReportChatScreen before leaving screen
   useBackHandler(full, () => setFull(false));
@@ -999,6 +1040,8 @@ export const ReportChatScreen: React.FC<Props> = ({
                         ? "导游首选推荐 · 已贯通原问题"
                         : session.guideContext.source === "s3_alternative"
                         ? "导游备选改选 · 已贯通原问题"
+                        : session.guideContext.source === "s5_smart_cross"
+                        ? "智能合参推荐 · 分章独立推演"
                         : "探索手选 · 已贯通原问题"}
                     </span>
                   </span>
@@ -1018,6 +1061,22 @@ export const ReportChatScreen: React.FC<Props> = ({
                     选术理由：{session.guideContext.recommendationReason}
                   </p>
                 )}
+                {session.guideContext.smartCrossPlanSummary &&
+                  session.guideContext.smartCrossPlanSummary.roles.length > 0 && (
+                    <div
+                      data-testid="v5-s5-report-roles"
+                      className="pt-1 flex flex-wrap gap-1.5"
+                    >
+                      {session.guideContext.smartCrossPlanSummary.roles.map((r, i) => (
+                        <span
+                          key={`${r.skillId}_${i}`}
+                          className="text-[11px] px-2 py-0.5 rounded-lg bg-obsidian border border-line text-ink"
+                        >
+                          分章 {i + 1}：{r.chapterTitle}（{r.skillName}）
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 {session.guideContext.missingMaterials && session.guideContext.missingMaterials.length > 0 && (
                   <p className="text-[11px] text-gold/95 leading-relaxed">
                     资料提示：{session.guideContext.missingMaterials.join("；")}
@@ -1141,6 +1200,74 @@ export const ReportChatScreen: React.FC<Props> = ({
             onLookup={handleLookupTerms}
           />
         )}
+
+        {/* V5-S5: Cross-system structured per-chapter real evidence cards (isolated per system) */}
+        {session.skillId === "cross-system" &&
+          Array.isArray((session.contextJson as any)?.evidence_cards) &&
+          ((session.contextJson as any).evidence_cards as CrossSystemEvidenceCard[]).length > 0 && (
+            <section
+              data-testid="v5-s5-report-evidence-cards"
+              aria-label="分体系合参盘面证据卡"
+              className="space-y-2.5"
+            >
+              {((session.contextJson as any).evidence_cards as CrossSystemEvidenceCard[]).map((card, idx) => (
+                <article
+                  key={`${card.system_id}_${idx}`}
+                  data-testid={`v5-s5-evidence-card-${card.system_id}`}
+                  className="rounded-2xl bg-panel border border-line p-3.5 space-y-2 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-[11px] font-semibold text-gold">
+                        {card.chapter_title ? `分章 ${idx + 1} · ${card.chapter_title}` : `分盘 ${idx + 1}`}
+                      </div>
+                      <h3 className="font-cn-serif text-sm font-bold text-ink">{card.system_name}</h3>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid={`v5-s5-card-classics-${card.system_id}`}
+                      onClick={() => {
+                        const cardTerms = (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
+                        void searchDualCitations(card.system_id, cardTerms, {
+                          strict: true,
+                          question: session.question,
+                          contextJson: { summary_zh: card.summary_zh || "" },
+                        }).then((res) => {
+                          if (!mountedRef.current || sessionIdRef.current !== session.id) return;
+                          setCitationModal({
+                            title: `${card.chapter_title ? `${card.chapter_title} · ` : ""}${card.system_name} · 本体系古籍出处`,
+                            classics: res.classics,
+                            skillQuotes: res.skillQuotes,
+                            fullBookExcerpts: res.fullBookExcerpts,
+                            projectRules: res.projectRules,
+                          });
+                        });
+                      }}
+                      className="min-h-[32px] px-2.5 py-1 rounded-xl bg-obsidian border border-gold/40 text-[11px] text-gold font-medium inline-flex items-center gap-1 btn-press shrink-0"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                      <span>查本体系古籍</span>
+                    </button>
+                  </div>
+                  {card.time_scale_label && (
+                    <div className="text-[11px] text-inkMuted">
+                      <strong className="text-ink">时间尺度：</strong>
+                      {card.time_scale_label}
+                    </div>
+                  )}
+                  {card.responsibility && (
+                    <div className="text-xs text-ink leading-relaxed">
+                      <strong className="text-gold">职责边界：</strong>
+                      {card.responsibility}
+                    </div>
+                  )}
+                  <pre className="whitespace-pre-wrap break-words text-[11px] text-inkMuted bg-obsidian rounded-xl border border-line/70 p-2.5 leading-relaxed font-sans max-h-48 overflow-y-auto">
+                    {card.summary_zh}
+                  </pre>
+                </article>
+              ))}
+            </section>
+          )}
 
         {/* V3: 本盘重点结构可点关键字（与本体系古籍直接联动） */}
         {chartFocuses.length > 0 && (

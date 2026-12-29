@@ -125,7 +125,10 @@ test.describe("V5 S1.1 Browser Real Back/Forward, Modal Priority & State Restora
     await page.getByRole("button", { name: "离线抽牌出图" }).click();
     await expect(page.getByRole("tab", { name: "提示词" })).toBeVisible();
     await page.getByRole("tab", { name: "提示词" }).click();
-    const tarotPrompt = await page.getByLabel("提示词预览与编辑").inputValue();
+    const tarotPromptArea = page.getByLabel("提示词预览与编辑");
+    await expect(tarotPromptArea).toHaveAttribute("data-prompt-ready", "true");
+    await expect(tarotPromptArea).toHaveValue(/├塔罗抽牌明细/);
+    const tarotPrompt = await tarotPromptArea.inputValue();
     expect(tarotPrompt).toContain("├塔罗抽牌明细");
 
     // In-app Back from Report -> TarotScreen
@@ -136,7 +139,8 @@ test.describe("V5 S1.1 Browser Real Back/Forward, Modal Priority & State Restora
     await page.goForward();
     await expect(page.getByRole("tab", { name: "提示词" })).toBeVisible();
     await page.getByRole("tab", { name: "提示词" }).click();
-    await expect(page.getByLabel("提示词预览与编辑")).toHaveValue(tarotPrompt);
+    await expect(tarotPromptArea).toHaveAttribute("data-prompt-ready", "true");
+    await expect(tarotPromptArea).toHaveValue(tarotPrompt);
 
     // 3. Go to Me -> open Appearance Settings modal -> Browser Back closes modal cleanly back to Me
     await page.goBack();

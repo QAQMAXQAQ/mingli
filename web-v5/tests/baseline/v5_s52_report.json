@@ -1,0 +1,179 @@
+{
+  "stage": "V5-S5.2",
+  "title": "41-Module Time Parameter Audit, Exact Historical/DST/True-Solar-Time Engine & Tarot Concurrency Reliability Report",
+  "generated_at": "2026-12-29T06:12:00Z",
+  "base_commit": "5081a86",
+  "workspace_isolation": {
+    "modified_scope": "web-v5/ only",
+    "v4_untouched": true,
+    "mingyu_untouched": true,
+    "workflows_untouched": true,
+    "docs_untouched": true,
+    "git_committed_or_pushed": false,
+    "paid_api_calls": 0
+  },
+  "core_fixes_implemented": {
+    "historical_timezone_and_dst_core": {
+      "file": "web-v5/src/utils/timezoneUtils.ts",
+      "highlights": [
+        "Removed all hardcoded Asia/Shanghai -> +8, Asia/Tokyo -> +9, Asia/Singapore -> +8 shortcuts; resolves exact historical & modern offsets via real IANA tzdb (Intl.DateTimeFormat).",
+        "Replaced broken Date.UTC(wall) single-probe approach with exact multi-probe fixed-point wall-clock-to-UTC solver (America/New_York 2024-03-10 04:30 -> UTC-4 / 2024-03-10T08:30:00.000Z; Asia/Shanghai 1990-07-01 12:00 -> UTC+9 / 1990-07-01T03:00:00.000Z).",
+        "Explicitly rejects DST spring-forward gaps (0 matching UTC instants, e.g. America/New_York 2024-03-10 02:30, Asia/Shanghai 1990-04-15 02:30).",
+        "Detects DST fall-back overlaps (2 matching UTC instants, e.g. America/New_York 2024-11-03 01:30, Asia/Shanghai 1990-09-16 01:30) and requires explicit earlier/later selection (dst_preference).",
+        "Explicitly rejects illegal/unknown timezones (e.g. Mars/Olympus, UTC+99, empty string) — zero silent +8 or 0 fallback.",
+        "Full half-hour and 45-minute timezone support verified: Asia/Kolkata (+5:30), Asia/Kathmandu (+5:45), Australia/Eucla (+8:45), Pacific/Chatham (+12:45/+13:45), America/St_Johns (-3:30/-2:30), Australia/Adelaide (+9:30/+10:30), Pacific/Kiritimati (+14), Pacific/Pago_Pago (-11).",
+        "Added formatInstantForTimeZone(now, tz) for divination instant charts so cast moments remain 100% UTC-consistent even during autumn DST overlap hours."
+      ]
+    },
+    "bazi_ziwei_overseas_tst_and_jieqi": {
+      "file": "web-v5/src/engines/baziZiweiEngine.ts",
+      "highlights": [
+        "Computes Local Mean Time from TRUE UTC + longitude * 4 min (= wallClock + (longitude * 4 - tzOffsetMinutes)) + Equation of Time, eliminating hardcoded (longitude - 120) * 4 and guaranteeing zero double-DST subtraction.",
+        "Handles midnight backward/forward day rollovers (e.g. NY 2024-03-10 00:02 EST -> 2024-03-09 23:55 Late Zi; Tokyo 2024-12-31 23:50 JST -> 2025-01-01 00:05 Early Zi) and Dec 31/Jan 1 year boundaries.",
+        "Evaluates Year Pillar, Month Pillar, and DaYun start timing using the true astronomical UTC instant mapped to UTC+8 (lunar-javascript JieQi basis) while evaluating Day Pillar, Hour Pillar, Late Zi (23:00), and Ziwei shichen from local True Solar Time; recomputes Year/Month ShiShen and ChangSheng DiShi relative to true local Day Master when Beijing date differs from local TST date.",
+        "Propagated shared exact solar/pillar solver to heluoEngine.ts and huangjiGuiceEngine.ts; upgraded vedicEngine.ts, astroEngine.ts, qizhengEngine.ts, and humanDesignEngine.ts to strict requireResolvedLocalDateTimeToUtc."
+      ]
+    },
+    "ui_and_cross_system_wiring": {
+      "files": [
+        "web-v5/src/types.ts",
+        "web-v5/src/components/DateTimeCityPicker.tsx",
+        "web-v5/src/screens/SettingsModal.tsx",
+        "web-v5/src/screens/ChartFormScreen.tsx",
+        "web-v5/src/screens/VedicPrashnaScreen.tsx",
+        "web-v5/src/screens/NewSystemsScreen.tsx",
+        "web-v5/src/screens/CrossSystemScreen.tsx",
+        "web-v5/src/services/crossSystemInputValidator.ts",
+        "web-v5/src/services/crossSystemExecutor.ts",
+        "web-v5/src/services/promptBuilder.ts",
+        "web-v5/src/App.tsx"
+      ],
+      "highlights": [
+        "DateTimeCityPicker displays real-time historical offset & DST status, red blocking banner on DST gap, explicit two-button earlier/later disambiguator on DST overlap, and true UTC+longitude+EoT preview.",
+        "SettingsModal validates profile timezone/gap/overlap before saving and persists dst_preference.",
+        "ChartFormScreen, VedicPrashnaScreen, CrossSystemScreen, and crossSystemExecutor pass independent timezone & dst_preference for both Person A and Person B, invalidate locked cross-system drafts when dst_preference changes, and format Vedic Prashna instant cast moments in the same validated timezone passed to the engine.",
+        "App.tsx eagerly preloads ReportChatScreen chunk upon entering cast/chart/cross forms so going offline before casting never stalls lazy module loading."
+      ]
+    }
+  },
+  "tarot_flakiness_investigation": {
+    "target_test": "web-v5/tests/e2e/v5-s11-browser-history.spec.ts:129",
+    "symptom": "Intermittent failure where tarotPrompt read empty string ('') instead of containing '├塔罗抽牌明细' under default parallel Playwright concurrency.",
+    "root_causes": [
+      "Primary race: v5-s11-browser-history.spec.ts:128 called non-retrying .inputValue() immediately after clicking the '提示词' tab while PromptExportSheet's async buildUnifiedPrompt(...) (fetching classics_db.json, knowledge_index.json, books/catalog.json, and tarot_pictorial_key.json) was still in flight (unlike line 40 for Liuyao, which awaited expect(promptArea).toHaveValue(...)).",
+      "Compounding contention: knowledgeIndex.ts cached assets only after fetch resolution without in-flight Promise deduplication, causing ReportChatScreen (liveCitations) and PromptExportSheet (buildUnifiedPrompt) to double-fetch the same 4 JSON assets simultaneously on mount.",
+      "Callback churn: PromptExportSheet had inline onStateChange/onActivePromptChange props and default attachedItems=[] inside useEffect dependencies, causing redundant effect runs on tab switch."
+    ],
+    "fixes_applied": [
+      "Added in-flight Promise deduplication in web-v5/src/services/knowledgeIndex.ts for loadKnowledgeIndex, loadClassicsDb, loadFullBookCatalog, and loadSingleBook.",
+      "Stabilized onStateChange/onActivePromptChange refs and EMPTY_ATTACHED_ITEMS default in web-v5/src/components/PromptExportSheet.tsx, and exposed data-prompt-ready + aria-busy on the prompt textarea.",
+      "Synchronized v5-s11-browser-history.spec.ts:128 on data-prompt-ready='true' and /├塔罗抽牌明细/ before reading inputValue() without weakening any existing assertion (and kept identical post-goForward exact equality assertion)."
+    ],
+    "repeat_concurrency_verification": {
+      "command": "npx playwright test tests/e2e/v5-s11-browser-history.spec.ts --repeat-each=10",
+      "workers": 10,
+      "passed": 20,
+      "failed": 0,
+      "duration_sec": 25.8
+    }
+  },
+  "before_after_diff_report": {
+    "deterministic_174_prompt_baseline": {
+      "file": "web-v5/tests/baseline/v5_174_prompt_baseline.json",
+      "blindly_modified": false,
+      "records_checked": 174,
+      "drift_count": 0,
+      "reason_zero_drift": "FIXED_ANON_PROFILE (1992-05-18 10:30 Asia/Shanghai, lon 116.4074) and FIXED_PARTNER_PROFILE (1994-11-08 16:20 Asia/Shanghai, lon 121.4737) are post-1991 China standard time (+8:00), where exact UTC + lon*4 equals localClock + (lon-120)*4 to the millisecond."
+    },
+    "quantified_behavioral_diffs_on_historical_and_overseas_cases": [
+      {
+        "case": "America/New_York 2024-03-10 04:30 (lon -74.006)",
+        "before": "Wrongly probed Date.UTC(2024,2,10,4,30) -> UTC-5 (-300m); Bazi hardcoded (lon-120)*4 = -776m -> 2024-03-09 15:23 (12+ hours & 1 day wrong); Vedic Lagna shifted ~15°.",
+        "after": "Resolves exact UTC-4 (-240m, 2024-03-10T08:30:00.000Z, isDst=true); Bazi LMT offset = -56.02m + EoT -10.3m -> 2024-03-10 03:23 (寅时, shichen_index=2); Vedic Lagna corrected by ~15°."
+      },
+      {
+        "case": "Asia/Shanghai 1990-07-01 12:00 / 11:30 (lon 121.4737)",
+        "before": "Hardcoded Asia/Shanghai -> +8 (+480m), ignoring 1990 China Summer Time; 12:00 gave TST ~12:02 and 11:30 gave TST ~11:32 (午时).",
+        "after": "Resolves historical UTC+9 (+540m, 1990-07-01T03:00:00.000Z, isDst=true); 12:00 gives TST ~11:02 and 11:30 gives TST ~10:32 (巳时, single DST removal, zero double subtraction)."
+      },
+      {
+        "case": "America/New_York 2024-02-04 03:20 vs 03:30 EST (2024 Lichun = 08:26:53Z)",
+        "before": "Passed NY local time into lunar-javascript UTC+8 solar-term table, misclassifying 03:30 EST (post-Lichun 16:30 UTC+8) as pre-Lichun 癸卯年 乙丑月.",
+        "after": "Uses true UTC mapped to UTC+8 for astronomical solar terms: 03:20 EST -> 癸卯年 乙丑月, 03:30 EST -> 甲辰年 丙寅月; 12:30 EST keeps local TST Day Pillar 戊戌 with recomputed ShiShen (年甲=七杀, 月丙=偏印)."
+      },
+      {
+        "case": "DST Gap (America/New_York 2024-03-10 02:30; Asia/Shanghai 1990-04-15 02:30)",
+        "before": "Silently computed invalid offset without warning.",
+        "after": "Explicitly rejected in timezoneUtils, all birth-time engines, DateTimeCityPicker, SettingsModal, ChartFormScreen, and CrossSystemInputValidator."
+      },
+      {
+        "case": "DST Overlap (America/New_York 2024-11-03 01:30; Asia/Shanghai 1990-09-16 01:30)",
+        "before": "Silently collapsed to a single arbitrary offset without user choice.",
+        "after": "Explicitly blocks until user selects earlier (DST) vs later (standard), producing exact 60-minute distinct UTC instants and distinct Bazi/Vedic charts."
+      },
+      {
+        "case": "Illegal Timezone (Mars/Olympus, UTC+99, empty)",
+        "before": "Silently fell back to +8 or 0.",
+        "after": "Explicitly rejected across timezoneUtils, all birth-time engines, SettingsModal, ChartFormScreen, and CrossSystemInputValidator."
+      }
+    ]
+  },
+  "all_41_modules_time_audit": [
+    { "id": "bazi", "time_category": "birth_exact_tz", "ui_to_engine": "DateTimeCityPicker/Profile (solar_date, time_str, longitude, timezone, dst_preference, use_true_solar_time) -> calculateBaziZiweiOffline (single + cross-system)", "status": "fixed_and_verified" },
+    { "id": "ziwei", "time_category": "birth_exact_tz", "ui_to_engine": "DateTimeCityPicker/Profile -> calculateBaziZiweiOffline -> iztro bySolar(true_solar_date, shichen_index) (single + cross-system)", "status": "fixed_and_verified" },
+    { "id": "qizheng-siyu", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> calculateQizhengOffline (exact UTC JD via resolveLocalDateTimeToUtc)", "status": "fixed_and_verified" },
+    { "id": "western-astro", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> calculateWesternAstroOffline (exact UTC JD for natal + transit_date)", "status": "fixed_and_verified" },
+    { "id": "vedic-calculator", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen -> calculateVedicChartOffline (exact UTC JD via resolveLocalDateTimeToUtc)", "status": "fixed_and_verified" },
+    { "id": "vedic-core", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> calculateVedicChartOffline (exact UTC JD)", "status": "fixed_and_verified" },
+    { "id": "vedic-career", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> calculateVedicChartOffline (exact UTC JD)", "status": "fixed_and_verified" },
+    { "id": "vedic-love", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> calculateVedicChartOffline (exact UTC JD)", "status": "fixed_and_verified" },
+    { "id": "vedic-rectifier", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen -> calculateVedicChartOffline (exact UTC JD + life_events)", "status": "fixed_and_verified" },
+    { "id": "vedic-synastry", "time_category": "birth_exact_tz", "ui_to_engine": "ChartFormScreen/CrossSystem -> independent calculateVedicChartOffline for Person A and Person B (separate solar_date, time_str, lat, lon, timezone, dst_preference)", "status": "fixed_and_verified" },
+    { "id": "human-design", "time_category": "birth_exact_tz", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateHumanDesignOffline (exact birthUtc via resolveLocalDateTimeToUtc)", "status": "fixed_and_verified" },
+    { "id": "heluo-lishu", "time_category": "birth_exact_tz", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateHeluoOffline -> resolveExactSolarAndPillars (timezone + DST + TST + UTC+8 JieQi)", "status": "fixed_and_verified" },
+    { "id": "huangji-guice", "time_category": "birth_exact_tz", "ui_to_engine": "NewSystemsScreen -> calculateHuangjiGuiceOffline -> resolveExactSolarAndPillars (timezone + DST + TST + UTC+8 JieQi)", "status": "fixed_and_verified" },
+    { "id": "xiuyao-hehun", "time_category": "birth_date_only", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateXiuyaoHehunOffline (strictly civil birth date -> lunar date for Person A & B; no time/TZ dependency)", "status": "audited_clean" },
+    { "id": "numerology", "time_category": "birth_date_only", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateNumerologyOffline (birth solar_date digits + target_year; no time/TZ dependency)", "status": "audited_clean" },
+    { "id": "mayan-tzolkin", "time_category": "birth_date_only", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateMayanTzolkinOffline (birth solar_date UTC calendar diff from 2012-12-21; no time/TZ dependency)", "status": "audited_clean" },
+    { "id": "vedic-prashna", "time_category": "cast_moment", "ui_to_engine": "VedicPrashnaScreen/CrossSystem/ChartForm -> formatInstantForTimeZone(now, validTz) -> calculateVedicChartOffline (UTC-consistent cast instant, overlap-safe, no device-vs-profile TZ mismatch)", "status": "fixed_and_verified" },
+    { "id": "liuyao-divination", "time_category": "cast_moment", "ui_to_engine": "CastScreen/CrossSystem -> castDivinationOffline (local device clock moment or deterministic timestamp override)", "status": "audited_clean" },
+    { "id": "dayan-yijing", "time_category": "cast_moment", "ui_to_engine": "CastScreen -> castDivinationOffline (local device clock moment or deterministic timestamp override)", "status": "audited_clean" },
+    { "id": "lianshan-yi", "time_category": "cast_moment", "ui_to_engine": "CastScreen -> castDivinationOffline (local device clock moment or deterministic timestamp override)", "status": "audited_clean" },
+    { "id": "meihua-yishu", "time_category": "cast_moment", "ui_to_engine": "CastScreen/CrossSystem -> castDivinationOffline (local device clock moment / manual number / text)", "status": "audited_clean" },
+    { "id": "xiaoliuren-divination", "time_category": "cast_moment", "ui_to_engine": "CastScreen -> castDivinationOffline (local device clock / random / manual 3 numbers)", "status": "audited_clean" },
+    { "id": "qimen-forecast", "time_category": "cast_moment", "ui_to_engine": "CastScreen/CrossSystem -> castDivinationOffline (local device clock moment / random / number)", "status": "audited_clean" },
+    { "id": "liuren-skill", "time_category": "cast_moment", "ui_to_engine": "CastScreen -> castDivinationOffline (local device clock moment / random / number)", "status": "audited_clean" },
+    { "id": "jinkoujue", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen/CrossSystem -> castJinkoujueOffline (local device clock moment / random / number)", "status": "audited_clean" },
+    { "id": "lingqijing", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen -> castLingqijingOffline (local device clock moment for sizhu record)", "status": "audited_clean" },
+    { "id": "xiaochengtu", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen/CrossSystem -> castXiaochengtuOffline (local device clock moment / random / manual)", "status": "audited_clean" },
+    { "id": "yapai-shenshu", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen -> castYapaiOffline (local device clock moment for sizhu record)", "status": "audited_clean" },
+    { "id": "yanqin", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen/CrossSystem -> castYanqinOffline (explicit target_date + time_str or current device local clock)", "status": "audited_clean" },
+    { "id": "cezi", "time_category": "cast_moment", "ui_to_engine": "NewSystemsScreen -> castCeziOffline (local device clock moment for hour branch & sizhu)", "status": "audited_clean" },
+    { "id": "tarot", "time_category": "cast_moment", "ui_to_engine": "TarotScreen/CrossSystem -> drawTarotOffline (UTC ISO storage timestamp; spread draws depend on crypto/seeded RNG)", "status": "audited_clean" },
+    { "id": "taiyi-skill", "time_category": "year_or_range", "ui_to_engine": "CastScreen -> castDivinationOffline (integer target year)", "status": "audited_clean" },
+    { "id": "xuankong-feixing", "time_category": "year_or_range", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateXuankongOffline (required 1-9 period, 24-mountain facing, annual year; no clock/TZ)", "status": "audited_clean" },
+    { "id": "zeri-huangli", "time_category": "year_or_range", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateZeriOffline (required event_type, strict start_date & end_date <= 60 days)", "status": "audited_clean" },
+    { "id": "huangji-jingshi", "time_category": "year_or_range", "ui_to_engine": "NewSystemsScreen/CrossSystem -> calculateHuangjiJingshiOffline (integer year 1..3000)", "status": "audited_clean" },
+    { "id": "lenormand", "time_category": "none_image_or_symbol", "ui_to_engine": "NewSystemsScreen/CrossSystem -> drawLenormandOffline (no clock/TZ)", "status": "audited_clean" },
+    { "id": "runes", "time_category": "none_image_or_symbol", "ui_to_engine": "NewSystemsScreen -> castRunesOffline (no clock/TZ)", "status": "audited_clean" },
+    { "id": "geomancy", "time_category": "none_image_or_symbol", "ui_to_engine": "NewSystemsScreen -> castGeomancyOffline (no clock/TZ)", "status": "audited_clean" },
+    { "id": "tenpai-kanxiang", "time_category": "none_image_or_symbol", "ui_to_engine": "KanxiangScreen (image upload + vision LLM; no birth TZ)", "status": "audited_clean" },
+    { "id": "vedic-reader", "time_category": "none_image_or_symbol", "ui_to_engine": "ChartFormScreen (chart screenshot upload + vision LLM; no birth TZ)", "status": "audited_clean" },
+    { "id": "mingyu", "time_category": "deferred_mingyu", "ui_to_engine": "Deferred per V5 policy — untouched in S5.2", "status": "deferred_untouched" }
+  ],
+  "verification_results": {
+    "stage_1_typecheck": { "command": "npm run typecheck", "status": "PASS", "errors": 0 },
+    "stage_2_regression": { "command": "npm run test:regression", "status": "PASS", "passed": 100, "failed": 0, "duration_ms": 6562.65 },
+    "stage_3_build": { "command": "npm run build", "status": "PASS", "duration_sec": 8.53 },
+    "stage_4_e2e_default_concurrency": { "command": "npm run test:e2e", "status": "PASS", "passed": 36, "failed": 0, "duration_sec": 35.6 },
+    "stage_5_e2e_prod_offline": { "command": "npm run test:e2e:prod-offline", "status": "PASS", "passed": 3, "failed": 0, "duration_sec": 20.7 },
+    "extra_tarot_repeat_stress": { "command": "npx playwright test tests/e2e/v5-s11-browser-history.spec.ts --repeat-each=10", "status": "PASS", "passed": 20, "failed": 0, "workers": 10, "duration_sec": 25.8 }
+  },
+  "honest_gaps_and_unverified_items": [
+    "mingyu (命宇综合) remains explicitly deferred per V5 scope and was NOT modified.",
+    "Chinese time-based divination engines (liuyao, qimen, liuren, jinkoujue, xiaochengtu, yanqin, cezi, lingqijing, yapai) use the local device wall clock when cast live; they do not yet expose a separate manual cast-timezone picker in UI (only Vedic Prashna binds profile/device timezone explicitly).",
+    "Astronomical planetary ephemerides in vedicEngine, astroEngine, qizhengEngine, and humanDesignEngine still use lightweight offline mean-element approximations rather than Swiss Ephemeris / VSOP87 precision.",
+    "Browser E2E tests ran on Desktop/Mobile-viewport Chromium only; physical iOS/Android devices, Safari/WebKit, Firefox, and real paid external LLM API calls were NOT executed.",
+    "Pre-existing historical ICU tzdb edge cases prior to 1900 (Local Mean Time fractional-minute offsets like Asia/Shanghai pre-1901 UTC+8:05:43) depend on host runtime ICU data and were not individually benchmarked against historical almanacs."
+  ]
+}

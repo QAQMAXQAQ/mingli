@@ -1,4 +1,5 @@
 import type { BirthProfile } from "../../types";
+import { requireResolvedLocalDateTimeToUtc } from "../../utils/timezoneUtils";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
 
 // 人类图 64 闸门黄道轮序（从水瓶座 2° = 302° 开始，每闸门 5.625°）
@@ -75,9 +76,15 @@ export function calculateHumanDesignOffline(params: {
   profile: BirthProfile;
   question: string;
 }): EngineResult {
-  const [y, m, d] = params.profile.solar_date.split("-").map(Number);
-  const [hh, mm] = (params.profile.time_str || "12:00").split(":").map(Number);
-  const birthUtc = Date.UTC(y || 1995, (m || 6) - 1, d || 15, (hh || 12) - 8, mm || 0);
+  const effectiveTz = params.profile.timezone !== undefined ? params.profile.timezone : "Asia/Shanghai";
+  const resolved = requireResolvedLocalDateTimeToUtc({
+    solarDate: params.profile.solar_date,
+    timeStr: params.profile.time_str || "12:00",
+    timeZone: effectiveTz,
+    disambiguation: params.profile.dst_preference ?? "reject",
+  });
+  const { day: d, hour: hh } = resolved.wallParts;
+  const birthUtc = resolved.utcMs;
   const designUtc = birthUtc - 88.7 * 86400000; // 约 88° 太阳弧前为设计日期
 
   const pSunLon = approxSunLongitude(birthUtc);

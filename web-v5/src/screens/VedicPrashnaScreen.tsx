@@ -3,6 +3,8 @@ import { ArrowLeft, Compass, Dices, Loader2, Sparkles, Zap } from "lucide-react"
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { buildKp249Ascendant, lookupKp249, parseKp249Input } from "../engines/vedic/kp249Engine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
+import { formatLocalDate } from "../utils/dateTime";
+import { formatInstantForTimeZone, isValidTimeZone } from "../utils/timezoneUtils";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
 import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
@@ -99,16 +101,21 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
 
       if (!draft) {
         const now = new Date();
-        const pad = (n: number) => String(n).padStart(2, "0");
-        const nowDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-        const nowTime = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        // Use the SAME validated timezone to format `now` and calculate the chart so device TZ never mismatches profile TZ
+        const prashnaTz = isValidTimeZone(profile.timezone)
+          ? profile.timezone
+          : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+        const castNow = formatInstantForTimeZone(now, prashnaTz);
+        const nowDate = castNow.solarDate;
+        const nowTime = castNow.timeStr;
 
         const res = calculateVedicChartOffline({
           solar_date: nowDate,
           time_str: nowTime,
           latitude: profile.latitude,
           longitude: profile.longitude,
-          timezone: profile.timezone,
+          timezone: castNow.timeZone,
+          dst_preference: castNow.dstPreference,
         });
 
         // Deterministic Tajika aspect check between Moon & Lagna/Jupiter
@@ -127,10 +134,10 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
         const kpEntry = mode === "kp249" && numVal !== null ? lookupKp249(numVal) : null;
         const kpAscendant = kpEntry ? buildKp249Ascendant(kpEntry) : null;
 
-        // 7-day Moon Gochara transit window
+        // 7-day Moon Gochara transit window (formatted in the exact cast timezone)
         const timing7Days = Array.from({ length: 7 }, (_, i) => {
           const dt = new Date(now.getTime() + i * 86400000);
-          const dStr = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+          const dStr = formatLocalDate(dt, castNow.timeZone);
           const mSignIdx = Math.floor(((moonLon + i * 13.18) % 360) / 30) % 12;
           return {
             date: dStr,
@@ -151,6 +158,9 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
           school: "vedic-prashna",
           prashna_mode: mode === "kp249" ? "KP 1-249 报数卜卦" : "古典即时提问盘 (Shatpanchasika + Tajika)",
           cast_time: `${nowDate} ${nowTime}`,
+          cast_timezone: castNow.timeZone,
+          cast_offset_label: castNow.offsetLabel,
+          cast_utc_iso: castNow.utcIso,
           kp_number: kpEntry ? kpEntry.number : null,
           kp_mapping: kpEntry,
           instant_ascendant: mode === "kp249" ? res.chart.lagna_ascendant : null,
@@ -162,7 +172,7 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
         const offlineMd = [
           `## 离线印度占卜 · ${kpEntry ? `KP 第 ${kpEntry.number} 号卜卦` : "Prashna 即时提问盘"}`,
           "",
-          `- **起盘时刻**：\`${nowDate} ${nowTime}\`（${profile.city} ${profile.longitude.toFixed(1)}°E）`,
+          `- **起盘时刻**：\`${nowDate} ${nowTime}\`（${castNow.timeZone} ${castNow.offsetLabel} · ${profile.city} ${Math.abs(profile.longitude).toFixed(1)}°${profile.longitude >= 0 ? "E" : "W"}）`,
           kpEntry
             ? `- **KP 报数上升（第 ${kpEntry.number} 号）**：**${kpEntry.sign_zh} ${kpEntry.start_dms}**（子分区 \`${kpEntry.start_dms}–${kpEntry.end_dms}\`，取值：${kpEntry.chosen_rule}）`
             : `- **提问上升（Prashna Lagna）**：**${res.chart.lagna_ascendant.sign}** ${res.chart.lagna_ascendant.degree_in_sign}°（${res.chart.lagna_ascendant.nakshatra}）`,

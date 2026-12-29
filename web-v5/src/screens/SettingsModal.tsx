@@ -6,6 +6,7 @@ import { SettingsExtraGroups } from "../components/SettingsExtraGroups";
 import { extractUrlHost, resolveProviderSwitchKey, testLlmConnection } from "../services/llmClient";
 import { LLM_PRESETS, patchSettings } from "../storage";
 import { useBackHandler } from "../utils/backHandler";
+import { resolveLocalDateTimeToUtc } from "../utils/timezoneUtils";
 import type { AppSettings, BirthProfile, FontSizeScale, ScriptLocale, ToneMode } from "../types";
 
 export type SettingsGroup = "appearance" | "chart" | "prompt" | "ai" | "data" | "about";
@@ -68,9 +69,11 @@ export const SettingsModal: React.FC<Props> = ({
   const [defaultTone, setDefaultTone] = useState<ToneMode>(settings.defaultTone);
   const [language, setLanguage] = useState<ScriptLocale>(settings.language || "zh-CN");
   const [statusMsg, setStatusMsg] = useState("");
+  const [profileErr, setProfileErr] = useState("");
   const [testing, setTesting] = useState(false);
 
-  // Profile editor
+  // Profile editor (supports both Add and inline Edit of existing profile contents)
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newGender, setNewGender] = useState<"male" | "female">("male");
   const [newBirth, setNewBirth] = useState<BirthTimeCityValue>({
@@ -137,8 +140,62 @@ export const SettingsModal: React.FC<Props> = ({
     }
   };
 
-  const handleAddProfile = () => {
-    if (!newName.trim()) return;
+  const handleStartEditProfile = (p: BirthProfile) => {
+    setProfileErr("");
+    setEditingProfileId(p.id);
+    setNewName(p.name);
+    setNewGender(p.gender);
+    setNewBirth({
+      solar_date: p.solar_date,
+      time_str: p.time_str,
+      city: p.city,
+      latitude: p.latitude,
+      longitude: p.longitude,
+      timezone: p.timezone,
+      dst_preference: p.dst_preference,
+      use_true_solar_time: p.use_true_solar_time !== false,
+    });
+  };
+
+  const handleSaveProfileForm = () => {
+    setProfileErr("");
+    if (!newName.trim()) {
+      setProfileErr("请填写档案姓名或备注。");
+      return;
+    }
+    const tzCheck = resolveLocalDateTimeToUtc({
+      solarDate: newBirth.solar_date,
+      timeStr: newBirth.time_str,
+      timeZone: newBirth.timezone,
+      disambiguation: newBirth.dst_preference ?? "reject",
+    });
+    if (!tzCheck.ok) {
+      setProfileErr(tzCheck.error);
+      return;
+    }
+    if (editingProfileId) {
+      const updatedList = profiles.map((p) =>
+        p.id === editingProfileId
+          ? {
+              ...p,
+              name: newName.trim(),
+              gender: newGender,
+              solar_date: newBirth.solar_date,
+              time_str: newBirth.time_str,
+              city: newBirth.city,
+              latitude: newBirth.latitude,
+              longitude: newBirth.longitude,
+              timezone: newBirth.timezone,
+              dst_preference: newBirth.dst_preference,
+              use_true_solar_time: newBirth.use_true_solar_time,
+            }
+          : p
+      );
+      onSaveProfiles(updatedList, activeProfileId);
+      setEditingProfileId(null);
+      setNewName("");
+      return;
+    }
     const item: BirthProfile = {
       id: `p_${Date.now()}`,
       name: newName.trim(),
@@ -149,6 +206,7 @@ export const SettingsModal: React.FC<Props> = ({
       latitude: newBirth.latitude,
       longitude: newBirth.longitude,
       timezone: newBirth.timezone,
+      dst_preference: newBirth.dst_preference,
       use_true_solar_time: newBirth.use_true_solar_time,
     };
     onSaveProfiles([...profiles, item], item.id);
@@ -582,6 +640,7 @@ export const SettingsModal: React.FC<Props> = ({
                 return (
                   <div
                     key={p.id}
+                    data-testid={`v5-profile-row-${p.id}`}
                     onClick={() => onSaveProfiles(profiles, p.id)}
                     className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
                       isActive ? "border-gold bg-gold/10" : "border-line bg-obsidian"
@@ -596,35 +655,73 @@ export const SettingsModal: React.FC<Props> = ({
                         {isActive && <CheckCircle2 className="w-4 h-4 text-gold" />}
                       </div>
                       <div className="text-xs text-inkMuted mt-0.5">
-                        {p.solar_date} {p.time_str} · {p.city} ({p.longitude.toFixed(1)}°E)
+                        {p.solar_date} {p.time_str} · {p.city} ({p.latitude.toFixed(1)}°, {p.longitude.toFixed(1)}° · {p.timezone}
+                        {p.dst_preference === "earlier"
+                          ? " · 重叠第一次"
+                          : p.dst_preference === "later"
+                          ? " · 重叠第二次"
+                          : ""}
+                        )
                       </div>
                     </div>
-                    {profiles.length > 1 && (
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
+                        type="button"
+                        data-testid={`v5-profile-edit-${p.id}`}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDeleteProfile(p.id);
+                          handleStartEditProfile(p);
                         }}
-                        className="p-1.5 text-inkMuted hover:text-red-400"
+                        className="px-2 py-1 rounded-lg bg-panel border border-line text-[11px] text-gold hover:border-gold"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        编辑
                       </button>
-                    )}
+                      {profiles.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteProfile(p.id);
+                          }}
+                          className="p-1.5 text-inkMuted hover:text-red-400"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
 
             <div className="border-t border-line pt-4 space-y-3">
-              <div className="text-xs font-medium text-gold">新增生辰档案（仅存本机）</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-medium text-gold">
+                  {editingProfileId ? "编辑已有生辰档案（修改后合参将重新排盘）" : "新增生辰档案（仅存本机）"}
+                </div>
+                {editingProfileId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingProfileId(null);
+                      setNewName("");
+                    }}
+                    className="text-[11px] text-inkMuted hover:text-ink"
+                  >
+                    取消编辑
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <input
+                  data-testid="v5-profile-name-input"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="姓名或备注（如：朋友A）"
                   className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none focus:border-gold"
                 />
                 <select
+                  data-testid="v5-profile-gender-select"
                   value={newGender}
                   onChange={(e) => setNewGender(e.target.value as "male" | "female")}
                   className="rounded-xl bg-obsidian border border-line px-3 py-2 text-sm text-ink outline-none"
@@ -633,13 +730,29 @@ export const SettingsModal: React.FC<Props> = ({
                   <option value="female">女命</option>
                 </select>
               </div>
-              <DateTimeCityPicker value={newBirth} onChange={setNewBirth} />
+              <DateTimeCityPicker
+                value={newBirth}
+                onChange={(next) => {
+                  setProfileErr("");
+                  setNewBirth(next);
+                }}
+              />
+              {profileErr && (
+                <div
+                  data-testid="v5-profile-time-error"
+                  className="rounded-xl bg-[#c83e37]/10 border border-[#c83e37]/40 p-2.5 text-xs text-[#c83e37]"
+                >
+                  {profileErr}
+                </div>
+              )}
               <button
-                onClick={handleAddProfile}
+                type="button"
+                data-testid={editingProfileId ? "v5-profile-save-edit-btn" : "v5-profile-add-btn"}
+                onClick={handleSaveProfileForm}
                 className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-gold text-btnInk font-semibold text-sm"
               >
                 <Plus className="w-4 h-4" />
-                添加到本机档案
+                {editingProfileId ? "保存档案修改" : "添加到本机档案"}
               </button>
             </div>
           </div>

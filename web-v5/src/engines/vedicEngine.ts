@@ -1,3 +1,6 @@
+import type { DstPreference } from "../types";
+import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
+
 const SIGNS = [
   "Aries (白羊)", "Taurus (金牛)", "Gemini (双子)", "Cancer (巨蟹)",
   "Leo (狮子)", "Virgo (处女)", "Libra (天秤)", "Scorpio (天蝎)",
@@ -52,20 +55,18 @@ export interface VedicBirthInput {
   latitude: number;
   longitude: number;
   timezone: string;
+  dst_preference?: DstPreference;
 }
 
 export function calculateVedicChartOffline(input: VedicBirthInput) {
-  const [y, m, d] = input.solar_date.split("-").map(Number);
-  const [hh, mm] = input.time_str.split(":").map(Number);
-
-  const tzOffset = input.timezone.includes("Shanghai") || input.timezone.includes("Taipei") || input.timezone.includes("Hong_Kong") ? 8 : 0;
-  const utcHour = hh + (mm || 0) / 60 - tzOffset;
-
-  const a = Math.floor((14 - m) / 12);
-  const y2 = y + 4800 - a;
-  const m2 = m + 12 * a - 3;
-  const jdn = d + Math.floor((153 * m2 + 2) / 5) + 365 * y2 + Math.floor(y2 / 4) - Math.floor(y2 / 100) + Math.floor(y2 / 400) - 32045;
-  const jd = jdn + (utcHour - 12) / 24;
+  const resolved = requireResolvedLocalDateTimeToUtc({
+    solarDate: input.solar_date,
+    timeStr: input.time_str,
+    timeZone: input.timezone,
+    disambiguation: input.dst_preference ?? "reject",
+  });
+  const { year: y, month: m, day: d } = resolved.wallParts;
+  const jd = resolved.utcMs / 86400000 + 2440587.5;
   const days = jd - 2451545.0;
 
   // Lahiri Ayanamsa

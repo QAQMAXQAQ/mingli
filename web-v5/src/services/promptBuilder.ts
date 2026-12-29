@@ -13,6 +13,7 @@ import { loadSettings } from "../storage";
 import type {
   ChatMessage,
   ClassicCitationMode,
+  CrossSystemEvidenceCard,
   CrossSystemMode,
   LifeDomainKey,
   PromptAttachedItem,
@@ -383,22 +384,45 @@ function buildRoleAndFormatHeader(
         ? "分歧重点（先逐体系独立推演，随后重点拆解各体系分歧根源、时间尺度差异与核实条件）"
         : "独立后综合（先逐体系独立分析，再做横向对照、共同点与分歧总结）";
 
+    const cards = Array.isArray((contextJson as any)?.evidence_cards)
+      ? ((contextJson as any).evidence_cards as CrossSystemEvidenceCard[])
+      : [];
+    const structuredCards = cards.filter((card) => Boolean(card.chapter_title || card.responsibility || card.time_scale_label));
+    const chapterScopeSection =
+      structuredCards.length > 0
+        ? [
+            "",
+            "## 合参分章与职责边界",
+            ...cards.map((card, idx) => {
+              const title = card.chapter_title ? `${card.chapter_title} · ${card.system_name}` : card.system_name;
+              const ts = card.time_scale_label ? `｜时间尺度：${card.time_scale_label}` : "";
+              const resp = card.responsibility ? `｜职责：${card.responsibility}` : "";
+              const boundary = card.forbid_natal_life_domains
+                ? "｜边界：仅围绕当次事件、盘面证据、近期应期与针对性准备作答，严禁扩写无关领域或超出盘面的长周期推演"
+                : card.timing_unavailable_reason
+                ? `｜边界：${card.timing_unavailable_reason}`
+                : "｜边界：仅依本盘真实字段与有效运限推演，缺项标缺";
+              return `${idx + 1}. **分章 ${idx + 1}（${title}）**${ts}${resp}${boundary}`;
+            }),
+          ]
+        : [];
+
     const formatSteps =
       crossSystemMode === "independent_only"
         ? [
             "1. **## 一、问题速览**：简短回应所问事项，避免堆叠术语。",
-            "2. **## 二、逐体系独立分析**：按下方选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息；本模式到此结束，不输出横向对照或综合章节。",
+            "2. **## 二、逐体系独立分析**：严格按下方分章与选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息；本模式到此结束，不输出横向对照或综合章节。",
           ]
         : [
             "1. **## 一、问题速览**：简短回应所问事项，避免堆叠术语。",
-            "2. **## 二、逐体系独立分析**：按下方选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息。",
+            "2. **## 二、逐体系独立分析**：严格按下方分章与选中顺序为每个体系单独分章（章间用 `---` 分隔），依次列出：盘面依据、专业解释、所问事项、对应本体系古籍、独立结论、缺失信息。",
             crossSystemMode === "focused_cross"
               ? "3. **## 三、专项横向对照表**：仅围绕用户所问专题，每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 专题观点 | 盘面依据 | 适用条件`）。"
               : "3. **## 三、横向对照表**：每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 核心观点 | 盘面依据 | 适用条件`）。",
             crossSystemMode === "divergence_focus"
-              ? "4. **## 四、分歧重点与共同点**：优先深挖各体系分歧来源、时间尺度差异与可核验条件，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。"
-              : "4. **## 四、共同点与分歧**：分别说明来源、时间尺度与分歧原因，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
-            "5. **## 五、时间阶段、现实条件与末尾摘要**：仅在资料充分时展开时间线，最后给出可核实的现实条件与简短摘要。",
+              ? "4. **## 四、分歧重点与共同点**：优先深挖各体系分歧来源、时间尺度差异与可核验条件，严禁强行捏造统一结论，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。"
+              : "4. **## 四、共同点与分歧**：分别说明共识与分歧的盘面来源、时间尺度与前提差异，严禁强行捏造统一结论，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
+            "5. **## 五、时间阶段、现实条件与末尾摘要**：仅在各体系自身资料充分时列出对应时间线，最后给出可核实的现实条件与简短摘要。",
           ];
 
     return [
@@ -409,10 +433,12 @@ function buildRoleAndFormatHeader(
       `- 合参模式：${modeLabel}。`,
       "- 严格以提供的固定多盘数据为准，严禁重排、不得篡改盘面、不编造未给出的古籍原句；全程仅用简体中文直接输出正式结论，不要夹杂英文或内部思考过程。",
       "- 必须先逐体系独立分析并各自匹配本体系古籍，每个体系只出现一次独立结论；不同体系的时间尺度与推演口径必须严格区分，不得强行混同。",
-      "- 盘面未提供的数据或细节资料必须明确标缺，严禁补造数据或跨体系借用古籍引文。",
-      "- 论断须由各盘特征与古籍理法自然推导出结论，给出明确的时间范围、吉凶属性与影响程度。",
+      "- 严禁跨体系补数据：任一体系盘面中未提供的字段、生辰或时间区间必须在该体系分章内明确标缺，不得借用其他体系的盘面数据或古籍引文。",
+      "- 短期事件或单次问卜分章仅围绕当次事件、真实盘面证据、近期应期与针对性准备作答，严禁擅自扩写无关领域或超出盘面依据的长周期推演。",
+      "- 论断须由各盘特征与古籍理法自然推导出结论，给出明确的时间范围、吉凶属性与影响程度，严禁强行捏造统一确定结论。",
       mobileMarkdownRule,
       getStyleLine(tone),
+      ...chapterScopeSection,
       "",
       "## 输出格式（先独立分析，再横向对照）",
       ...formatSteps,
@@ -488,6 +514,11 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     lines.push(`│ ├性别：${genderLabel}命`);
     lines.push(`│ ├地理经度：${tst.longitude ?? 120}°（偏移 ${tst.total_offset_minutes ?? 0} 分钟）`);
     lines.push(`│ ├钟表时间：${tst.clock_datetime || "-"}`);
+    if (tst.timezone) {
+      lines.push(
+        `│ ├时区与夏令时：${tst.timezone}（${tst.tz_offset_label || "-"}${tst.is_dst ? " · 夏令时" : " · 标准时"} · UTC ${tst.utc_iso || "-"}）`
+      );
+    }
     lines.push(`│ ├真太阳时：${tst.true_solar_date || ""} ${tst.true_solar_time || ""}`);
 
     if (bz) {
@@ -640,9 +671,25 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
 
   if (skillId === "cross-system" && Array.isArray(c?.evidence_cards)) {
     lines.push(`├跨术数多盘合参数据（锁定流日：${c.target_date || "-"}）`);
+    if (c.smart_cross_plan?.title) {
+      lines.push(`│ └合参方案：${c.smart_cross_plan.title}`);
+    }
     lines.push("");
-    c.evidence_cards.forEach((card: any, idx: number) => {
-      lines.push(`【分盘 ${idx + 1}：${card.system_name}】`);
+    c.evidence_cards.forEach((card: CrossSystemEvidenceCard, idx: number) => {
+      const heading = card.chapter_title
+        ? `【分章 ${idx + 1}：${card.chapter_title} · ${card.system_name}】`
+        : `【分盘 ${idx + 1}：${card.system_name}】`;
+      lines.push(heading);
+      if (card.responsibility) lines.push(`├分章职责：${card.responsibility}`);
+      if (card.time_scale_label) lines.push(`├时间尺度：${card.time_scale_label}`);
+      if (Array.isArray(card.required_inputs) && card.required_inputs.length > 0) {
+        lines.push(`├所需输入：${card.required_inputs.join("、")}`);
+      }
+      if (card.forbid_natal_life_domains) {
+        lines.push("├分章边界：仅依本盘证据与近期应期作答，严禁扩写无关领域或跨体系补数据");
+      } else if (card.timing_unavailable_reason) {
+        lines.push(`├运限边界：${card.timing_unavailable_reason}`);
+      }
       lines.push(card.summary_zh || "");
       lines.push("");
     });
@@ -955,11 +1002,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
 
   const evidenceCards =
     opts.skillId === "cross-system" && Array.isArray((opts.contextJson as any)?.evidence_cards)
-      ? ((opts.contextJson as any).evidence_cards as Array<{
-          system_id: string;
-          system_name: string;
-          summary_zh: string;
-        }>)
+      ? ((opts.contextJson as any).evidence_cards as CrossSystemEvidenceCard[])
       : null;
 
   if (evidenceCards && evidenceCards.length > 0) {
@@ -1042,13 +1085,16 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         if (sanitizedList.length > 0) subParts.push(sanitizedList.join("\n"));
       }
 
+      const cardTitle = card.chapter_title
+        ? `${card.chapter_title} · ${card.system_name}`
+        : card.system_name;
       const block =
         subParts.length > 0
-          ? `### 【${card.system_name}】专属参考古籍与整理释义（仅限本体系使用，原文与整理释义已分层）\n${subParts.join("\n")}`
-          : `### 【${card.system_name}】专属参考古籍\n（当前盘面与所问主题暂未检索到直接匹配的本体系古籍原文，严禁编造或借用其他体系引文）`;
+          ? `### 【${cardTitle}】专属参考古籍与整理释义（仅限本体系使用，原文与整理释义已分层）\n${subParts.join("\n")}`
+          : `### 【${cardTitle}】专属参考古籍\n（当前盘面与所问主题暂未检索到直接匹配的本体系古籍原文，严禁编造或借用其他体系引文）`;
       const ruleNoteBlock =
         res.projectRules.length > 0
-          ? `\n#### 【${card.system_name}】项目整理规则说明（非古籍原典，严禁当作古籍引文引用）\n${res.projectRules
+          ? `\n#### 【${cardTitle}】项目整理规则说明（非古籍原典，严禁当作古籍引文引用）\n${res.projectRules
               .map(
                 (r, i) =>
                   `${i + 1}. [${r.source_label}] ${r.title}${r.matched_reason ? `\n   命中依据：${r.matched_reason}` : ""}\n   ${r.rule_points.join("；")}\n   （${r.disclaimer}）`
@@ -1281,14 +1327,21 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   let crossSystemSegments: CrossSystemPromptSegment[] | undefined;
   if (evidenceCards && evidenceCards.length > 0) {
     crossSystemSegments = evidenceCards.map((card) => {
+      const forbidNatal = Boolean(card.forbid_natal_life_domains);
       const subEnhArgs = {
         skillId: card.system_id,
         question: opts.question,
         contextJson: { summary_zh: card.summary_zh || "" },
         selectedDirections: opts.perSystemDirections?.[card.system_id] ?? opts.selectedDirections,
-        selectedDomains: opts.selectedDomains,
-        includeFiveYearTrend: opts.includeFiveYearTrend,
-        includeCoreAdvice: opts.includeCoreAdvice,
+        selectedDomains: forbidNatal ? undefined : opts.selectedDomains,
+        includeFiveYearTrend: forbidNatal
+          ? false
+          : opts.includeFiveYearTrend !== undefined
+          ? opts.includeFiveYearTrend
+          : card.time_scale === "long_multi_year" && card.allow_five_year_trend
+          ? true
+          : undefined,
+        includeCoreAdvice: forbidNatal ? false : opts.includeCoreAdvice,
         anchorYear,
       };
       const subFormatExtras = buildStructuredOutputFormatExtras(subEnhArgs);
@@ -1302,13 +1355,19 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
       );
       const subEnhancement = buildStructuredEnhancementBlock(subEnhArgs);
       const subRef = perCardRefMap.get(card.system_id) || "";
+      const roleLines = [
+        card.chapter_title ? `【本分章主题】${card.chapter_title}` : "",
+        card.responsibility ? `【本分章职责】${card.responsibility}` : "",
+        card.time_scale_label ? `【时间尺度】${card.time_scale_label}` : "",
+      ].filter(Boolean);
       const subPrompt = formatByLocale(
         [
-          `你是一位资深中文命理与术数分析师，现在请你仅基于以下【${card.system_name}】固定盘面数据独立分析，严禁混入其他体系。`,
+          `你是一位资深中文命理与术数分析师，现在请你仅基于以下【${card.system_name}】固定盘面数据独立分析，严禁混入其他体系或跨体系补数据。`,
           "",
           `${subHeader}\n\n${subEnhancement}${langInstruction}`,
           "",
           "---",
+          ...roleLines,
           `所问事项：${opts.question || "请做全面专业解析"}`,
           transitBlock,
           "",
@@ -1319,17 +1378,23 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
           .join("\n"),
         locale
       );
-      return { id: card.system_id, label: `仅复制${card.system_name}`, prompt: subPrompt };
+      return {
+        id: card.system_id,
+        label: card.chapter_title
+          ? `仅复制：${card.chapter_title}（${card.system_name}）`
+          : `仅复制${card.system_name}`,
+        prompt: subPrompt,
+      };
     });
 
     if (crossMode !== "independent_only") {
       const synthesisPrompt = formatByLocale(
         [
-          "请基于我上方已分别完成的各体系独立结论，执行【横向对照与分歧综合任务】（严禁重排原盘或补造未提供数据）：",
+          "请基于我上方已分别完成的各体系独立结论，执行【横向对照与分歧综合任务】（严禁重排原盘、严禁跨体系补数据、严禁强行捏造统一结论）：",
           `所问事项：${opts.question || "请做全面专业解析"}`,
           "1. **## 一、横向对照表**：每行一个体系，Markdown 表格严格不超过 4 列（`体系 | 核心观点 | 盘面依据 | 适用条件`）。",
-          "2. **## 二、共同点与分歧**：分别说明来源、时间尺度与分歧原因，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
-          "3. **## 三、时间阶段、现实条件与末尾摘要**：仅在资料充分时展开时间线，给出可核实的现实条件与简短摘要。",
+          "2. **## 二、共同点与分歧**：分别说明共识与分歧的盘面来源、时间尺度与前提差异，允许无法裁决；明确多个体系观点相似不代表事件发生概率更高。",
+          "3. **## 三、时间阶段、现实条件与末尾摘要**：仅在各体系自身资料充分时展开时间线，给出可核实的现实条件与简短摘要。",
         ].join("\n"),
         locale
       );

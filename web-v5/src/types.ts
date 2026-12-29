@@ -149,6 +149,87 @@ export type CrossSystemMode =
   | "independent_only"
   | "focused_cross"
   | "divergence_focus";
+
+/** V5-S5: 智能合参各体系职责与时间尺度定义（可选增强，绝不强迫合参） */
+export type CrossSystemSlotRoleId =
+  | "long_term_career"
+  | "immediate_interview_event"
+  | "long_term_personal"
+  | "long_term_blueprint"
+  | "immediate_action"
+  | "relationship_core"
+  | "relationship_immediate"
+  | "date_selection"
+  | "timing_strategy"
+  | "environment_space"
+  | "custom_manual";
+
+export type CrossSystemTimeScale =
+  | "long_multi_year"
+  | "static_blueprint"
+  | "short_event"
+  | "pair_static"
+  | "date_window"
+  | "space_annual";
+
+export interface CrossSystemSlotSpec {
+  slotId: string;
+  roleId: CrossSystemSlotRoleId;
+  chapterTitle: string;
+  responsibility: string;
+  timeScale: CrossSystemTimeScale;
+  timeScaleLabel: string;
+  skillId: string;
+  skillName: string;
+  requiredInputs: string[];
+  scopeAndLimits: string;
+  materialStatus: "ready" | "needs_input" | "partial_fallback";
+  replacementSkillIds: string[];
+  /** 为 true 时该分章禁止注入通用人生六领域与多年大运走势 */
+  forbidNatalLifeDomains: boolean;
+}
+
+export type SmartCrossScenarioType =
+  | "job_change_dual_horizon"
+  | "long_personal_cross"
+  | "short_event_cross"
+  | "relationship_cross"
+  | "date_strategy_cross"
+  | "environment_date_cross"
+  | "exclusive_multi_skill";
+
+export interface SmartCrossSystemPlan {
+  id: string;
+  scenarioType: SmartCrossScenarioType;
+  title: string;
+  summary: string;
+  slots: CrossSystemSlotSpec[];
+  defaultCrossMode: CrossSystemMode;
+  honestNotices: string[];
+  missingMaterials: string[];
+  excludedSkillIds: string[];
+  effectiveMaterials?: UserMaterialChecklist;
+  exclusiveMode: boolean;
+  confirmedQuestion: string;
+  originalQuestion: string;
+}
+
+export interface CrossSystemEvidenceCard {
+  system_id: string;
+  system_name: string;
+  summary_zh: string;
+  /** V5-S5 可选结构化分章元信息（旧版合参记录缺失时无缝向后兼容） */
+  chapter_title?: string;
+  responsibility?: string;
+  time_scale?: CrossSystemTimeScale;
+  time_scale_label?: string;
+  required_inputs?: string[];
+  forbid_natal_life_domains?: boolean;
+  allow_life_domains?: boolean;
+  allow_five_year_trend?: boolean;
+  timing_term?: string;
+  timing_unavailable_reason?: string;
+}
 export type AnalysisScope = "natal_only" | "single_day" | "next_7_days";
 export type PromptStance = "positive" | "objective" | "critique_only";
 export type PromptExpression =
@@ -244,6 +325,8 @@ export interface SkillCategoryGroup {
   skills: SkillMeta[];
 }
 
+export type DstPreference = "earlier" | "later";
+
 export interface BirthProfile {
   id: string;
   name: string;
@@ -254,6 +337,7 @@ export interface BirthProfile {
   latitude: number;
   longitude: number;
   timezone: string;
+  dst_preference?: DstPreference;
   use_true_solar_time?: boolean;
 }
 
@@ -295,9 +379,9 @@ export interface KanxiangFeature {
   detail: string;
 }
 
-/** V5 S4: 贯通 S2 确认问题与 S3 术数选择来源的只读溯源上下文 */
+/** V5 S4 & S5: 贯通 S2 确认问题、S3 术数选择与 S5 智能合参来源的只读溯源上下文 */
 export interface ReportGuideContext {
-  source: "s3_primary" | "s3_alternative" | "manual_explore" | "pro_direct";
+  source: "s3_primary" | "s3_alternative" | "s5_smart_cross" | "manual_explore" | "pro_direct";
   originalQuestion: string;
   confirmedQuestion: string;
   track?: ClarifyTrackType;
@@ -310,6 +394,18 @@ export interface ReportGuideContext {
   negatedTopics?: string[];
   excludedSkillIds?: string[];
   confirmedAt?: string;
+  smartCrossPlanSummary?: {
+    scenarioType: SmartCrossScenarioType;
+    title: string;
+    defaultCrossMode: CrossSystemMode;
+    roles: Array<{
+      skillId: string;
+      skillName: string;
+      chapterTitle: string;
+      responsibility: string;
+      timeScaleLabel: string;
+    }>;
+  };
 }
 
 /** V5 S4: 持久化的提示词工作区状态，确保刷新、返回与档案重开完整恢复编辑稿与选项 */

@@ -43,28 +43,101 @@ export interface AuspiciousDayItem {
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
+export const ZERI_MAX_SCAN_DAYS = 60;
+
+export function parseStrictCalendarDate(raw?: string): { year: number; month: number; day: number; utcMs: number } | null {
+  if (typeof raw !== "string") return null;
+  const m = raw.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (dt.getUTCFullYear() !== year || dt.getUTCMonth() + 1 !== month || dt.getUTCDate() !== day) {
+    return null;
+  }
+  return { year, month, day, utcMs: dt.getTime() };
+}
+
 export function calculateZeriOffline(params: {
   question: string;
   event_type?: string;
   start_date?: string; // YYYY-MM-DD
+  end_date?: string; // YYYY-MM-DD（含首尾，杜绝静默截断）
   days?: number;
+  strict?: boolean;
 }): EngineResult {
-  const eventType = params.event_type || "开市";
+  const rawEvent = (params.event_type || "").trim();
+  if (params.strict && !rawEvent) {
+    throw new Error("传统择日必填真实择吉事项，严禁默认套用「签约」或「开市」。");
+  }
+  const eventType = rawEvent || "开市";
   const keywords = EVENT_KEYWORDS[eventType] || [eventType];
-  const scanDays = Math.min(60, Math.max(14, params.days || 30));
 
-  const baseDate = params.start_date
-    ? new Date(`${params.start_date}T12:00:00`)
-    : new Date();
-  if (Number.isNaN(baseDate.getTime())) baseDate.setTime(Date.now());
+  let startParsed = params.start_date ? parseStrictCalendarDate(params.start_date) : null;
+  if (params.strict && !startParsed) {
+    throw new Error("传统择日必填合法起始日期（YYYY-MM-DD），严禁默认套用「今天起 30 天」。");
+  }
+  if (params.start_date !== undefined && !startParsed) {
+    throw new Error(`传统择日起始日期无效：${params.start_date}，请填写合法公历日期（YYYY-MM-DD）。`);
+  }
+
+  let scanDays: number;
+  if (params.end_date !== undefined) {
+    if (!startParsed) {
+      throw new Error("指定结束日期时必须同时提供合法起始日期（YYYY-MM-DD）。");
+    }
+    const endParsed = parseStrictCalendarDate(params.end_date);
+    if (!endParsed) {
+      throw new Error(`传统择日结束日期无效：${params.end_date}，请填写合法公历日期（YYYY-MM-DD）。`);
+    }
+    const diffDays = Math.round((endParsed.utcMs - startParsed.utcMs) / 86400000) + 1;
+    if (diffDays < 1) {
+      throw new Error(`择日结束日期（${params.end_date}）早于起始日期（${params.start_date}），请核对起止区间。`);
+    }
+    if (diffDays > ZERI_MAX_SCAN_DAYS) {
+      throw new Error(
+        `择日起止区间共 ${diffDays} 天，超过单次离线扫描上限（${ZERI_MAX_SCAN_DAYS} 天）；系统严禁静默截断日期区间，请缩小起止范围后重试。`
+      );
+    }
+    scanDays = diffDays;
+  } else if (params.days !== undefined) {
+    if (!Number.isInteger(params.days) || params.days < 1) {
+      throw new Error(`择日扫描天数必须为正整数，收到非法值：${String(params.days)}。`);
+    }
+    if (params.days > ZERI_MAX_SCAN_DAYS) {
+      throw new Error(
+        `择日扫描天数（${params.days} 天）超过单次离线扫描上限（${ZERI_MAX_SCAN_DAYS} 天）；系统严禁静默截断，请缩小范围。`
+      );
+    }
+    scanDays = params.days;
+  } else {
+    if (params.strict) {
+      throw new Error("传统择日必填结束日期（或明确扫描天数），严禁默认套用 30 天。");
+    }
+    scanDays = 30;
+  }
+
+  if (!startParsed) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    startParsed = { year: y, month: m, day: d, utcMs: Date.UTC(y, m - 1, d) };
+  }
+
+  const baseDate = new Date(Date.UTC(startParsed.year, startParsed.month - 1, startParsed.day, 12, 0, 0));
 
   const candidates: AuspiciousDayItem[] = [];
 
   for (let i = 0; i < scanDays; i += 1) {
     const dt = new Date(baseDate.getTime() + i * 86400000);
-    const y = dt.getFullYear();
-    const m = dt.getMonth() + 1;
-    const d = dt.getDate();
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth() + 1;
+    const d = dt.getUTCDate();
     const dateStr = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
     const solar = Solar.fromYmd(y, m, d);
@@ -101,7 +174,7 @@ export function calculateZeriOffline(params: {
 
     candidates.push({
       date: dateStr,
-      weekday: WEEKDAYS[dt.getDay()],
+      weekday: WEEKDAYS[dt.getUTCDay()],
       lunar: lunarLabel,
       gan_zhi: ganZhi,
       zhixing: `${zhixing}日`,
@@ -129,12 +202,15 @@ export function calculateZeriOffline(params: {
     question: params.question,
     event_type: eventType,
     date_range: `${startStr} 至 ${endStr}（共扫描 ${scanDays} 天）`,
+    ...(params.end_date !== undefined || params.strict
+      ? { start_date: startStr, end_date: endStr, scan_days: scanDays }
+      : {}),
     top_days: topDays,
   };
 
   const offlineMarkdown = [
     `### 传统择日 · 【${eventType}】精选吉日榜`,
-    `- **扫描区间**：${startStr} 至 ${endStr}（未来 ${scanDays} 天）`,
+    `- **扫描区间**：${startStr} 至 ${endStr}（共扫描 ${scanDays} 天）`,
     `- **评定依据**：建除十二神 + 十二黄黑道值神 + 二十八宿吉凶 + 通书宜忌冲煞`,
     "",
     "| 推荐日期 | 农历 / 干支 | 建除 / 黄道 | 二十八宿 | 冲煞提醒 | 评分 |",
@@ -144,7 +220,7 @@ export function calculateZeriOffline(params: {
         `| **${item.date}** (${item.weekday}) | ${item.lunar} · ${item.gan_zhi.split(" ").pop()} | ${item.zhixing} · ${item.tianshen}(${item.tianshen_type}) | ${item.xiu}(${item.xiu_luck}) | ${item.chong_sha} | **${item.score}** (${item.grade}) |`
     ),
     "",
-    "> 提示：选定吉日时请避开与本人及核心当事人属相相冲之日；可点击「AI 深度解读」结合本人八字进一步精选吉时。",
+    "> 提示：选定吉日时请避开与本人及核心当事人属相相冲之日；可点击「AI 深度解读」结合所办事项进一步精选吉时。",
   ].join("\n");
 
   return { contextJson, offlineMarkdown };

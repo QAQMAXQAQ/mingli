@@ -1,3 +1,6 @@
+import type { DstPreference } from "../types";
+import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
+
 const MANSIONS_28 = [
   "角木蛟", "亢金龙", "氐土貉", "房日兔", "心月狐", "尾火虎", "箕水豹",
   "斗木獬", "牛金牛", "女土蝠", "虚日鼠", "危月燕", "室火猪", "壁水貐",
@@ -16,15 +19,17 @@ export function calculateQizhengOffline(input: {
   solar_date: string;
   time_str: string;
   longitude: number;
+  timezone?: string;
+  dst_preference?: DstPreference;
 }) {
-  const [y, m, d] = input.solar_date.split("-").map(Number);
-  const [hh, mm] = input.time_str.split(":").map(Number);
-  const utcH = (hh || 0) + (mm || 0) / 60 - 8;
-  const a = Math.floor((14 - m) / 12);
-  const y2 = y + 4800 - a;
-  const m2 = m + 12 * a - 3;
-  const jdn = d + Math.floor((153 * m2 + 2) / 5) + 365 * y2 + Math.floor(y2 / 4) - Math.floor(y2 / 100) + Math.floor(y2 / 400) - 32045;
-  const days = jdn + (utcH - 12) / 24 - 2451545.0;
+  const effectiveTz = input.timezone !== undefined ? input.timezone : "Asia/Shanghai";
+  const resolved = requireResolvedLocalDateTimeToUtc({
+    solarDate: input.solar_date,
+    timeStr: input.time_str || "12:00",
+    timeZone: effectiveTz,
+    disambiguation: input.dst_preference ?? "reject",
+  });
+  const days = resolved.utcMs / 86400000 + 2440587.5 - 2451545.0;
 
   const mingLon = mod360(280.46061837 + 360.98564736629 * days + input.longitude);
   const mingBranchIdx = Math.floor(mingLon / 30) % 12;

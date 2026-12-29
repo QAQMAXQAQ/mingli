@@ -166,14 +166,13 @@ export function extractMaterialSignals(rawText: string): UserMaterialChecklist {
     materials.hasCandidateDates = "yes";
   }
 
-  // 5. 房屋坐向与元运
+  // 5. 房屋坐向与元运（兼容「坐南朝北八运落成」与「八运落成坐南朝北」两种语序）
+  const envFacingRe =
+    /(?:坐北朝南|坐南朝北|坐东朝西|坐西朝东|坐东南朝西北|坐西北朝东南|坐东北朝西南|坐西南朝东北|[子丑寅卯辰巳午未申酉戌亥乾坤艮巽甲乙丙丁庚辛壬癸]山[子丑寅卯辰巳午未申酉戌亥乾坤艮巽甲乙丙丁庚辛壬癸]向|坐[子丑寅卯辰巳午未申酉戌亥乾坤艮巽甲乙丙丁庚辛壬癸]向[子丑寅卯辰巳午未申酉戌亥乾坤艮巽甲乙丙丁庚辛壬癸])/;
+  const envPeriodRe = /(?:[一二三四五六七八九1-9]运|(?:18|19|20)\d{2}\s*年.{0,6}(?:落成|建成|完工|竣工|大修))/;
   if (/(?:没测|还没测|不知道|缺|不清楚).{0,10}(?:房屋)?(?:坐向|朝向|元运|落成)/.test(q)) {
     materials.hasHouseFacingAndPeriod = "no";
-  } else if (
-    /(?:坐北朝南|坐南朝北|坐东朝西|坐西朝东|[子丑寅卯辰巳午未申酉戌亥乾坤艮巽甲乙丙丁庚辛壬癸]山.{0,2}向).{0,18}(?:[一二三四五六七八九1-9]运|落成)/.test(
-      q
-    )
-  ) {
+  } else if (envFacingRe.test(q) && envPeriodRe.test(q)) {
     materials.hasHouseFacingAndPeriod = "yes";
   }
 

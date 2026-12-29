@@ -90,14 +90,83 @@ function getPolarityForStar(star: number, yuanLong: "地" | "天" | "人", fallb
   return match ? match.polarity : fallbackPolarity;
 }
 
+// 三元九运公历起止年份对照（标准 20 年一运）
+export const XUANKONG_PERIOD_YEAR_RANGES: Record<number, { start: number; end: number; label: string }> = {
+  1: { start: 1864, end: 1883, label: "上元一运（1864–1883）" },
+  2: { start: 1884, end: 1903, label: "上元二运（1884–1903）" },
+  3: { start: 1904, end: 1923, label: "上元三运（1904–1923）" },
+  4: { start: 1924, end: 1943, label: "中元四运（1924–1943）" },
+  5: { start: 1944, end: 1963, label: "中元五运（1944–1963）" },
+  6: { start: 1964, end: 1983, label: "中元六运（1964–1983）" },
+  7: { start: 1984, end: 2003, label: "下元七运（1984–2003）" },
+  8: { start: 2004, end: 2023, label: "下元八运（2004–2023）" },
+  9: { start: 2024, end: 2043, label: "下元九运（2024–2043）" },
+};
+
+export function getXuankongPeriodForBuildYear(buildYear: number): number | null {
+  if (!Number.isInteger(buildYear)) return null;
+  for (let p = 1; p <= 9; p += 1) {
+    const r = XUANKONG_PERIOD_YEAR_RANGES[p];
+    if (buildYear >= r.start && buildYear <= r.end) return p;
+  }
+  return null;
+}
+
+// 二十四山标准罗盘方位角中心（0°=正北子，顺时针每山 15°）
+export const COMPASS_MOUNTAIN_ORDER: ReadonlyArray<string> = [
+  "子", "癸", "丑", "艮", "寅", "甲", "卯", "乙",
+  "辰", "巽", "巳", "丙", "午", "丁", "未", "坤",
+  "申", "庚", "酉", "辛", "戌", "乾", "亥", "壬",
+];
+
+export function mountainFromCompassDegree(deg: number): string | null {
+  if (!Number.isFinite(deg) || deg < 0 || deg >= 360) return null;
+  const shifted = (deg + 7.5) % 360;
+  const idx = Math.floor(shifted / 15) % 24;
+  return COMPASS_MOUNTAIN_ORDER[idx] ?? null;
+}
+
+export function getPalaceDirectionForMountain(mountainName: string): string {
+  const m = TWENTY_FOUR_MOUNTAINS.find((x) => x.name === mountainName);
+  return m ? PALACE_INFO[m.palace]?.direction || "" : "";
+}
+
 export function calculateXuankongOffline(params: {
   question: string;
-  period?: number; // 1..9, 默认 9（下元九运 2024-2043）
-  facing_mountain?: string; // 向首二十四山之一，如 "午"（坐子向午）
+  period?: number; // 1..9，严禁静默乱改非法值；strict 模式下必填
+  facing_mountain?: string; // 向首二十四山之一；strict 模式下必填
   year?: number;
+  strict?: boolean;
 }): EngineResult {
-  const period = Math.min(9, Math.max(1, params.period || 9));
-  const year = params.year || new Date().getFullYear();
+  if (params.strict) {
+    if (params.period === undefined || params.period === null) {
+      throw new Error("玄空飞星必填建筑落成元运（1–9 运），严禁默认套用九运。");
+    }
+    if (!params.facing_mountain || !params.facing_mountain.trim()) {
+      throw new Error("玄空飞星必填实测二十四山坐向，严禁默认套用午向（坐子向午）。");
+    }
+  }
+  if (
+    params.period !== undefined &&
+    (!Number.isInteger(params.period) || params.period < 1 || params.period > 9)
+  ) {
+    throw new Error(`玄空元运必须为 1–9 的整数，收到非法值：${String(params.period)}。`);
+  }
+  if (
+    params.facing_mountain !== undefined &&
+    !TWENTY_FOUR_MOUNTAINS.some((m) => m.name === params.facing_mountain)
+  ) {
+    throw new Error(`未知的二十四山向首「${params.facing_mountain}」，请核对实测坐向。`);
+  }
+  if (
+    params.year !== undefined &&
+    (!Number.isInteger(params.year) || params.year < 1864 || params.year > 2100)
+  ) {
+    throw new Error(`流年年份必须为 1864–2100 的整数，收到非法值：${String(params.year)}。`);
+  }
+
+  const period = params.period ?? 9;
+  const year = params.year ?? new Date().getFullYear();
   const facing =
     TWENTY_FOUR_MOUNTAINS.find((m) => m.name === params.facing_mountain) ||
     TWENTY_FOUR_MOUNTAINS.find((m) => m.name === "午")!;

@@ -1,8 +1,10 @@
 import { getSkillPromptSpec } from "../registry/promptSpecs";
+import { loadSettings } from "../storage";
 import type {
   CrossSystemMode,
   ReportGuideContext,
 } from "../types";
+import { formatByLocale } from "../utils/i18nScript";
 import type {
   ClassicEntry,
   FullBookExcerpt,
@@ -306,13 +308,43 @@ export function evaluateNineStepPrompt(input: EvaluateNineStepInput): NineStepAu
   if (skillId === "cross-system") {
     const hasPerSystemChapter = /逐体系独立分析|逐體系獨立分析/.test(fullStandalonePrompt);
     const hasHorizontalTable = /横向对照表|橫向對照表/.test(fullStandalonePrompt);
+    const hasConsensusSection = /共同点与分歧|分歧重点与共同点|共同點與分歧|分歧重點與共同點/.test(
+      fullStandalonePrompt
+    );
+    const hasAntiCrossFill = /严禁跨体系补数据|嚴禁跨體系補數據|禁止串用|跨体系借用|跨體系借用/.test(
+      fullStandalonePrompt
+    );
     if (!hasPerSystemChapter) {
       crossSystemIsolated = false;
       leakageIssues.push("合参提示词缺少「逐体系独立分析」分章要求");
     }
-    if (crossSystemMode === "independent_only" && hasHorizontalTable) {
+    if (!hasAntiCrossFill) {
       crossSystemIsolated = false;
-      leakageIssues.push("完全独立合参模式意外输出横向对照表");
+      leakageIssues.push("合参提示词缺少「禁止跨体系补数据/串用」隔离要求");
+    }
+    if (crossSystemMode === "independent_only" && (hasHorizontalTable || hasConsensusSection)) {
+      crossSystemIsolated = false;
+      leakageIssues.push("完全独立合参模式意外输出横向对照表或共识分歧章节");
+    }
+    const cards = Array.isArray((contextJson as any)?.evidence_cards)
+      ? ((contextJson as any).evidence_cards as Array<{ system_name?: string; chapter_title?: string }>)
+      : [];
+    const locale = loadSettings().language || "zh-CN";
+    for (const card of cards) {
+      if (card.system_name) {
+        const expectedName = formatByLocale(card.system_name, locale);
+        if (!fullStandalonePrompt.includes(card.system_name) && !fullStandalonePrompt.includes(expectedName)) {
+          crossSystemIsolated = false;
+          leakageIssues.push(`合参提示词遗漏分体系「${card.system_name}」`);
+        }
+      }
+      if (card.chapter_title) {
+        const expectedTitle = formatByLocale(card.chapter_title, locale);
+        if (!fullStandalonePrompt.includes(card.chapter_title) && !fullStandalonePrompt.includes(expectedTitle)) {
+          crossSystemIsolated = false;
+          leakageIssues.push(`合参提示词遗漏分章标题「${card.chapter_title}」`);
+        }
+      }
     }
   }
 

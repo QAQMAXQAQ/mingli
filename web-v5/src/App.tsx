@@ -64,6 +64,7 @@ import type {
   ReportGuideContext,
   ReportSession,
   SkillMeta,
+  SmartCrossSystemPlan,
   UserMaterialChecklist,
 } from "./types";
 import { initAndroidBackButton, useBackHandler } from "./utils/backHandler";
@@ -183,6 +184,7 @@ export function App() {
   const [favoriteSkills, setFavoriteSkills] = useState<string[]>(() => loadFavoriteSkills());
   const [skillLaunchQuestion, setSkillLaunchQuestion] = useState<string>("");
   const [skillGuideContext, setSkillGuideContext] = useState<ReportGuideContext | undefined>(undefined);
+  const [smartCrossPlan, setSmartCrossPlan] = useState<SmartCrossSystemPlan | null>(null);
   const [showClarifier, setShowClarifier] = useState(false);
   const [clarifyStep, setClarifyStep] = useState(0);
   const [showRecommendation, setShowRecommendation] = useState(false);
@@ -216,6 +218,13 @@ export function App() {
       }
     }
   }, [history]);
+
+  // Preload ReportChatScreen chunk as soon as user enters any cast/chart/cross workbench so going offline before casting never fails lazy chunk load
+  useEffect(() => {
+    if (showCrossSystem || selectedSkill) {
+      void import("./screens/ReportChatScreen");
+    }
+  }, [showCrossSystem, selectedSkill]);
 
   const buildRouteSnapshot = (overrides: Partial<AppRouteSnapshot> = {}): AppRouteSnapshot => ({
     appMode,
@@ -673,11 +682,19 @@ export function App() {
     if (showCrossSystem) {
       return (
         <CrossSystemScreen
+          key={smartCrossPlan ? `smart:${smartCrossPlan.id}` : "manual"}
           profile={activeProfile}
+          profiles={profiles}
           defaultTone={settings.defaultTone}
-          initialQuestion={appMode === "guide" ? effectiveDraftQuestion : ""}
+          initialQuestion={
+            smartCrossPlan?.confirmedQuestion ||
+            (appMode === "guide" ? effectiveDraftQuestion : "")
+          }
+          initialSmartPlan={smartCrossPlan}
           guideContext={
-            appMode === "guide" && (draft.clarified || effectiveDraftQuestion)
+            smartCrossPlan && skillGuideContext?.source === "s5_smart_cross"
+              ? skillGuideContext
+              : appMode === "guide" && (draft.clarified || effectiveDraftQuestion)
               ? {
                   source: "manual_explore",
                   originalQuestion: draft.clarified?.originalQuestion || draft.text || effectiveDraftQuestion,
@@ -690,6 +707,19 @@ export function App() {
                 }
               : undefined
           }
+          onFallbackSingleSkill={(skillId, carriedQ) => {
+            const found = SKILL_CATALOG.find((s) => s.id === skillId);
+            if (!found) return;
+            setSmartCrossPlan(null);
+            commitRoute(
+              buildRouteSnapshot({
+                showCrossSystem: false,
+                selectedSkillId: found.id,
+                skillLaunchQuestion: carriedQ || effectiveDraftQuestion,
+              })
+            );
+          }}
+          onOpenProfilesModal={() => openSettings("profiles")}
           onBack={closeCrossSystem}
           onComplete={(sess) => {
             handleReportReady(sess);
@@ -803,6 +833,15 @@ export function App() {
           materialOverrides={draft.materialOverrides}
           onUpdateMaterials={handleUpdateMaterialOverrides}
           onSelectSkill={(skill, confirmedQ, guideCtx) => openSkill(skill, confirmedQ, guideCtx)}
+          onSelectSmartCrossSystem={(plan, guideCtx) => {
+            setSmartCrossPlan(plan);
+            setSkillGuideContext(guideCtx);
+            commitRoute(buildRouteSnapshot({ showCrossSystem: true }));
+          }}
+          onOpenManualCrossSystem={() => {
+            setSmartCrossPlan(null);
+            commitRoute(buildRouteSnapshot({ showCrossSystem: true }));
+          }}
           onOpenClassics={() => commitRoute(buildRouteSnapshot({ showClassicsLibrary: true }))}
           onManualExplore={() =>
             commitRoute(
@@ -1011,7 +1050,10 @@ export function App() {
                   onToggleFavorite={handleToggleFavorite}
                   onSelectSkill={(skill) => openSkill(skill, effectiveDraftQuestion)}
                   onOpenClassics={() => commitRoute(buildRouteSnapshot({ showClassicsLibrary: true }))}
-                  onOpenCrossSystem={() => commitRoute(buildRouteSnapshot({ showCrossSystem: true }))}
+                  onOpenCrossSystem={() => {
+                    setSmartCrossPlan(null);
+                    commitRoute(buildRouteSnapshot({ showCrossSystem: true }));
+                  }}
                   onEditDraftOnHome={() => switchGuideTab("home")}
                   onStartClarify={handleOpenClarifier}
                   onViewRecommendation={handleOpenRecommendation}
@@ -1197,7 +1239,10 @@ export function App() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => commitRoute(buildRouteSnapshot({ showCrossSystem: true }))}
+                    onClick={() => {
+                      setSmartCrossPlan(null);
+                      commitRoute(buildRouteSnapshot({ showCrossSystem: true }));
+                    }}
                     className="group relative w-full min-h-[52px] py-2.5 px-3 rounded-2xl bg-panelLight/80 border border-line text-left flex items-center justify-between gap-2 btn-press hover:border-gold/60"
                   >
                     <div className="min-w-0">
@@ -1472,6 +1517,7 @@ export function App() {
 
       {screen && (
         <div
+          aria-hidden={Boolean(report) || undefined}
           className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-obsidian"
           ref={(el) => {
             if (el) el.inert = Boolean(report);

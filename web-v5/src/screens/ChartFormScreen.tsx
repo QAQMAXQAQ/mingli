@@ -8,6 +8,7 @@ import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { compressImageFile } from "../imageCompress";
 import { analyzeVedicImageDirect, interpretChartOrCastDirect } from "../services/llmClient";
 import { getDeviceToday } from "../utils/dateTime";
+import { formatInstantForTimeZone, isValidTimeZone } from "../utils/timezoneUtils";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
 import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
@@ -63,6 +64,7 @@ export const ChartFormScreen: React.FC<Props> = ({
       latitude: profile.latitude,
       longitude: profile.longitude,
       timezone: profile.timezone,
+      dst_preference: profile.dst_preference,
       use_true_solar_time: profile.use_true_solar_time !== false,
     }
   );
@@ -142,14 +144,17 @@ export const ChartFormScreen: React.FC<Props> = ({
 
       if (isVedic) {
         const now = new Date();
+        const prashnaTz = isValidTimeZone(profile.timezone) ? profile.timezone : "UTC";
+        const castNow = skill.id === "vedic-prashna" ? formatInstantForTimeZone(now, prashnaTz) : null;
         const baseInput =
-          skill.id === "vedic-prashna"
+          skill.id === "vedic-prashna" && castNow
             ? {
-                solar_date: now.toISOString().slice(0, 10),
-                time_str: now.toISOString().slice(11, 16),
+                solar_date: castNow.solarDate,
+                time_str: castNow.timeStr,
                 latitude: profile.latitude,
                 longitude: profile.longitude,
-                timezone: "UTC",
+                timezone: castNow.timeZone,
+                dst_preference: castNow.dstPreference,
               }
             : {
                 solar_date: birth.solar_date,
@@ -157,6 +162,7 @@ export const ChartFormScreen: React.FC<Props> = ({
                 latitude: birth.latitude,
                 longitude: birth.longitude,
                 timezone: birth.timezone,
+                dst_preference: birth.dst_preference,
               };
         const resA = calculateVedicChartOffline(baseInput);
         contextJson = { chart_a: resA.chart };
@@ -174,6 +180,7 @@ export const ChartFormScreen: React.FC<Props> = ({
             latitude: partner.latitude,
             longitude: partner.longitude,
             timezone: partner.timezone,
+            dst_preference: partner.dst_preference,
           });
           contextJson.chart_b = resB.chart;
           offlineMd += `\n\n### 合盘对象（${partner.name}）\n- 上升：${resB.chart.lagna_ascendant.sign} · 月亮：${resB.chart.planets.moon.sign}（${resB.chart.planets.moon.nakshatra}）`;
@@ -186,6 +193,8 @@ export const ChartFormScreen: React.FC<Props> = ({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
           longitude: birth.longitude,
+          timezone: birth.timezone,
+          dst_preference: birth.dst_preference,
         });
         contextJson = res.contextJson;
         offlineMd = res.offlineMarkdown;
@@ -194,6 +203,8 @@ export const ChartFormScreen: React.FC<Props> = ({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
           longitude: birth.longitude,
+          timezone: birth.timezone,
+          dst_preference: birth.dst_preference,
         });
         contextJson = res.contextJson;
         offlineMd = res.offlineMarkdown;
@@ -202,6 +213,8 @@ export const ChartFormScreen: React.FC<Props> = ({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
           longitude: birth.longitude,
+          timezone: birth.timezone,
+          dst_preference: birth.dst_preference,
           gender,
           use_true_solar_time: birth.use_true_solar_time,
         });
@@ -219,6 +232,8 @@ export const ChartFormScreen: React.FC<Props> = ({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
           longitude: birth.longitude,
+          timezone: birth.timezone,
+          dst_preference: birth.dst_preference,
           gender,
           use_true_solar_time: birth.use_true_solar_time,
         });

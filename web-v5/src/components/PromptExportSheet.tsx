@@ -99,6 +99,8 @@ interface Props {
   onRemoveAttachedItem?: (id: string) => void;
 }
 
+const EMPTY_ATTACHED_ITEMS: PromptAttachedItem[] = [];
+
 export const PromptExportSheet: React.FC<Props> = ({
   skillId,
   skillName,
@@ -113,7 +115,7 @@ export const PromptExportSheet: React.FC<Props> = ({
   onStateChange,
   onActivePromptChange,
   onSendPromptToAi,
-  attachedItems = [],
+  attachedItems = EMPTY_ATTACHED_ITEMS,
   onRemoveAttachedItem,
 }) => {
   const savedPrefs = loadSettings();
@@ -213,6 +215,10 @@ export const PromptExportSheet: React.FC<Props> = ({
   const [retry, setRetry] = useState(0);
   const prevTransitScopeRef = useRef(transitScope);
   const copyTimerRef = useRef<number | null>(null);
+  const onStateChangeRef = useRef(onStateChange);
+  onStateChangeRef.current = onStateChange;
+  const onActivePromptChangeRef = useRef(onActivePromptChange);
+  onActivePromptChangeRef.current = onActivePromptChange;
 
   useEffect(() => {
     if (prevTransitScopeRef.current !== transitScope) {
@@ -222,7 +228,7 @@ export const PromptExportSheet: React.FC<Props> = ({
   }, [transitScope]);
 
   useEffect(() => {
-    onStateChange?.({
+    onStateChangeRef.current?.({
       tone,
       ruleMode,
       tScope,
@@ -245,7 +251,7 @@ export const PromptExportSheet: React.FC<Props> = ({
     tone, ruleMode, tScope, includeClassics, includeSkillQuotes, question,
     crossMode, stance, expression, depth, citationMode, selectedDirections,
     capabilities.allowLifeDomains, effectiveDomains, isAutoDomains,
-    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, editedPrompt, onStateChange,
+    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, editedPrompt,
   ]);
 
   useEffect(() => {
@@ -322,8 +328,8 @@ export const PromptExportSheet: React.FC<Props> = ({
   }, [externalEditedSync]);
 
   useEffect(() => {
-    onActivePromptChange?.(activePrompt, editedPrompt !== null, nineStepReport);
-  }, [activePrompt, editedPrompt, nineStepReport, onActivePromptChange]);
+    onActivePromptChangeRef.current?.(activePrompt, editedPrompt !== null, nineStepReport);
+  }, [activePrompt, editedPrompt, nineStepReport]);
 
   const guardOptionChange = (fn: () => void) => {
     if (editedPrompt !== null) {
@@ -792,6 +798,8 @@ export const PromptExportSheet: React.FC<Props> = ({
             rows={10}
             placeholder="正在生成提示词…"
             aria-label="提示词预览与编辑"
+            aria-busy={loading}
+            data-prompt-ready={loading ? "false" : "true"}
             value={activePrompt}
             onChange={(e) => setEditedPrompt(e.target.value)}
             className="w-full rounded-2xl bg-panel border border-line p-3 text-xs sm:text-sm text-ink leading-relaxed outline-none focus:border-gold"

@@ -1,6 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { Clock, MapPin, Search, Sun } from "lucide-react";
+import { AlertTriangle, Clock, MapPin, Search, Sun } from "lucide-react";
 import { CHINA_CITIES, type CityItem } from "../data/cities";
+import { equationOfTimeMinutes } from "../engines/baziZiweiEngine";
+import type { DstPreference } from "../types";
+import {
+  COMMON_TIMEZONES,
+  resolveLocalDateTimeToUtc,
+} from "../utils/timezoneUtils";
 
 const SHICHEN_QUICK = [
   { label: "早子", time: "00:30" },
@@ -30,6 +36,7 @@ export interface BirthTimeCityValue {
   latitude: number;
   longitude: number;
   timezone: string;
+  dst_preference?: DstPreference;
   use_true_solar_time: boolean;
 }
 
@@ -56,13 +63,53 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
   const days = Array.from({ length: maxDay }, (_, i) => i + 1);
   const pad = (n: number) => String(n).padStart(2, "0");
 
+  // Probe strict (reject) first so overlap choices stay visible even after user selects earlier/later
+  const rawProbe = useMemo(
+    () =>
+      resolveLocalDateTimeToUtc({
+        solarDate: value.solar_date,
+        timeStr: value.time_str,
+        timeZone: value.timezone,
+        disambiguation: "reject",
+      }),
+    [value.solar_date, value.time_str, value.timezone]
+  );
+
+  const resolvedUtc = useMemo(
+    () =>
+      resolveLocalDateTimeToUtc({
+        solarDate: value.solar_date,
+        timeStr: value.time_str,
+        timeZone: value.timezone,
+        disambiguation: value.dst_preference ?? "reject",
+      }),
+    [value.solar_date, value.time_str, value.timezone, value.dst_preference]
+  );
+
+  const emitChange = (next: BirthTimeCityValue) => {
+    // Clear stale dst_preference whenever the new wall-clock datetime is not an overlap
+    if (next.dst_preference) {
+      const check = resolveLocalDateTimeToUtc({
+        solarDate: next.solar_date,
+        timeStr: next.time_str,
+        timeZone: next.timezone,
+        disambiguation: "reject",
+      });
+      if (check.ok || check.status !== "ambiguous") {
+        onChange({ ...next, dst_preference: undefined });
+        return;
+      }
+    }
+    onChange(next);
+  };
+
   const updateDate = (ny: number, nm: number, nd: number) => {
     const clampedDay = Math.min(nd, new Date(ny, nm, 0).getDate());
-    onChange({ ...value, solar_date: `${ny}-${pad(nm)}-${pad(clampedDay)}` });
+    emitChange({ ...value, solar_date: `${ny}-${pad(nm)}-${pad(clampedDay)}` });
   };
 
   const updateTime = (nh: number, nmin: number) => {
-    onChange({ ...value, time_str: `${pad(nh)}:${pad(nmin)}` });
+    emitChange({ ...value, time_str: `${pad(nh)}:${pad(nmin)}` });
   };
 
   const filteredCities = useMemo(() => {
@@ -74,7 +121,7 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
   }, [cityQuery]);
 
   const selectCity = (c: CityItem) => {
-    onChange({
+    emitChange({
       ...value,
       city: c.city,
       latitude: c.lat,
@@ -85,8 +132,23 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
     setShowCityList(false);
   };
 
-  // Approximate longitude offset from 120°E
-  const lonOffsetMin = ((value.longitude - 120.0) * 4).toFixed(1);
+  const lonDisplay = `${Math.abs(value.longitude).toFixed(2)}°${value.longitude >= 0 ? "E" : "W"}`;
+
+  // Real True Solar Time offset relative to civil clock = (longitude * 4 - tzOffsetMinutes) + EoT
+  const tstPreview = useMemo(() => {
+    if (!resolvedUtc.ok) return null;
+    const start = Date.UTC(y, 0, 0);
+    const curr = Date.UTC(y, m - 1, d);
+    const doy = Math.floor((curr - start) / 86400000);
+    const lmtOffset = value.longitude * 4.0 - resolvedUtc.offsetMinutes;
+    const eot = equationOfTimeMinutes(doy);
+    const total = lmtOffset + eot;
+    return {
+      lmtOffset: lmtOffset.toFixed(1),
+      eot: eot.toFixed(1),
+      total: total.toFixed(1),
+    };
+  }, [resolvedUtc, value.longitude, y, m, d]);
 
   return (
     <div className="space-y-3">
@@ -101,7 +163,7 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
             type="button"
             onClick={() => {
               const now = new Date();
-              onChange({
+              emitChange({
                 ...value,
                 solar_date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
                 time_str: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
@@ -115,6 +177,8 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
 
         <div className="grid grid-cols-5 gap-1.5">
           <select
+            aria-label="出生年份"
+            data-testid="v5-birth-year-select"
             value={y}
             onChange={(e) => updateDate(Number(e.target.value), m, d)}
             className="col-span-2 rounded-xl bg-obsidian border border-line px-2 py-2.5 text-xs text-ink outline-none focus:border-gold"
@@ -124,6 +188,8 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
             ))}
           </select>
           <select
+            aria-label="出生月份"
+            data-testid="v5-birth-month-select"
             value={m}
             onChange={(e) => updateDate(y, Number(e.target.value), d)}
             className="rounded-xl bg-obsidian border border-line px-1.5 py-2.5 text-xs text-ink outline-none focus:border-gold"
@@ -133,6 +199,8 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
             ))}
           </select>
           <select
+            aria-label="出生日"
+            data-testid="v5-birth-day-select"
             value={Math.min(d, maxDay)}
             onChange={(e) => updateDate(y, m, Number(e.target.value))}
             className="rounded-xl bg-obsidian border border-line px-1.5 py-2.5 text-xs text-ink outline-none focus:border-gold"
@@ -143,6 +211,8 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
           </select>
           <div className="flex gap-1">
             <select
+              aria-label="出生小时"
+              data-testid="v5-birth-hour-select"
               value={hh}
               onChange={(e) => updateTime(Number(e.target.value), mm)}
               className="w-1/2 rounded-xl bg-obsidian border border-line px-1 py-2.5 text-xs text-ink outline-none focus:border-gold"
@@ -152,6 +222,8 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
               ))}
             </select>
             <select
+              aria-label="出生分钟"
+              data-testid="v5-birth-minute-select"
               value={mm}
               onChange={(e) => updateTime(hh, Number(e.target.value))}
               className="w-1/2 rounded-xl bg-obsidian border border-line px-1 py-2.5 text-xs text-ink outline-none focus:border-gold"
@@ -169,7 +241,7 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
             <button
               key={sc.label}
               type="button"
-              onClick={() => onChange({ ...value, time_str: sc.time })}
+              onClick={() => emitChange({ ...value, time_str: sc.time })}
               className={`px-2 py-1 rounded-lg text-[11px] whitespace-nowrap border ${
                 value.time_str === sc.time
                   ? "bg-gold text-btnInk border-gold font-medium"
@@ -190,7 +262,7 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
             出生地城市（内置 {CHINA_CITIES.length} 城，支持搜索）
           </span>
           <span className="text-[11px] text-inkMuted">
-            {value.city} · {value.longitude.toFixed(2)}°E
+            {value.city} · {lonDisplay}
           </span>
         </div>
 
@@ -198,13 +270,15 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
           <div className="flex items-center rounded-xl bg-obsidian border border-line px-2.5">
             <Search className="w-3.5 h-3.5 text-inkMuted mr-1.5 shrink-0" />
             <input
+              aria-label="搜索出生地城市"
+              data-testid="v5-birth-city-search"
               value={cityQuery}
               onFocus={() => setShowCityList(true)}
               onChange={(e) => {
                 setCityQuery(e.target.value);
                 setShowCityList(true);
               }}
-              placeholder={`当前：${value.city}（输入城市或省份名搜索，如：成都/苏州/新疆）`}
+              placeholder={`当前：${value.city}（输入城市或省份名搜索，如：成都/东京/纽约）`}
               className="w-full bg-transparent py-2 text-xs text-ink outline-none"
             />
           </div>
@@ -215,6 +289,7 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
                 <button
                   key={`${c.province}-${c.city}`}
                   type="button"
+                  data-testid={`v5-city-opt-${c.city}`}
                   onClick={() => selectCity(c)}
                   className={`px-2 py-1.5 rounded-lg text-left text-xs transition ${
                     value.city === c.city
@@ -228,15 +303,143 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
               ))}
               {filteredCities.length === 0 && (
                 <div className="col-span-3 py-3 text-center text-xs text-inkMuted">
-                  未找到匹配城市，可在下方直接修改经度
+                  未找到匹配城市，可在下方直接修改经纬度与时区
                 </div>
               )}
             </div>
           )}
         </div>
+
+        {/* Exact Latitude / Longitude / IANA Timezone fine-tuning */}
+        <div className="grid grid-cols-3 gap-1.5 mt-2">
+          <div>
+            <label className="block text-[10px] text-inkMuted mb-0.5">纬度 (°)</label>
+            <input
+              type="number"
+              step="0.0001"
+              aria-label="出生地纬度"
+              data-testid="v5-birth-lat-input"
+              value={value.latitude}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n)) emitChange({ ...value, latitude: n });
+              }}
+              className="w-full rounded-lg bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] text-inkMuted mb-0.5">经度 (°)</label>
+            <input
+              type="number"
+              step="0.0001"
+              aria-label="出生地经度"
+              data-testid="v5-birth-lon-input"
+              value={value.longitude}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n)) emitChange({ ...value, longitude: n });
+              }}
+              className="w-full rounded-lg bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] text-inkMuted mb-0.5">时区 (IANA)</label>
+            <select
+              aria-label="出生地时区"
+              data-testid="v5-birth-tz-select"
+              value={value.timezone}
+              onChange={(e) => emitChange({ ...value, timezone: e.target.value })}
+              className="w-full rounded-lg bg-obsidian border border-line px-1.5 py-1.5 text-xs text-ink outline-none focus:border-gold"
+            >
+              {!COMMON_TIMEZONES.some((t) => t.id === value.timezone) && (
+                <option value={value.timezone}>{value.timezone}</option>
+              )}
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.id} value={tz.id}>
+                  {tz.id}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Live IANA Historical Timezone / DST / Gap / Overlap Banner */}
+        {!rawProbe.ok && rawProbe.status === "gap" && (
+          <div
+            data-testid="v5-dst-gap-error"
+            className="mt-2 rounded-xl border border-[#c83e37]/50 bg-[#c83e37]/10 px-3 py-2 text-[11px] text-[#c83e37] flex items-start gap-2 leading-relaxed"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <span>{rawProbe.error}</span>
+          </div>
+        )}
+
+        {!rawProbe.ok && rawProbe.status === "ambiguous" && rawProbe.candidates && (
+          <div
+            data-testid="v5-dst-overlap-picker"
+            className="mt-2 rounded-xl border border-gold/50 bg-gold/10 px-3 py-2.5 space-y-2"
+          >
+            <div className="flex items-start gap-1.5 text-[11px] text-ink leading-relaxed">
+              <AlertTriangle className="w-3.5 h-3.5 text-gold shrink-0 mt-0.5" />
+              <span>
+                夏令时回拨重叠时刻（{value.solar_date} {value.time_str} 在 {value.timezone} 出现两次），请明确选择对应时刻：
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {rawProbe.candidates.map((cand) => {
+                const active = value.dst_preference === cand.preference;
+                const label =
+                  cand.preference === "earlier"
+                    ? `第一次出现（${cand.offsetLabel}${cand.isDst ? " 夏令时" : ""}）`
+                    : `第二次出现（${cand.offsetLabel}${cand.isDst ? " 夏令时" : " 标准时"}）`;
+                return (
+                  <button
+                    key={cand.preference}
+                    type="button"
+                    data-testid={`v5-dst-overlap-${cand.preference}`}
+                    onClick={() => onChange({ ...value, dst_preference: cand.preference })}
+                    className={`px-2 py-1.5 rounded-lg text-[11px] font-medium border text-left transition ${
+                      active
+                        ? "bg-gold text-btnInk border-gold"
+                        : "bg-panel border-line text-ink hover:border-gold"
+                    }`}
+                  >
+                    <div>{label}</div>
+                    <div className="text-[10px] opacity-80">UTC {cand.utcIso.slice(0, 16).replace("T", " ")}Z</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {!rawProbe.ok && (rawProbe.status === "invalid_timezone" || rawProbe.status === "invalid_datetime") && (
+          <div
+            data-testid="v5-tz-invalid-error"
+            className="mt-2 rounded-xl border border-[#c83e37]/50 bg-[#c83e37]/10 px-3 py-2 text-[11px] text-[#c83e37] flex items-start gap-2 leading-relaxed"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <span>{rawProbe.error}</span>
+          </div>
+        )}
+
+        {resolvedUtc.ok && (
+          <div
+            data-testid="v5-tz-status-banner"
+            className="mt-2 rounded-xl bg-obsidian/80 border border-line/80 px-2.5 py-1.5 text-[11px] text-inkMuted flex flex-wrap items-center justify-between gap-1"
+          >
+            <span>
+              历史时区判定：<strong className="text-ink">{resolvedUtc.offsetLabel}</strong>
+              {resolvedUtc.isDst ? "（夏令时 · 仅扣一次夏令时）" : "（标准时）"}
+            </span>
+            <span className="font-mono text-[10px]">
+              UTC {resolvedUtc.utcIso.slice(0, 16).replace("T", " ")}Z
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* True Solar Time Toggle + Custom Longitude */}
+      {/* True Solar Time Toggle + Real UTC+Longitude+EoT Preview */}
       <div className="rounded-xl bg-obsidian border border-line p-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium text-ink">
@@ -245,8 +448,10 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
           </div>
           <p className="text-[11px] text-inkMuted mt-0.5">
             {value.use_true_solar_time
-              ? `已开启：按 ${value.longitude.toFixed(2)}°E 换算（经度偏移约 ${Number(lonOffsetMin) >= 0 ? "+" : ""}${lonOffsetMin} 分钟 + 均时差）`
-              : "已关闭：直接使用输入的北京时间钟面时刻排盘"}
+              ? tstPreview
+                ? `已开启：按真 UTC + ${lonDisplay} 换算（相对当地钟表偏移 ${Number(tstPreview.total) >= 0 ? "+" : ""}${tstPreview.total} 分钟；经度平太阳 ${Number(tstPreview.lmtOffset) >= 0 ? "+" : ""}${tstPreview.lmtOffset} 分 + 均时差 ${Number(tstPreview.eot) >= 0 ? "+" : ""}${tstPreview.eot} 分）`
+                : `已开启：请先修正上方时区/夏令时异常后换算真太阳时`
+              : "已关闭：日柱与时辰按所填当地钟表时刻，节气年月仍按真实 UTC 时刻校准"}
           </p>
         </div>
         <button

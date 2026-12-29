@@ -1,7 +1,12 @@
 import { astro } from "iztro";
-import { Solar } from "lunar-javascript";
+import { LunarUtil, Solar } from "lunar-javascript";
+import type { DstPreference } from "../types";
+import {
+  requireResolvedLocalDateTimeToUtc,
+  type ResolvedLocalDateTimeSuccess,
+} from "../utils/timezoneUtils";
 
-function equationOfTimeMinutes(dayOfYear: number): number {
+export function equationOfTimeMinutes(dayOfYear: number): number {
   const b = (2 * Math.PI * (dayOfYear - 81)) / 364;
   return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
 }
@@ -10,6 +15,24 @@ function getDayOfYear(year: number, month: number, day: number): number {
   const start = Date.UTC(year, 0, 0);
   const current = Date.UTC(year, month - 1, day);
   return Math.floor((current - start) / 86400000);
+}
+
+function computeShiShenForGan(dayGan: string, targetGan: string): string {
+  return (LunarUtil.SHI_SHEN as Record<string, string>)[`${dayGan}${targetGan}`] || "";
+}
+
+function computeShiShenForZhi(dayGan: string, targetZhi: string): string[] {
+  const hidden = (LunarUtil.ZHI_HIDE_GAN as Record<string, string[]>)[targetZhi] || [];
+  return hidden.map((g) => computeShiShenForGan(dayGan, g));
+}
+
+function computeDiShiForDayMaster(dayGan: string, targetZhi: string): string {
+  const ganIdx = (LunarUtil.GAN as string[]).indexOf(dayGan) - 1;
+  const zhiIdx = (LunarUtil.ZHI as string[]).indexOf(targetZhi) - 1;
+  const offset = (LunarUtil.CHANG_SHENG_OFFSET as Record<string, number>)[dayGan] ?? 0;
+  let idx = offset + (ganIdx % 2 === 0 ? zhiIdx : -zhiIdx);
+  idx = ((idx % 12) + 12) % 12;
+  return (LunarUtil.CHANG_SHENG as string[])[idx] || "";
 }
 
 function computeGanZhiRelations(gans: string[], zhis: string[]): string[] {
@@ -44,26 +67,74 @@ export interface BaziZiweiInput {
   solar_date: string;
   time_str: string;
   longitude?: number;
+  timezone?: string;
+  dst_preference?: DstPreference;
   gender: "male" | "female";
   use_true_solar_time?: boolean;
 }
 
-export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
-  const [year, month, day] = input.solar_date.split("-").map(Number);
-  const tParts = input.time_str.split(":").map(Number);
-  const hour = tParts[0] || 0;
-  const minute = tParts[1] || 0;
-  const second = tParts[2] || 0;
-  const longitude = input.longitude ?? 120.0;
-  const useTst = input.use_true_solar_time !== false;
+export interface ExactSolarAndPillarsResult {
+  resolvedUtc: ResolvedLocalDateTimeSuccess;
+  tstYear: number;
+  tstMonth: number;
+  tstDay: number;
+  tstHour: number;
+  tstMinute: number;
+  tstSecond: number;
+  totalOffsetMin: number;
+  shichenIndex: number;
+  bjDateStr: string;
+  ecAstro: ReturnType<ReturnType<typeof Solar.fromYmdHms>["getLunar"]>["getEightChar"];
+  ecTst: ReturnType<ReturnType<typeof Solar.fromYmdHms>["getLunar"]>["getEightChar"];
+  lunarTst: ReturnType<typeof Solar.fromYmdHms>["getLunar"];
+  lunarAstro: ReturnType<typeof Solar.fromYmdHms>["getLunar"];
+}
 
+/**
+ * Exact V5-S5.2 astronomical UTC + True Solar Time + UTC+8 JieQi resolver:
+ * 1. Convert civil local wall-clock time in IANA `timezone` -> exact `utcMs` (handling historical DST,
+ *    half-hour/45-min offsets, rejecting gaps, requiring explicit disambiguation for overlaps,
+ *    and rejecting illegal timezones).
+ * 2. Compute Local Mean Time from TRUE UTC + longitude * 4 min (NEVER double-subtracting DST and
+ *    NEVER assuming civil timezone is UTC+8!).
+ * 3. Add Equation of Time (EoT) when `use_true_solar_time` is enabled -> handles midnight day
+ *    rollover, year boundary (Dec 31 / Jan 1), and Late Zi (23:00–23:59) cleanly.
+ * 4. Map true `utcMs` to UTC+8 (`bjInstant`) for `lunar-javascript` solar-term (节气 / 立春)
+ *    evaluation of Year Pillar, Month Pillar, and DaYun start timing, while using local TST
+ *    for Day Pillar, Hour Pillar, and Ziwei shichen!
+ */
+export function resolveExactSolarAndPillars(params: {
+  solar_date: string;
+  time_str: string;
+  longitude?: number;
+  timezone?: string;
+  dst_preference?: DstPreference;
+  use_true_solar_time?: boolean;
+}): ExactSolarAndPillarsResult {
+  const effectiveTz = params.timezone !== undefined ? params.timezone : "Asia/Shanghai";
+  const resolvedUtc = requireResolvedLocalDateTimeToUtc({
+    solarDate: params.solar_date,
+    timeStr: params.time_str || "12:00",
+    timeZone: effectiveTz,
+    disambiguation: params.dst_preference ?? "reject",
+  });
+
+  const longitude = params.longitude ?? 120.0;
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new Error(`出生地经度无效（${String(params.longitude)}），必须在 -180° 至 +180° 之间。`);
+  }
+  const useTst = params.use_true_solar_time !== false;
+
+  const { year, month, day, hour, minute, second } = resolvedUtc.wallParts;
   const dayOfYear = getDayOfYear(year, month, day);
-  const lonOffsetMin = (longitude - 120.0) * 4.0;
+  // LMT = UTC + longitude * 4 min = wallClock + (longitude * 4 - tzOffsetMinutes)
+  // Notice: civil DST was removed ONCE in `utcMs`, so DST is NEVER double-subtracted!
+  const lmtOffsetFromWallMin = longitude * 4.0 - resolvedUtc.offsetMinutes;
   const eotMin = equationOfTimeMinutes(dayOfYear);
-  const totalOffsetMin = useTst ? lonOffsetMin + eotMin : 0;
+  const totalOffsetMin = useTst ? lmtOffsetFromWallMin + eotMin : 0;
 
-  const baseMs = Date.UTC(year, month - 1, day, hour, minute, second);
-  const tst = new Date(baseMs + Math.round(totalOffsetMin * 60000));
+  const wallAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  const tst = new Date(wallAsUtcMs + Math.round(totalOffsetMin * 60000));
 
   const tstYear = tst.getUTCFullYear();
   const tstMonth = tst.getUTCMonth() + 1;
@@ -71,14 +142,91 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
   const tstHour = tst.getUTCHours();
   const tstMinute = tst.getUTCMinutes();
   const tstSecond = tst.getUTCSeconds();
-  const pad = (n: number) => String(n).padStart(2, "0");
 
   let shichenIndex: number;
   if (tstHour === 0) shichenIndex = 0;
   else if (tstHour === 23) shichenIndex = 12;
   else shichenIndex = Math.floor((tstHour + 1) / 2);
 
-  const tstInfo = {
+  // Astronomical solar terms (节气) in lunar-javascript are tabulated in UTC+8 (Beijing Time)
+  const bjDate = new Date(resolvedUtc.utcMs + 8 * 3600000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const bjDateStr = `${bjDate.getUTCFullYear()}-${pad(bjDate.getUTCMonth() + 1)}-${pad(bjDate.getUTCDate())} ${pad(bjDate.getUTCHours())}:${pad(bjDate.getUTCMinutes())}:${pad(bjDate.getUTCSeconds())}`;
+
+  const solarAstro = Solar.fromYmdHms(
+    bjDate.getUTCFullYear(),
+    bjDate.getUTCMonth() + 1,
+    bjDate.getUTCDate(),
+    bjDate.getUTCHours(),
+    bjDate.getUTCMinutes(),
+    bjDate.getUTCSeconds()
+  );
+  const lunarAstro = solarAstro.getLunar();
+  const ecAstro = lunarAstro.getEightChar();
+
+  const solarTst = Solar.fromYmdHms(tstYear, tstMonth, tstDay, tstHour, tstMinute, tstSecond);
+  const lunarTst = solarTst.getLunar();
+  const ecTst = lunarTst.getEightChar();
+
+  return {
+    resolvedUtc,
+    tstYear,
+    tstMonth,
+    tstDay,
+    tstHour,
+    tstMinute,
+    tstSecond,
+    totalOffsetMin,
+    shichenIndex,
+    bjDateStr,
+    ecAstro,
+    ecTst,
+    lunarTst,
+    lunarAstro,
+  };
+}
+
+export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
+  const longitude = input.longitude ?? 120.0;
+  const useTst = input.use_true_solar_time !== false;
+
+  const exact = resolveExactSolarAndPillars({
+    solar_date: input.solar_date,
+    time_str: input.time_str,
+    longitude,
+    timezone: input.timezone,
+    dst_preference: input.dst_preference,
+    use_true_solar_time: useTst,
+  });
+
+  const {
+    resolvedUtc,
+    tstYear,
+    tstMonth,
+    tstDay,
+    tstHour,
+    tstMinute,
+    tstSecond,
+    totalOffsetMin,
+    shichenIndex,
+    bjDateStr,
+    ecAstro,
+    ecTst,
+    lunarTst,
+  } = exact;
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const { hour, minute, second } = resolvedUtc.wallParts;
+
+  // Preserve exact object shape for default legacy UTC+8 callers (preserving 174-prompt baseline),
+  // while exposing full timezone / DST / UTC / astronomical solar-term metadata whenever timezone
+  // is explicitly provided, DST is active, or offset differs from +8:00.
+  const includeTzMeta =
+    input.timezone !== undefined ||
+    resolvedUtc.offsetMinutes !== 480 ||
+    input.dst_preference !== undefined;
+
+  const tstInfo: Record<string, unknown> = {
     clock_datetime: `${input.solar_date} ${pad(hour)}:${pad(minute)}:${pad(second)}`,
     longitude,
     use_true_solar_time: useTst,
@@ -86,12 +234,24 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
     true_solar_date: `${tstYear}-${pad(tstMonth)}-${pad(tstDay)}`,
     true_solar_time: `${pad(tstHour)}:${pad(tstMinute)}:${pad(tstSecond)}`,
     shichen_index: shichenIndex,
+    ...(includeTzMeta
+      ? {
+          timezone: resolvedUtc.timeZone,
+          utc_iso: resolvedUtc.utcIso,
+          tz_offset_minutes: resolvedUtc.offsetMinutes,
+          tz_offset_label: resolvedUtc.offsetLabel,
+          is_dst: resolvedUtc.isDst,
+          dst_disambiguation: resolvedUtc.disambiguationUsed,
+          solar_term_utc8_datetime: bjDateStr,
+        }
+      : {}),
   };
 
-  const solar = Solar.fromYmdHms(tstYear, tstMonth, tstDay, tstHour, tstMinute, tstSecond);
-  const lunar = solar.getLunar();
-  const ec = lunar.getEightChar();
-  const yun = ec.getYun(input.gender === "male" ? 1 : 0);
+  // Year & Month pillars + DaYun follow true astronomical UTC instant (UTC+8 JieQi table);
+  // Day & Hour pillars + Late Zi (23:00) follow local True Solar Time (`ecTst`).
+  // Ten Gods (ShiShen) & Twelve Stages (DiShi) are ALWAYS relative to true local Day Master (`dayMaster`).
+  const dayMaster = ecTst.getDayGan();
+  const yun = ecAstro.getYun(input.gender === "male" ? 1 : 0);
 
   const daYun = yun.getDaYun().slice(0, 9).map((dy: any) => {
     const liuNian = (dy.getLiuNian ? dy.getLiuNian() : []).map((ln: any) => ({
@@ -108,30 +268,60 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
     };
   });
 
+  const yearGan = ecAstro.getYearGan();
+  const yearZhi = ecAstro.getYearZhi();
+  const monthGan = ecAstro.getMonthGan();
+  const monthZhi = ecAstro.getMonthZhi();
+  const sameDayMaster = ecAstro.getDayGan() === dayMaster;
+
   const pillars = {
     year: {
-      gan_zhi: ec.getYear(), gan: ec.getYearGan(), zhi: ec.getYearZhi(),
-      wu_xing: ec.getYearWuXing(), na_yin: ec.getYearNaYin(),
-      shi_shen_gan: ec.getYearShiShenGan(), shi_shen_zhi: ec.getYearShiShenZhi(),
-      hide_gan: ec.getYearHideGan(), di_shi: ec.getYearDiShi(), xun_kong: ec.getYearXunKong(),
+      gan_zhi: ecAstro.getYear(),
+      gan: yearGan,
+      zhi: yearZhi,
+      wu_xing: ecAstro.getYearWuXing(),
+      na_yin: ecAstro.getYearNaYin(),
+      shi_shen_gan: sameDayMaster ? ecAstro.getYearShiShenGan() : computeShiShenForGan(dayMaster, yearGan),
+      shi_shen_zhi: sameDayMaster ? ecAstro.getYearShiShenZhi() : computeShiShenForZhi(dayMaster, yearZhi),
+      hide_gan: ecAstro.getYearHideGan(),
+      di_shi: sameDayMaster ? ecAstro.getYearDiShi() : computeDiShiForDayMaster(dayMaster, yearZhi),
+      xun_kong: ecAstro.getYearXunKong(),
     },
     month: {
-      gan_zhi: ec.getMonth(), gan: ec.getMonthGan(), zhi: ec.getMonthZhi(),
-      wu_xing: ec.getMonthWuXing(), na_yin: ec.getMonthNaYin(),
-      shi_shen_gan: ec.getMonthShiShenGan(), shi_shen_zhi: ec.getMonthShiShenZhi(),
-      hide_gan: ec.getMonthHideGan(), di_shi: ec.getMonthDiShi(), xun_kong: ec.getMonthXunKong(),
+      gan_zhi: ecAstro.getMonth(),
+      gan: monthGan,
+      zhi: monthZhi,
+      wu_xing: ecAstro.getMonthWuXing(),
+      na_yin: ecAstro.getMonthNaYin(),
+      shi_shen_gan: sameDayMaster ? ecAstro.getMonthShiShenGan() : computeShiShenForGan(dayMaster, monthGan),
+      shi_shen_zhi: sameDayMaster ? ecAstro.getMonthShiShenZhi() : computeShiShenForZhi(dayMaster, monthZhi),
+      hide_gan: ecAstro.getMonthHideGan(),
+      di_shi: sameDayMaster ? ecAstro.getMonthDiShi() : computeDiShiForDayMaster(dayMaster, monthZhi),
+      xun_kong: ecAstro.getMonthXunKong(),
     },
     day: {
-      gan_zhi: ec.getDay(), gan: ec.getDayGan(), zhi: ec.getDayZhi(),
-      wu_xing: ec.getDayWuXing(), na_yin: ec.getDayNaYin(),
-      shi_shen_gan: input.gender === "male" ? "元男" : "元女", shi_shen_zhi: ec.getDayShiShenZhi(),
-      hide_gan: ec.getDayHideGan(), di_shi: ec.getDayDiShi(), xun_kong: ec.getDayXunKong(),
+      gan_zhi: ecTst.getDay(),
+      gan: dayMaster,
+      zhi: ecTst.getDayZhi(),
+      wu_xing: ecTst.getDayWuXing(),
+      na_yin: ecTst.getDayNaYin(),
+      shi_shen_gan: input.gender === "male" ? "元男" : "元女",
+      shi_shen_zhi: ecTst.getDayShiShenZhi(),
+      hide_gan: ecTst.getDayHideGan(),
+      di_shi: ecTst.getDayDiShi(),
+      xun_kong: ecTst.getDayXunKong(),
     },
     hour: {
-      gan_zhi: ec.getTime(), gan: ec.getTimeGan(), zhi: ec.getTimeZhi(),
-      wu_xing: ec.getTimeWuXing(), na_yin: ec.getTimeNaYin(),
-      shi_shen_gan: ec.getTimeShiShenGan(), shi_shen_zhi: ec.getTimeShiShenZhi(),
-      hide_gan: ec.getTimeHideGan(), di_shi: ec.getTimeDiShi(), xun_kong: ec.getTimeXunKong(),
+      gan_zhi: ecTst.getTime(),
+      gan: ecTst.getTimeGan(),
+      zhi: ecTst.getTimeZhi(),
+      wu_xing: ecTst.getTimeWuXing(),
+      na_yin: ecTst.getTimeNaYin(),
+      shi_shen_gan: ecTst.getTimeShiShenGan(),
+      shi_shen_zhi: ecTst.getTimeShiShenZhi(),
+      hide_gan: ecTst.getTimeHideGan(),
+      di_shi: ecTst.getTimeDiShi(),
+      xun_kong: ecTst.getTimeXunKong(),
     },
   };
 
@@ -141,22 +331,22 @@ export function calculateBaziZiweiOffline(input: BaziZiweiInput) {
   );
 
   const bazi = {
-    solar_date_tst: tstInfo.true_solar_date,
-    solar_time_tst: tstInfo.true_solar_time,
-    lunar_date: `${lunar.getYearInChinese()}年${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`,
-    zodiac: lunar.getYearShengXiao(),
-    day_master: ec.getDayGan(),
+    solar_date_tst: String(tstInfo.true_solar_date),
+    solar_time_tst: String(tstInfo.true_solar_time),
+    lunar_date: `${lunarTst.getYearInChinese()}年${lunarTst.getMonthInChinese()}月${lunarTst.getDayInChinese()}`,
+    zodiac: lunarTst.getYearShengXiao(),
+    day_master: dayMaster,
     pillars,
     relations,
-    tai_yuan: ec.getTaiYuan(),
-    ming_gong: ec.getMingGong(),
-    shen_gong: ec.getShenGong(),
+    tai_yuan: ecAstro.getTaiYuan(),
+    ming_gong: ecTst.getMingGong(),
+    shen_gong: ecTst.getShenGong(),
     da_yun: daYun,
   };
 
-  // Ziwei via iztro
+  // Ziwei via iztro (using exact local TST solar date & shichenIndex 0..12 with Late Zi support)
   const genderZh = input.gender === "male" ? "男" : "女";
-  const astrolabe = astro.bySolar(tstInfo.true_solar_date, shichenIndex, genderZh, true, "zh-CN");
+  const astrolabe = astro.bySolar(String(tstInfo.true_solar_date), shichenIndex, genderZh, true, "zh-CN");
   const liuJiSet = new Set(["文昌", "文曲", "左辅", "右弼", "天魁", "天钺", "禄存", "天马"]);
   const liuShaSet = new Set(["擎羊", "陀罗", "火星", "铃星", "地空", "地劫"]);
   const birthMutagens: Array<{ star: string; mutagen: string; palace: string }> = [];
