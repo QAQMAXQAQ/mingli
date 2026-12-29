@@ -253,7 +253,7 @@ export function calculateWesternAstroOffline(input: {
 
   const data = {
     school: "western-astro",
-    ephemeris_engine: "meeus_vsop87_jpl2a_offline",
+    ephemeris_engine: "astronomy_engine_vsop87d_elp2000_offline",
     house_system: "Whole Sign（整宫制）",
     birth: {
       solar_date: input.solar_date,

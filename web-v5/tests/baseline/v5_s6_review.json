@@ -1,0 +1,132 @@
+{
+  "schema_version": "v5-s6-review-1.0",
+  "phase": "V5-S6 独立复核修订",
+  "base_commit": "f39a0db",
+  "reviewer_executor": "Antigravity",
+  "workspace_isolation": {
+    "allowed_dir": "web-v5/",
+    "modified_outside_web_v5": false,
+    "mobile_v4_untouched": true,
+    "mingyu_untouched": true,
+    "workflows_untouched": true,
+    "docs_untouched": true,
+    "git_commit_or_push_or_rollback_performed": false,
+    "paid_api_calls_performed": 0
+  },
+  "key_findings_and_actual_fixes": [
+    {
+      "id": "REV-01",
+      "area": "太阳视黄经、24 节气交界与 12 中气月将切换精度",
+      "issue_found_in_f39a0db": "f39a0db 中 ephemerisEngine.ts 的 computeSolarPosition 仍使用 25 项截断 VSOP87D，导致 2024 全部 24 节气与 pyswisseph 最大误差达 37.94s，且在 2024 全部 12 个中气交界前后 ±15s 实测中，有 8/12 个中气（谷雨/小满/夏至/大暑/处暑/秋分/小雪/冬至）的月将切换落在错误侧。",
+      "fix_implemented": "将 computeSolarPosition 升级为完整 VSOP87D 地球日心黄经（复用已有 MIT 依赖 lunar-javascript 的 ShouXingUtil.eLon(T, -1) 含 FK5 动态春分点校正）+ 22 项 IAU 1980 章动（Meeus Ch.22）+ 精确光行差（-20.4898\"/R）+ Meeus Eq.28.1 均时差；同步清理未使用的 LIGHT_TIME_DAYS_PER_AU 常量。",
+      "files": [
+        "web-v5/src/engines/astronomy/ephemerisEngine.ts"
+      ],
+      "verification_evidence": "对照 pyswisseph 2.10.3.2 FLG_MOSEPH：2024 全部 24 节气最大误差由 37.94s 降至 1.27s（30 倍提升）；2024 全部 12 中气前后 ±15s 在 computeZhongQiYueJiang、大六壬与金口诀中跨上海/纽约实现 12/12 精准换将；USNO 2024 四极值均时差最大误差 2.56s（测试 V5-S6-REVIEW-01）。"
+    },
+    {
+      "id": "REV-02",
+      "area": "行星星历元数据与代码一致性",
+      "issue_found_in_f39a0db": "f39a0db 已将水金火木土天海冥切换至 astronomy-engine 2.1.19 GeoVector + Ecliptic，但 astroEngine.ts、qizhengEngine.ts 与 vedicEngine.ts 运行时 contextJson 仍输出过时的 \"meeus_vsop87_jpl2a_offline\" / \"local_lahiri_sidereal_meeus_jpl\" 标识。",
+      "fix_implemented": "统一更新运行时元数据为 \"astronomy_engine_vsop87d_elp2000_offline\" 与 \"local_lahiri_sidereal_astronomy_engine_meeus\"，并与 174 确定性基线快照同步记录审计链路（相对 f39a0db 提示词文本 0/174 漂移，仅 10 个天文模块 30 项 chartHash 更新）。",
+      "files": [
+        "web-v5/src/engines/astroEngine.ts",
+        "web-v5/src/engines/qizhengEngine.ts",
+        "web-v5/src/engines/vedicEngine.ts",
+        "web-v5/tests/baseline/v5_174_prompt_baseline.json"
+      ],
+      "verification_evidence": "J2000.0 与 1858/1995/2049 三历元 pyswisseph 对标八行星最大误差 0.00036°–0.00277°；V5-S6-REVIEW-01 断言运行时不再出现过时 jpl2a/meeus_jpl 标识。"
+    },
+    {
+      "id": "REV-03",
+      "area": "奇门遁甲整日提前换遁专项核验与防回归加固",
+      "issue_found_in_f39a0db": "f39a0db 已将 divinationEngine.ts 的 getPrevJieQi(true) 改为 getPrevJieQi(false)，但缺少针对夏至/冬至当日 00:30 UTC+8（同日交节前数小时）、交节 ±15s 多时区及 1 月 1 日跨年冬至的专项回归断言。",
+      "fix_implemented": "独立核验 lunar-javascript 2024 全年 366 日 getPrevJieQi(false) 命名与秒级交节误差（<= 3s vs pyswisseph），并新增 V5-S6-REVIEW-02 覆盖 2024 夏至/冬至当日 00:30 UTC+8、交节 ±15s（上海/纽约/伦敦/UTC）与 2024-01-01 00:30 冬至阳遁。",
+      "files": [
+        "web-v5/tests/regression/v5-s6-algorithm-precision-40audit.test.ts"
+      ],
+      "verification_evidence": "2024-06-21T00:30 Asia/Shanghai 稳定保持「芒种·阳遁」（不整日提前换遁），04:50:45 阳遁 -> 04:51:15 阴遁；2024-12-21T00:30 Asia/Shanghai 稳定保持「大雪·阴遁」，17:20:15 阴遁 -> 17:20:45 阳遁；1 月 1 日正确返回「冬至·阳遁」（测试 V5-S6-REVIEW-02）。"
+    },
+    {
+      "id": "REV-04",
+      "area": "夏令时回拨重叠与前跳缺口（起课时刻 + 生辰引擎）",
+      "issue_found_in_f39a0db": "f39a0db 中 resolveCastMoment 硬编码 disambiguation: \"reject\" 且未接受 dstPreference，导致显式起课时区处于夏令时重叠窗口时无法通过参数明确选定 earlier/later；同时不带 castTimezone 时依赖原生 new Date() 静默择一。",
+      "fix_implemented": "在 seededRandom.ts（resolveEngineNow、resolveCastMoment）及全部起课引擎（divinationEngine、jinkoujueEngine、lingqijingEngine、xiaochengtuEngine、yapaiEngine、yanqinEngine、ceziEngine、tarotEngine）透传可选 dst_preference (earlier/later)；无消歧且无偏移时严格拒绝重叠（含宿主时区重叠），有显式偏移（如 -04:00/-05:00）或显式 dst_preference 时精准分辨；前跳缺口无论是否传 dst_preference 一律拒绝。",
+      "files": [
+        "web-v5/src/utils/seededRandom.ts",
+        "web-v5/src/engines/divinationEngine.ts",
+        "web-v5/src/engines/tarotEngine.ts",
+        "web-v5/src/engines/chinese/jinkoujueEngine.ts",
+        "web-v5/src/engines/chinese/lingqijingEngine.ts",
+        "web-v5/src/engines/chinese/xiaochengtuEngine.ts",
+        "web-v5/src/engines/chinese/yapaiEngine.ts",
+        "web-v5/src/engines/chinese/yanqinEngine.ts",
+        "web-v5/src/engines/chinese/ceziEngine.ts"
+      ],
+      "verification_evidence": "独立验证纽约 2024-11-03 01:30、历史上海 1990-09-16 01:30（并验证八字 earlier/later 产出不同时柱）、伦敦 2024-10-27 01:30、豪勋爵岛 2024-04-07 01:45（30 分钟重叠）及三地前跳缺口（测试 V5-S6-REVIEW-03）。"
+    },
+    {
+      "id": "REV-05",
+      "area": "全面封堵非法公历日期静默归一化与静默回退",
+      "issue_found_in_f39a0db": "复核发现多处静默归一化/回退实错：① resolveEngineNow 与 resolveCastMoment（含带 Z/偏移或无 castTimezone 路径）调用 JS new Date(\"2024-02-30T12:00:00Z\") 静默变成 2024-03-01；② yanqinEngine 无 cast_timezone 时传入 \"bad-date\" 静默回退为当前日期；③ mayanTzolkinEngine、numerologyEngine、xiuyaoHehunEngine 接受 2023-02-29 / 2024-02-30 或在 bad-date 时静默回退 1995-06-15。",
+      "fix_implemented": "在 seededRandom.ts 新增 parseStrictTimestampToUtcMs，复用 parseStrictWallClock 与 parseExplicitOffsetMinutes 严格校验公历年月日、闰年、时分秒与时区偏移，绝不信任 V8 new Date() 的宽容顺延；在 yanqinEngine、mayanTzolkinEngine、numerologyEngine、xiuyaoHehunEngine 统一接入 parseStrictWallClock 严格报错。",
+      "files": [
+        "web-v5/src/utils/seededRandom.ts",
+        "web-v5/src/engines/chinese/yanqinEngine.ts",
+        "web-v5/src/engines/world/mayanTzolkinEngine.ts",
+        "web-v5/src/engines/world/numerologyEngine.ts",
+        "web-v5/src/engines/chinese/xiuyaoHehunEngine.ts"
+      ],
+      "verification_evidence": "12 类非法时间戳（含 2024-02-30T12:00:00[Z|+08:00]、2023-02-29、2024-04-31、25:00、+25:00、空串、bad-date）与非法出生日期在全部起课/生辰引擎 100% 抛出明确错误，合法闰日 2024-02-29 正常通过（测试 V5-S6-REVIEW-04）。"
+    },
+    {
+      "id": "REV-06",
+      "area": "统一修订 v5_s6_report.json 消除内外冲突与 40 项证据等级分级",
+      "issue_found_in_f39a0db": "f39a0db 的 v5_s6_report.json 在顶部追加 independent_review 后未同步修订正文，导致正文仍残留过时的 JPL Standish Table 2a 算法描述、旧 J2000 误差（木土 0.02°/0.08°）、旧测试数（104/4）、旧 bundle 体积（13.35 kB）、旧哈希（d7463ea1...）以及将规则/公式测试笼统标为 VERIFIED_UPGRADED/BENCHMARKED 的问题。",
+      "fix_implemented": "完整统一 v5_s6_report.json 全部字段（算法、实测误差、111 项回归与 55.75 kB 构建体积、最新 174 哈希 bd1d5a18... 及完整历史哈希链），并建立 6 档 evidence_tier 分类体系（10 外部权威对标 / 14 部分外部对标+简化规则 / 8 规则公式自洽校验 / 6 随机分布或牌库契约 / 2 非计算视觉契约 / 1 暂缓命宇），逐项明示 what_is_not_externally_benchmarked。",
+      "files": [
+        "web-v5/tests/baseline/v5_s6_report.json",
+        "web-v5/tests/baseline/v5_s6_review.json"
+      ],
+      "verification_evidence": "两份 JSON 均通过严格结构校验，41 模块 1:1 覆盖，零内部矛盾。"
+    }
+  ],
+  "baseline_174_integrity": {
+    "previous_f39a0db_sha256": "3ef26cf6ab540e636926bfa2814bae188dfe202534da80a81403b26d69be9723",
+    "new_review_sha256": "bd1d5a18aa345df47ac8bbe6fb74fb3617acd82b76112c12e406630190dea298",
+    "total_scenarios": 174,
+    "changed_chart_hashes_vs_f39a0db": 30,
+    "changed_prompt_hashes_vs_f39a0db": 0,
+    "changed_modules_vs_f39a0db": [
+      "qizheng-siyu",
+      "western-astro",
+      "vedic-calculator",
+      "vedic-core",
+      "vedic-career",
+      "vedic-love",
+      "vedic-prashna",
+      "vedic-rectifier",
+      "vedic-synastry",
+      "human-design"
+    ],
+    "no_assertions_weakened": true
+  },
+  "verification_summary": {
+    "typecheck": { "command": "npm run typecheck", "status": "PASS", "exit_code": 0 },
+    "regression": { "command": "npm run test:regression", "status": "PASS", "passed": 111, "failed": 0, "new_review_tests": 4 },
+    "build": { "command": "npm run build", "status": "PASS", "ephemeris_chunk_kb": 55.75, "ephemeris_chunk_gzip_kb": 24.39 },
+    "e2e": { "command": "npm run test:e2e", "status": "PASS", "passed": 36, "failed": 0 },
+    "prod_offline_e2e": { "command": "npm run test:e2e:prod-offline", "status": "PASS", "passed": 3, "failed": 0 }
+  },
+  "remaining_limitations": [
+    "西洋占星（western-astro）与吠陀系列（vedic-*）仍固定采用整宫制（Whole Sign），未提供 Placidus/Koch/Sripati 不等宫制；极区（|lat|>66.5°）上升点按 ±66.5° 边界保护估算；行星星历仅在 1850–2049 区间完成外部独立对标。",
+    "人类图（human-design）仅太阳/地球黑白四柱达 88.0° 天文精度；其余 11 星体 36 通道、九中心定义、能量类型与内在权威仍为简化启发模型（已在 contextJson.calculation_scope 明确披露）。",
+    "奇门遁甲（qimen-forecast）仅节气阴阳遁达秒级天文精度，离线排局未实现拆补/置闰完整符头三奇六仪盘；大六壬（liuren-skill）仅过中气换将达秒级精度，三传未实现完整九宗门发传；金口诀（jinkoujue）昼夜贵人按当地钟表 06:00–18:00 划分（非真实日出日落）。",
+    "七政四余（qizheng-siyu）二十八宿按 360°/28 等分参考、紫气按 28 年周天估算、立命采用现代天文上升；紫微斗数（ziwei）安星流派固定依托 iztro 默认规则；六爻（liuyao-divination）离线引擎未内置全自动八宫世应/纳甲地支/六亲装卦表。",
+    "规则与公式校验层（8 个模块）与随机/牌库契约层（6 个模块）及非计算视觉层（2 个模块）已在 v5_s6_report.json 中明确区分，不视作完整外部权威排盘对标。",
+    "1900 年之前含非整数秒偏移的历史 LMT 时区在 timezoneUtils.ts 中会按整数分钟舍入。",
+    "CastScreen / NewSystemsScreen 独立 UI 尚未暴露手动选择起课 IANA 时区与夏令时重叠的表单控件（底层引擎已完整支持并通过测试，UI 默认取浏览器本地时区）。",
+    "命宇综合（mingyu）按指令保持暂缓未改。",
+    "浏览器 E2E 仅在 Playwright Chromium 上验证，未在 Safari/WebKit、Firefox 或真机移动端实测；全程零付费模型调用。"
+  ]
+}

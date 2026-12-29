@@ -1,38 +1,8 @@
 {
-  "independent_review": {
-    "scope": "以下复核结论优先。原交付报告保留为历史记录，其中精度、算法版本、测试数量与基线只对应复核前版本。40 项包含算例、规则、概率和非计算契约，不能视作全部通过完整权威排盘对照。",
-    "reference": "pyswisseph 2.10.3.2, FLG_MOSEPH, calc_ut / houses W / time_equ / solcross_ut",
-    "samples": "i=0..599, Date.UTC(1850+floor(i/3),i%12,1+i%27,i%24), latitude=i%121-60, longitude=116.4",
-    "planets": "原土星最大黄经差 1.04743 度。改用 astronomy-engine 2.1.19 GeoVector + Ecliptic 后，水金火木土天海冥最大差分别为 0.00298, 0.00638, 0.00325, 0.00275, 0.00374, 0.00332, 0.00513, 0.00324 度。",
-    "other": "日月最大差 0.00066 / 0.00277 度，上升 0.00032 度，均时差 0.00521 分钟。2024 全部 24 节气最大差 38.1 秒，临界一分钟内可能不同。",
-    "cast": "奇门改按交节时刻切换，使用 USNO 2024 二至前后样例。显式时区重复时刻要求提供偏移，非法时间不再回退当前时间。",
-    "source": "https://aa.usno.navy.mil/calculated/seasons?dst=false&submit=Get+Data&tz=0&tz_label=true&tz_sign=0&year=2024",
-    "matrix_sha256": "3ef26cf6ab540e636926bfa2814bae188dfe202534da80a81403b26d69be9723",
-    "changed_scenarios": 54,
-    "changed_modules": [
-      "bazi",
-      "ziwei",
-      "qizheng-siyu",
-      "western-astro",
-      "mingyu",
-      "liuren-skill",
-      "vedic-calculator",
-      "vedic-core",
-      "vedic-career",
-      "vedic-love",
-      "vedic-prashna",
-      "vedic-rectifier",
-      "vedic-synastry",
-      "jinkoujue",
-      "geomancy",
-      "mayan-tzolkin",
-      "human-design",
-      "yanqin"
-    ]
-  },
-  "schema_version": "v5-s6-algorithm-precision-audit-1.0",
-  "phase": "V5-S6 算法精度专项核验",
-  "baseline_commit": "aef232b",
+  "schema_version": "v5-s6-algorithm-precision-audit-2.0",
+  "phase": "V5-S6 算法精度专项核验（复核统一修订版）",
+  "s52_baseline_commit": "aef232b",
+  "f39a0db_commit": "f39a0db",
   "workspace_isolation": {
     "allowed_dir": "web-v5/",
     "modified_outside_web_v5": false,
@@ -43,10 +13,36 @@
     "git_commit_or_push_performed": false,
     "paid_api_calls_performed": 0
   },
+  "revision_history": [
+    {
+      "stage": "S5.2 Baseline",
+      "commit": "aef232b",
+      "matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+      "summary": "历史时区/夏令时/真太阳时修复基线"
+    },
+    {
+      "stage": "S6 Initial Draft (Superseded)",
+      "commit": "pre-f39a0db",
+      "matrix_sha256": "d7463ea18f59c3b720ba346465d99b8eea4ef584d03ed5cc96e66c796e1fb5ab",
+      "summary": "初版使用 JPL Standish Table 2a 行星近似（土星 1850-2049 最大差 1.04743°）与截断 25 项 VSOP87D 太阳（2024 节气最大差 37.94s），奇门使用 getPrevJieQi(true) 存在整日提前换遁风险"
+    },
+    {
+      "stage": "S6 Post-Codex Commit",
+      "commit": "f39a0db",
+      "matrix_sha256": "3ef26cf6ab540e636926bfa2814bae188dfe202534da80a81403b26d69be9723",
+      "summary": "行星切换至 astronomy-engine 2.1.19 GeoVector + Ecliptic（1850-2049 600 样本最大差 0.00275°–0.00638°），奇门改为 getPrevJieQi(false)，新增 3 项外部独立基准测试（回归增至 107 项）"
+    },
+    {
+      "stage": "S6 Antigravity Review Revision (Current)",
+      "commit": "working-tree-on-f39a0db",
+      "matrix_sha256": "bd1d5a18aa345df47ac8bbe6fb74fb3617acd82b76112c12e406630190dea298",
+      "summary": "太阳视黄经升级为完整 VSOP87D（ShouXingUtil.eLon(T,-1) + 22 项 IAU 1980 章动 + Meeus 光行差/均时差），2024 全部 24 节气最大差由 37.94s 降至 1.27s，12/12 中气月将交界 ±15s 精准切换；全面封堵非法公历日期静默归一化；起课时刻支持显式 dstPreference 夏令时重叠消歧；清理过时 jpl2a 元数据；回归增至 111 项；统一本报告全部算法、误差、测试数、哈希与 40+1 证据等级"
+    }
+  ],
   "core_upgrades_summary": [
     {
       "id": "S6-UPG-01",
-      "area": "天文星历与球面三角上升/中天/拉希里岁差引擎",
+      "area": "天文星历（astronomy-engine 2.1.19 + 完整 VSOP87D 太阳 + 60 项 ELP-2000/82 月亮）与球面三角上升/中天/拉希里岁差",
       "files": [
         "web-v5/src/engines/astronomy/ephemerisEngine.ts",
         "web-v5/src/engines/astroEngine.ts",
@@ -56,103 +52,79 @@
         "web-v5/src/services/crossSystemExecutor.ts"
       ],
       "authoritative_sources": [
-        "NASA JPL DE441 / Swiss Ephemeris",
-        "Jean Meeus, Astronomical Algorithms (2nd ed., Ch. 21/22/25/28/37/47 & Appendix III VSOP87D Earth)",
-        "JPL Standish Table 2a (1800–2050 AD) + Jupiter-Saturn-Uranus mutual perturbations",
+        "pyswisseph 2.10.3.2 (FLG_MOSEPH: calc_ut / houses W / time_equ / solcross_ut)",
+        "NASA JPL DE441 / Swiss Ephemeris J2000.0 & multi-epoch benchmarks",
+        "Astronomy Engine 2.1.19 (MIT) GeoVector + Ecliptic (true ecliptic of date, Mercury–Pluto)",
+        "VSOP87D Earth heliocentric longitude (lunar-javascript ShouXingUtil.eLon(T,-1), MIT) + Jean Meeus Ch. 12/22/25/28/47",
         "NASA Espenak-Meeus ΔT + IERS 2005–2026 observed ΔT",
         "Indian Astronomical Ephemeris / Swiss Ephemeris SE_SIDM_LAHIRI (Chitrapaksha)"
       ],
-      "measured_before_vs_after_j2000": {
-        "sun_deg": {
-          "before_err": "0.09° (up to 2°)",
-          "after_err": "-0.0002°",
-          "ref": "280.369°"
+      "measured_errors_current_code": {
+        "j2000_greenwich_2000_01_01_12ut": {
+          "sun_deg": { "actual": 280.3689, "ref": 280.369, "diff_deg": -0.0001 },
+          "moon_deg": { "actual": 223.3237, "ref": 223.324, "diff_deg": -0.0003 },
+          "mercury_deg": { "actual": 271.8889, "ref": 271.889, "diff_deg": -0.0001 },
+          "venus_deg": { "actual": 241.5652, "ref": 241.569, "diff_deg": -0.0038 },
+          "mars_deg": { "actual": 327.9639, "ref": 327.963, "diff_deg": 0.0009 },
+          "jupiter_deg": { "actual": 25.2542, "ref": 25.253, "diff_deg": 0.0012 },
+          "saturn_deg": { "actual": 40.3961, "ref": 40.396, "diff_deg": 0.0001, "retrograde": true },
+          "uranus_deg": { "actual": 314.8061, "ref": 314.8, "diff_deg": 0.0061 },
+          "neptune_deg": { "actual": 303.1954, "ref": 303.194, "diff_deg": 0.0014 },
+          "pluto_deg": { "actual": 251.4547, "ref": 251.448, "diff_deg": 0.0067 },
+          "ascendant_greenwich_deg": { "actual": 24.2653, "ref": 24.27, "diff_deg": -0.0047 },
+          "mc_greenwich_deg": { "actual": 279.6111, "ref": 279.64, "diff_deg": -0.0289 },
+          "lahiri_ayanamsa_deg": { "actual": 23.8532, "ref": 23.853, "diff_deg": 0.0002 }
         },
-        "moon_deg": {
-          "before_err": "5.00° (up to 8°)",
-          "after_err": "-0.0003°",
-          "ref": "223.324°"
+        "three_epoch_pyswisseph_max_err_deg_1858_1995_2049": {
+          "mercury": 0.0005,
+          "venus": 0.00036,
+          "mars": 0.00058,
+          "jupiter": 0.00215,
+          "saturn": 0.00106,
+          "uranus": 0.0022,
+          "neptune": 0.00228,
+          "pluto": 0.00277
         },
-        "mercury_deg": {
-          "before_err": "19.64° (up to 180°)",
-          "after_err": "+0.0021°",
-          "ref": "271.889°"
-        },
-        "venus_deg": {
-          "before_err": "59.59° (up to 180°)",
-          "after_err": "-0.0015°",
-          "ref": "241.569°"
-        },
-        "mars_deg": {
-          "before_err": "27.47° (up to 50°)",
-          "after_err": "+0.0015°",
-          "ref": "327.963°"
-        },
-        "jupiter_deg": {
-          "before_err": "9.10°",
-          "after_err": "+0.0221°",
-          "ref": "25.253°"
-        },
-        "saturn_deg": {
-          "before_err": "9.68° (no retrograde)",
-          "after_err": "+0.0262° (rx=true)",
-          "ref": "40.396° (R)"
-        },
-        "uranus_deg": {
-          "before_err": "not geocentric",
-          "after_err": "-0.0049°",
-          "ref": "314.800°"
-        },
-        "neptune_deg": {
-          "before_err": "not geocentric",
-          "after_err": "-0.0130°",
-          "ref": "303.194°"
-        },
-        "pluto_deg": {
-          "before_err": "not geocentric",
-          "after_err": "-0.0084°",
-          "ref": "251.448°"
-        },
-        "ascendant_greenwich_deg": {
-          "before_err": "103.8° (linear LST approximation)",
-          "after_err": "-0.005°",
-          "ref": "24.27°"
-        },
-        "mc_greenwich_deg": {
-          "before_err": "not computed independently",
-          "after_err": "-0.03°",
-          "ref": "279.64°"
-        },
-        "lahiri_ayanamsa_deg": {
-          "before_err": "linear rate approximation",
-          "after_err": "< 0.005° (23.8532°)",
-          "ref": "23.853° (23°51'12\")"
+        "600_sample_1850_2049_pyswisseph_max_err_from_f39a0db": {
+          "note": "行星使用相同 astronomy-engine 2.1.19 路径；太阳在复核修订中由 25 项截断 VSOP87D 进一步升级为完整 VSOP87D",
+          "mercury_deg": 0.00298,
+          "venus_deg": 0.00638,
+          "mars_deg": 0.00325,
+          "jupiter_deg": 0.00275,
+          "saturn_deg": 0.00374,
+          "uranus_deg": 0.00332,
+          "neptune_deg": 0.00513,
+          "pluto_deg": 0.00324,
+          "moon_deg": 0.00277,
+          "ascendant_deg": 0.00032,
+          "eot_minutes": 0.00521
         }
       }
     },
     {
       "id": "S6-UPG-02",
-      "area": "真太阳时精确均时差（USNO/NOAA）与 24 节气交界（紫金山天文台）+ 人类图 88.0° 真实太阳弧",
+      "area": "真太阳时精确均时差（USNO/NOAA）、全部 24 节气交界（pyswisseph/紫金山天文台）与人类图 88.0° 太阳弧",
       "files": [
+        "web-v5/src/engines/astronomy/ephemerisEngine.ts",
         "web-v5/src/engines/baziZiweiEngine.ts",
         "web-v5/src/components/DateTimeCityPicker.tsx",
         "web-v5/src/engines/world/humanDesignEngine.ts"
       ],
       "authoritative_sources": [
-        "USNO / NOAA Equation of Time annual extrema (2024)",
-        "中国科学院紫金山天文台《中国天文年历》24节气时刻",
-        "Human Design 88° exact solar arc design calculation"
+        "pyswisseph 2.10.3.2 solcross_ut (2024 all 24 solar terms)",
+        "USNO Seasons 2024 & USNO/NOAA Equation of Time 2024 extrema",
+        "中国科学院紫金山天文台《中国天文年历》2024 节气时刻",
+        "Human Design 88.0° exact solar arc design calculation"
       ],
       "measured_before_vs_after": {
         "equation_of_time": {
-          "before_err": "up to ~40s (1-harmonic B-formula)",
-          "after_err": "<= 2s across all 4 annual USNO extrema"
+          "before_s52_err": "up to ~40s (1-harmonic B-formula)",
+          "after_measured_err": "max 2.56s vs rounded 2-decimal USNO 2024 extrema; <= 0.00521 min (~0.31s) vs pyswisseph time_equ"
         },
-        "solar_term_2024_lichun": {
-          "ref": "2024-02-04 16:27:08 UTC+8",
-          "lunar_js_err": "1s",
-          "independent_vsop87d_err": "<= 60s",
-          "overseas_ny_cusp": "03:26 EST -> 癸卯乙丑, 03:28 EST -> 甲辰丙寅"
+        "solar_terms_2024_all_24": {
+          "before_f39a0db_truncated_vsop87d_max_err_sec": 37.94,
+          "after_full_vsop87d_max_err_sec": 1.27,
+          "overseas_ny_lichun_cusp": "2024-02-04 03:26 EST -> 癸卯乙丑, 03:28 EST -> 甲辰丙寅"
         },
         "human_design_88deg_arc": {
           "before_err": "up to 3.6° (fixed 88.7 days)",
@@ -162,32 +134,36 @@
     },
     {
       "id": "S6-UPG-03",
-      "area": "跨时区起课时刻（cast_timezone）与天文过中气换将（大六壬 / 金口诀）",
+      "area": "跨时区起课时刻、夏令时重叠消歧、非法日期零静默归一化、奇门按交节瞬时换遁与 12 中气 ±15s 月将切换",
       "files": [
         "web-v5/src/utils/seededRandom.ts",
         "web-v5/src/engines/divinationEngine.ts",
+        "web-v5/src/engines/tarotEngine.ts",
         "web-v5/src/engines/chinese/jinkoujueEngine.ts",
         "web-v5/src/engines/chinese/lingqijingEngine.ts",
         "web-v5/src/engines/chinese/xiaochengtuEngine.ts",
         "web-v5/src/engines/chinese/yapaiEngine.ts",
         "web-v5/src/engines/chinese/yanqinEngine.ts",
-        "web-v5/src/engines/chinese/ceziEngine.ts"
+        "web-v5/src/engines/chinese/ceziEngine.ts",
+        "web-v5/src/engines/world/mayanTzolkinEngine.ts",
+        "web-v5/src/engines/world/numerologyEngine.ts",
+        "web-v5/src/engines/chinese/xiuyaoHehunEngine.ts"
       ],
       "authoritative_sources": [
         "IANA Time Zone Database (Intl.DateTimeFormat)",
+        "USNO 2024 Solstices / pyswisseph 2024 12 ZhongQi",
         "《大六壬指南》《大六壬金口诀》过中气换将法"
       ],
       "measured_before_vs_after": {
-        "cast_timezone_isolation": "Same UTC 2024-02-04T08:30:00Z in Asia/Shanghai vs America/New_York shares post-Lichun astronomical Year/Month (甲辰 丙寅) & Qimen JieQi (立春阳遁) while keeping local civil Day/Hour (16:30 申时 vs 03:30 寅时); illegal cast_timezone rejected explicitly",
-        "zhongqi_yuejiang": {
-          "before": "Gregorian month or lunar month approximation (off by up to 20+ days)",
-          "after": "Exact solar longitude sector switching within minutes of astronomical ZhongQi (2024 春分 02:00Z 亥 -> 04:00Z 戌; 夏至 19:00Z 申 -> 22:00Z 未)"
-        }
+        "qimen_solstice_switch": "由 getPrevJieQi(true) 整日提前换遁改为 getPrevJieQi(false) 精确交节瞬时换遁；2024 夏至/冬至当日 00:30 UTC+8 均保持节前遁局，交节 ±15s 跨上海/纽约/伦敦/UTC 精准切换",
+        "zhongqi_yuejiang_12_cusps": "由截断 VSOP87D（12 中气中有 8 处在 ±15s 处误判）升级为完整 VSOP87D，2024 全部 12 个中气在 ±15s 窗口内 12/12 精准换将（覆盖 computeZhongQiYueJiang、大六壬与金口诀）",
+        "dst_overlap_and_gap": "起课与生辰统一拒绝未消歧的夏令时重叠（含纽约 2024-11-03、历史上海 1990-09-16、伦敦 2024-10-27 及豪勋爵岛 30 分钟重叠）与全部前跳缺口；支持显式 dst_preference (earlier/later) 或带偏移 ISO 时间戳精确消歧",
+        "invalid_date_silent_normalization": "全面封堵 JS new Date() 与缺失校验导致的 2024-02-30 / 2023-02-29 / 2024-04-31 / bad-date 静默顺延或回退默认日期缺陷，覆盖全部起课与生辰引擎"
       }
     },
     {
       "id": "S6-UPG-04",
-      "area": "40 模块逐项审计发现的 4 处领域算法实错修复（演禽 / 宿曜 / 玛雅 / 地占）",
+      "area": "40 模块逐项审计发现的 4 处领域算法实错与 1 处文案口径修复（演禽 / 宿曜 / 玛雅 / 地占 / 卢恩）",
       "files": [
         "web-v5/src/engines/chinese/yanqinEngine.ts",
         "web-v5/src/engines/chinese/xiuyaoHehunEngine.ts",
@@ -196,28 +172,42 @@
         "web-v5/src/engines/world/runesEngine.ts"
       ],
       "fixes": [
-        "yanqin: 2000-01-01 值日宿由错误索引 2（氐土貉，错 14 宿）修正为《协纪辨方书》/通行通书索引 16（胃土雉），7/7 跨年代样本与 lunar-javascript getXiu() 100% 吻合",
-        "xiuyao-hehun: 修复中距离（dShort=5..8）与远距离（dShort=10..13）颠倒错误，27x27 对称性与 1/2/8/8/8 分布全检通过",
-        "mayan-tzolkin: 修复 Dreamspell 误计 2/29 闰日导致每闰年漂移 1 日的缺陷，与 lawoftime.org 公布锚点（1987-07-26=Kin 34, 2012-12-21=Kin 207, 2013-07-26=Kin 164, 2024-07-26=Kin 19）100% 吻合，2/29 标注 0.0.Hunab Ku",
-        "geomancy: 修复古典 16 符象中 Puer（1101）与 Puella（1011）点阵互换错误，并校验 XOR 盾牌代数组合与法官偶点定理",
+        "yanqin: 2000-01-01 值日宿由错误索引 2（氐土貉，错 14 宿）修正为《协纪辨方书》/通行通书索引 16（胃土雉），7/7 跨年代样本与 lunar-javascript getXiu() 100% 吻合；并封堵无 cast_timezone 时非法日期静默回退今日",
+        "xiuyao-hehun: 修复中距离（dShort=5..8）与远距离（dShort=10..13）颠倒错误，27x27=729 全组合对称性与 1/2/8/8/8 分布全检通过；并封堵非法出生日期静默回退",
+        "mayan-tzolkin: 修复 Dreamspell 误计 2/29 闰日导致每闰年漂移 1 日的缺陷，7/7 lawoftime.org 官方锚点 0 Kin 误差，2/29 标注 0.0.Hunab Ku；并拒绝非闰年 2023-02-29 等非法日期",
+        "geomancy: 修复古典 16 符象中 Puer（1101）与 Puella（1011）点阵互换错误，并校验 40 种子 XOR 盾牌代数与法官偶点定理",
         "runes: 修正底部文案将 8 枚对称无逆位符文误写为 9 枚的口径偏差"
       ]
     }
   ],
   "baseline_174_diff_summary": {
-    "previous_commit": "aef232b",
-    "previous_matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
-    "upgraded_matrix_sha256": "d7463ea18f59c3b720ba346465d99b8eea4ef584d03ed5cc96e66c796e1fb5ab",
+    "s52_baseline_commit": "aef232b",
+    "s52_matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+    "f39a0db_matrix_sha256": "3ef26cf6ab540e636926bfa2814bae188dfe202534da80a81403b26d69be9723",
+    "current_matrix_sha256": "bd1d5a18aa345df47ac8bbe6fb74fb3617acd82b76112c12e406630190dea298",
     "total_scenarios": 174,
-    "changed_scenarios": 54,
-    "unchanged_scenarios": 120,
-    "changed_modules_18": [
-      "bazi (Meeus EoT precision)",
-      "ziwei (Meeus EoT precision)",
-      "mingyu (untouched code; deterministic fixture invokes baziZiweiEngine)",
-      "qizheng-siyu (VSOP87D+JPL2a ephemeris & astronomical ascendant)",
-      "western-astro (VSOP87D+JPL2a ephemeris & spherical-trig AC/MC)",
-      "vedic-calculator (VSOP87D+JPL2a + exact Lahiri + spherical-trig Lagna)",
+    "changed_vs_aef232b_scenarios": 54,
+    "changed_vs_f39a0db_scenarios": 30,
+    "changed_vs_f39a0db_prompt_hashes": 0,
+    "changed_vs_f39a0db_modules_10": [
+      "qizheng-siyu (honest ephemeris_engine metadata + full VSOP87D Sun)",
+      "western-astro (honest ephemeris_engine metadata + full VSOP87D Sun)",
+      "vedic-calculator (honest engine metadata + full VSOP87D Sun)",
+      "vedic-core (same)",
+      "vedic-career (same)",
+      "vedic-love (same)",
+      "vedic-prashna (same)",
+      "vedic-rectifier (same)",
+      "vedic-synastry (same)",
+      "human-design (full VSOP87D exact 88.0-deg solar arc refinement)"
+    ],
+    "changed_vs_aef232b_modules_18": [
+      "bazi (Meeus Ch.28 EoT)",
+      "ziwei (Meeus Ch.28 EoT)",
+      "mingyu (untouched source; deterministic fixture invokes shared baziZiweiEngine)",
+      "qizheng-siyu (astronomy-engine + full VSOP87D + ELP-2000/82 + spherical-trig ascendant)",
+      "western-astro (astronomy-engine + full VSOP87D + ELP-2000/82 + spherical-trig AC/MC)",
+      "vedic-calculator (astronomy-engine + full VSOP87D + exact Lahiri + spherical-trig Lagna)",
       "vedic-core (same)",
       "vedic-career (same)",
       "vedic-love (same)",
@@ -228,7 +218,7 @@
       "jinkoujue (exact astronomical ZhongQi YueJiang)",
       "geomancy (Agrippa Puer/Puella dot fix)",
       "mayan-tzolkin (Dreamspell leap-day exclusion)",
-      "human-design (exact 88.0-deg solar arc)",
+      "human-design (exact 88.0-deg full VSOP87D solar arc)",
       "yanqin (Xieji Bianfangshu 2000-01-01=胃土雉)"
     ],
     "unrelated_module_drifts": 0
@@ -242,16 +232,17 @@
     "stage2_regression": {
       "command": "npm run test:regression",
       "exit_code": 0,
-      "passed": 104,
+      "passed": 111,
       "failed": 0,
-      "new_s6_tests": 4,
+      "s6_tests_total": 11,
+      "s6_tests_breakdown": "4 original V5-S6-REG + 3 f39a0db independent benchmarks + 4 V5-S6-REVIEW tests",
       "status": "PASS"
     },
     "stage3_build": {
       "command": "npm run build",
       "exit_code": 0,
-      "ephemeris_chunk_kb": 13.35,
-      "ephemeris_chunk_gzip_kb": 6.18,
+      "ephemeris_chunk_kb": 55.75,
+      "ephemeris_chunk_gzip_kb": 24.39,
       "status": "PASS"
     },
     "stage4_e2e": {
@@ -259,6 +250,7 @@
       "exit_code": 0,
       "passed": 36,
       "failed": 0,
+      "browser": "Playwright Chromium",
       "status": "PASS"
     },
     "stage5_prod_offline_e2e": {
@@ -266,575 +258,550 @@
       "exit_code": 0,
       "passed": 3,
       "failed": 0,
+      "browser": "Playwright Chromium",
       "status": "PASS"
     }
+  },
+  "evidence_tier_taxonomy": {
+    "external_authoritative_benchmark": "核心计算已使用独立外部权威星历、天文历表或原典标准表逐项定量对标（仍注明流派与功能边界）",
+    "partial_external_benchmark_with_simplified_rules": "底层天文/历法基础已通过外部权威对标，但上层排盘规则存在简化实现或流派限定，不可视作完整全派权威对标",
+    "deterministic_rule_and_invariant_test": "仅验证确定性公式、结构闭环、边界拦截与跨时区契约，未进行独立多派外部权威排盘对标",
+    "stochastic_distribution_or_deck_contract": "随机抽牌/概率分布体系（无唯一外部标准答案），核验牌库完整性、不放回抽样、概率分布与重试锁盘",
+    "non_computational_vision_contract": "非本地计算模块（外部视觉识图契约），无本地排盘算法",
+    "deferred_untouched": "按项目指令暂缓，未改源码"
+  },
+  "evidence_tier_counts": {
+    "external_authoritative_benchmark": 10,
+    "partial_external_benchmark_with_simplified_rules": 14,
+    "deterministic_rule_and_invariant_test": 8,
+    "stochastic_distribution_or_deck_contract": 6,
+    "non_computational_vision_contract": 2,
+    "deferred_untouched": 1,
+    "total_registered_modules": 41
   },
   "modules_audit_40_plus_deferred": [
     {
       "id": "bazi",
       "name": "四柱八字",
-      "classification": "computational_astronomical_calendar",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
-        "中国科学院紫金山天文台《中国天文年历》",
-        "USNO/NOAA Equation of Time",
+        "pyswisseph 2.10.3.2 / 中国科学院紫金山天文台《中国天文年历》2024 节气",
+        "USNO/NOAA Equation of Time & IANA tzdb",
         "《渊海子平》《三命通会》"
       ],
-      "independent_sample": "1992-05-18 10:30 Beijing (Asia/Shanghai) -> 壬申 乙巳 甲午 己巳; 2024 立春 16:26/16:28 北京与 03:26/03:28 纽约跨界换年换月",
-      "before_error": "单谐波均时差最大误差约 40s",
-      "after_measured_error": "均时差 <= 2s vs USNO/NOAA；2024 立春 1s vs PMO；海外夏令时不重复扣除",
-      "school_and_scope_limits": "默认 23:00 晚子时换日（lunar-javascript sect=1/2 明确区分）；以立春交节瞬时换年柱；大运起运岁数按三日折一年标准口径",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "1992-05-18 10:30 Beijing -> 壬申 乙巳 甲午 己巳；2024 立春 16:26/16:28 北京与 03:26/03:28 纽约跨界换年换月；1990-09-16 上海夏令时重叠 earlier/later 区分时柱",
+      "measured_error": "均时差 <= 2.56s vs USNO 2024 极值（<= 0.00521m vs pyswisseph）；2024 全 24 节气 <= 1.27s（lunar-javascript 节气表 <= 3s）；海外/历史夏令时不重复扣除",
+      "what_is_not_externally_benchmarked": "早晚子时各派日柱分歧、各派起运岁数折算细则（采用三日折一年标准口径）",
+      "school_and_scope_limits": "默认 23:00 晚子时换日（lunar-javascript 明确区分）；以立春交节瞬时换年柱；非法日期与未消歧夏令时重叠明确报错"
     },
     {
       "id": "ziwei",
       "name": "紫微斗数",
-      "classification": "computational_calendar_school",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "《紫微斗数全书》安星法",
-        "iztro 开源中州/三合安星库",
-        "USNO/NOAA 均时差"
+        "USNO/NOAA 均时差 & IANA 历史夏令时",
+        "开源 iztro 中州/三合安星库"
       ],
-      "independent_sample": "1992-05-18 10:30 男命 -> 12 宫齐全、合法五行局与壬年生年四化；1990-07-01 上海夏令时 UTC+9 真太阳时校准",
-      "before_error": "单谐波均时差误差约 40s",
-      "after_measured_error": "均时差 <= 2s；农历换日与早晚子时随精确真太阳时校准",
-      "school_and_scope_limits": "采用 iztro 默认中州/三合四化与闰月口径，与北派飞星个别星曜安法/闰月截分可能存在流派差异",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "1992-05-18 10:30 男命 12 宫与五行局；1990-07-01 上海 UTC+9 及 1990-09-16 夏令时重叠真太阳时校准",
+      "measured_error": "底层真太阳时均时差 <= 2.56s、历史 DST 与重叠消歧精确",
+      "what_is_not_externally_benchmarked": "未逐星对标北派飞星、钦天四化或非 iztro 闰月截分流派的独立手工排盘表",
+      "school_and_scope_limits": "安星与闰月口径固定依托 iztro 中州/三合默认规则"
     },
     {
       "id": "qizheng-siyu",
       "name": "七政四余（果老星宗）",
-      "classification": "computational_astronomical",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "JPL DE441 / Swiss Ephemeris",
-        "Jean Meeus Ch.25/47",
-        "《果老星宗》"
+        "pyswisseph 2.10.3.2 (FLG_MOSEPH)",
+        "Astronomy Engine 2.1.19 + 完整 VSOP87D + ELP-2000/82 + Meeus Ch.12/22/47"
       ],
-      "independent_sample": "J2000.0 (2000-01-01 12:00 UT) 七政行星 + 罗计平交点 + 月孛远地点；北京 39.9°N vs 珀斯 -31.95°S 纬度敏感立命",
-      "before_error": "行星最高误差达 59°~180°，立命未传纬度且用线性 LST 估算",
-      "after_measured_error": "日月 < 0.005°，水金火 < 0.01°，木土 < 0.08°，立命球面三角上升误差 < 0.02°",
-      "school_and_scope_limits": "立命采用现代天文实测上升安命（非古代卯时加太阳过宫简法）；二十八宿当前按 360°/28 等分参考（未启用古历不等距赤道宿度）；紫气为虚星按传统 28 年周天推算",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "J2000.0 七政行星 + 罗计平交点 + 月孛远地点；北京 39.9°N vs 珀斯 -31.95°S 纬度敏感立命",
+      "measured_error": "太阳 -0.0001°、月亮 <= 0.0028°、五行星 <= 0.0064°（1850-2049）、天文上升 <= 0.005°",
+      "what_is_not_externally_benchmarked": "古历不等距赤道二十八宿度、古法卯时加太阳过宫立命、紫气各派历元校正",
+      "school_and_scope_limits": "立命采用现代天文实测上升安命；二十八宿按 360°/28 等分参考；紫气为虚星按传统 28 年周天推算"
     },
     {
       "id": "western-astro",
       "name": "西洋占星",
-      "classification": "computational_astronomical",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
-        "JPL DE441 / Swiss Ephemeris",
-        "Jean Meeus Astronomical Algorithms (2nd ed.)"
+        "pyswisseph 2.10.3.2 (FLG_MOSEPH: calc_ut / houses W)",
+        "JPL DE441 / Swiss Ephemeris J2000.0 & 1858/1995/2049/1992 多历元基准"
       ],
-      "independent_sample": "J2000.0 Greenwich (51.477°N, 0°E): Sun 280.369°, Moon 223.324°, Saturn 40.396°(R), AC 24.27°, MC 279.64°; 1992-05-18 00:00 UT",
-      "before_error": "水金火误差 20°~180°、月亮 5°~8°、上升点误差 103.8°、无逆行标记、无纬度参与",
-      "after_measured_error": "Sun -0.0002°, Moon -0.0003°, Mercury/Venus/Mars <= 0.003°, Jupiter/Saturn/Uranus/Neptune/Pluto <= 0.08°, AC -0.005°, MC -0.03°, Saturn rx=true",
-      "school_and_scope_limits": "采用回归黄道（Tropical）+ 整宫制（Whole Sign），未提供 Placidus/Koch 不等宫制；|纬度|>66.5° 极区上升点按 ±66.5° 边界保护并给出 polar_warning",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "J2000.0 Greenwich (51.477°N, 0°E) 十大星体+AC/MC+土星逆行；1858/1995/2049 三历元八行星；北京 vs 珀斯纬度敏感性",
+      "measured_error": "J2000 Sun -0.0001°, Moon -0.0003°, 八行星三历元最大差 0.00036°–0.00277°（1850-2049 600 样本最大差 0.00275°–0.00638°），AC <= 0.005°（600 样本 0.00032°），MC -0.029°",
+      "what_is_not_externally_benchmarked": "不等宫制（Placidus/Koch/Regiomontanus）与极区（|lat|>66.5°）真实上升解",
+      "school_and_scope_limits": "回归黄道（Tropical）+ 整宫制（Whole Sign）+ 平北交点；|纬度|>66.5° 按 ±66.5° 边界保护并标 polar_warning"
     },
     {
       "id": "vedic-calculator",
       "name": "吠陀星盘计算器",
-      "classification": "computational_astronomical_sidereal",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
-        "JPL DE441 / Swiss Ephemeris SE_SIDM_LAHIRI",
+        "pyswisseph 2.10.3.2 (FLG_MOSEPH) + Indian Astronomical Ephemeris SE_SIDM_LAHIRI",
         "BPHS Vimshottari 120-year Dasha"
       ],
-      "independent_sample": "J2000.0 Lahiri Ayanamsa 23.853° (23°51'12\"), Greenwich/Beijing/Perth Lagna & Moon Nakshatra",
-      "before_error": "线性 LST Lagna 误差可达 100°+，行星误差 5°~180°，岁差线性近似",
-      "after_measured_error": "Lahiri 岁差 < 0.005°；恒星黄道行星 < 0.08°；球面三角 Lagna < 0.02°",
-      "school_and_scope_limits": "固定采用 Lahiri Chitrapaksha 岁差 + Whole Sign 整宫制 + Mean Rahu/Ketu（非 Raman/KP 岁差与 True Node）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "J2000.0 Lahiri Ayanamsa 23.853° (实测 23.8532°)、格林尼治/北京/珀斯 Lagna 与 1858/1995/2049 恒星行星",
+      "measured_error": "Lahiri 岁差 +0.0002°；太阳/月亮/行星 <= 0.0064°；球面三角 Lagna <= 0.005°",
+      "what_is_not_externally_benchmarked": "Raman/KP/True Chitrapaksha 岁差变体、True Node、Sripati 不等宫与 Antardasha 细运",
+      "school_and_scope_limits": "固定采用 Lahiri Chitrapaksha + Whole Sign 整宫制 + Mean Rahu/Ketu"
     },
     {
       "id": "vedic-core",
       "name": "印度吠陀本命核心",
-      "classification": "computational_astronomical_sidereal",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
-        "Brihat Parashara Hora Shastra"
+        "pyswisseph / SE_SIDM_LAHIRI（底层星历）",
+        "Brihat Parashara Hora Shastra（D1/D9/Mahadasha 基础规则）"
       ],
-      "independent_sample": "与 vedic-calculator 共享高精度星历引擎，验证北京 vs 珀斯同经度不同纬度 Lagna 差异 > 15°",
-      "before_error": "同 vedic-calculator",
-      "after_measured_error": "行星 < 0.08°，Lagna < 0.02°，Lahiri < 0.005°",
-      "school_and_scope_limits": "D1 本命盘 + D9 纳瓦姆沙（Parashara 法）+ 120 年 Vimshottari Mahadasha（不含全部分盘 D10/D60 及 Antar/Pratyantar 细运）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "复用 vedicEngine 实盘校验北京 vs 珀斯同经度异纬度 Lagna 差 > 15°",
+      "measured_error": "底层行星/Lagna/Lahiri 同 vedic-calculator（<= 0.0064°）",
+      "what_is_not_externally_benchmarked": "完整分盘 D10/D60、Antardasha/Pratyantardasha 细运与 Ashtakavarga 量化打分",
+      "school_and_scope_limits": "覆盖 D1 + Parashara D9 + Vimshottari Mahadasha 基础层"
     },
     {
       "id": "vedic-career",
       "name": "吠陀事业十宫专题",
-      "classification": "computational_astronomical_sidereal",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
-        "BPHS 第十宫/官禄规则"
+        "pyswisseph / SE_SIDM_LAHIRI（底层星历）",
+        "BPHS 第十宫基础规则"
       ],
-      "independent_sample": "复用 vedicEngine 实盘 D1/D9/Dasha，验证历史 DST 与精确恒星十宫",
-      "before_error": "同 vedic-calculator",
-      "after_measured_error": "行星 < 0.08°，Lagna < 0.02°",
-      "school_and_scope_limits": "以 D1 十宫与 D9 为主，暂未单独计算 D10 Dashamsha 分盘",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "复用 vedicEngine 实盘 D1/D9/Dasha 与历史 DST 验证",
+      "measured_error": "底层行星/Lagna 同 vedic-calculator",
+      "what_is_not_externally_benchmarked": "D10 Dashamsha 事业分盘独立计算与 Shadbala 力量表",
+      "school_and_scope_limits": "以 D1 十宫与 D9 为主，暂未独立计算 D10 分盘"
     },
     {
       "id": "vedic-love",
       "name": "吠陀婚恋七宫专题",
-      "classification": "computational_astronomical_sidereal",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
+        "pyswisseph / SE_SIDM_LAHIRI（底层星历）",
         "BPHS 第七宫与 D9 Navamsha"
       ],
-      "independent_sample": "复用 vedicEngine 实盘 D1 七宫 + D9 金星/木星/月亮星宿",
-      "before_error": "同 vedic-calculator",
-      "after_measured_error": "行星 < 0.08°，Lagna < 0.02°",
-      "school_and_scope_limits": "采用 Parashara D9 口径，不含 Ashtakavarga 精确打分",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "复用 vedicEngine 实盘 D1 七宫 + D9 金木月星宿",
+      "measured_error": "底层行星/Lagna 同 vedic-calculator",
+      "what_is_not_externally_benchmarked": "Ashtakavarga 精确打分与 Upapada Lagna 独立排盘",
+      "school_and_scope_limits": "采用 Parashara D9 基础口径"
     },
     {
       "id": "vedic-synastry",
       "name": "吠陀双人合盘",
-      "classification": "computational_astronomical_sidereal",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
-        "Ashtakoota / 双人 D1-D9 对比"
+        "pyswisseph / SE_SIDM_LAHIRI（双人独立星历）"
       ],
-      "independent_sample": "东京(Asia/Tokyo) 甲 + 纽约(America/New_York) 乙跨时区双人合盘隔离验证",
-      "before_error": "同 vedic-calculator",
-      "after_measured_error": "双方独立 UTC/纬度/经度/Lahiri 误差 < 0.08°，零对方资料泄漏至单人分章",
-      "school_and_scope_limits": "双盘独立精确计算；合盘 36 分 Ashtakoota 细项由提示词框架交由模型或后续扩展",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "东京 (Asia/Tokyo) 甲 + 纽约 (America/New_York) 乙跨时区双人合盘独立参数与零泄漏验证",
+      "measured_error": "双盘各自 UTC/经纬度/行星/Lagna 误差 <= 0.0064°，零对方资料泄漏至单人分章",
+      "what_is_not_externally_benchmarked": "36 分 Ashtakoota Guna Milan 离线逐项自动算分表",
+      "school_and_scope_limits": "离线提供双盘高精度恒星数据，Ashtakoota 细项当前交由结构化提示词框架解析"
     },
     {
       "id": "vedic-prashna",
       "name": "吠陀卜卦（古典 Prashna + KP 1–249）",
-      "classification": "computational_astronomical_and_exact_table",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
-        "The Times Horary Astrology KP 1-249 Table (p.184)"
+        "The Times Horary Astrology KP 1-249 Table (p.184)",
+        "pyswisseph 2.10.3.2 / SE_SIDM_LAHIRI"
       ],
-      "independent_sample": "KP #42 = Gemini 00°00'00\"–01°53'20\" (6800\"), Star Lord Mars, Sub Lord Mercury; 古典即时盘精确球面三角 Lagna",
-      "before_error": "即时提问盘行星/上升近似；KP249 已在 V4.1 修复为整数角秒精确表",
-      "after_measured_error": "KP249 0 角秒误差（全 249 号覆盖 1,296,000\"）；即时盘行星 < 0.08°、Lagna < 0.02°",
-      "school_and_scope_limits": "KP 报数上升固定取区间起点度分秒，不混用即时上升；古典 Prashna 与 KP249 严格隔离且不触发 Dasha 引文",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "KP #42 = Gemini 00°00'00\"–01°53'20\" (6800\"), Star Lord Mars, Sub Lord Mercury；全 249 号覆盖 1,296,000 角秒；即时提问盘球面三角 Lagna",
+      "measured_error": "KP 1–249 0 角秒误差；即时盘行星 <= 0.0064°、Lagna <= 0.005°",
+      "what_is_not_externally_benchmarked": "KP Placidus 宫头子主（Bhava Chalit）与完整 Tajika 十六组合（Yoga）自动判定",
+      "school_and_scope_limits": "KP 报数上升固定取区间起点度分秒且与即时上升严格分离；古典 Prashna 与 KP249 严格隔离且不触发 Dasha 引文"
     },
     {
       "id": "vedic-rectifier",
       "name": "吠陀生时校准",
-      "classification": "computational_astronomical_interactive",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "Swiss Ephemeris SE_SIDM_LAHIRI",
-        "BPHS"
+        "pyswisseph / SE_SIDM_LAHIRI（底层星历）"
       ],
-      "independent_sample": "基于高精度 vedicEngine 生成候选基准盘并承载用户过往大事年表",
-      "before_error": "底层星历/Lagna 误差过大导致生时校准失去锚点意义",
-      "after_measured_error": "底层 Lagna 误差 < 0.02°，支持分钟级生时微调验证",
-      "school_and_scope_limits": "提供高精度基准盘面与大事年表推理提示词，不做全自动反演搜参（需人工/AI核对事件）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "高精度基准盘承载过往大事年表与分钟级 Lagna 变化验证",
+      "measured_error": "底层 Lagna <= 0.005°，支持分钟级生时微调验证",
+      "what_is_not_externally_benchmarked": "自动逆向搜索最优出生分钟算法（当前不提供自动反演求解器）",
+      "school_and_scope_limits": "提供高精度基准盘面与大事年表推理提示词，需人工或 AI 结合事件核验"
     },
     {
       "id": "vedic-reader",
       "name": "吠陀星盘识图解析",
-      "classification": "non_computational_vision_contract",
+      "evidence_tier": "non_computational_vision_contract",
       "authoritative_sources": [
         "外部视觉大模型识图契约（无本地天文排盘）"
       ],
-      "independent_sample": "前端图片压缩 + 迟到响应防护 + 视觉通道隔离校验（E2E 与回归覆盖）",
-      "before_error": "N/A（非计算模块）",
-      "after_measured_error": "N/A（非计算模块；契约校验 100% 通过）",
-      "school_and_scope_limits": "依赖用户上传外部软件星盘截图与个人视觉 API Key，不进行离线排盘计算",
-      "status": "VERIFIED_NON_COMPUTATIONAL"
+      "independent_sample": "前端图片压缩 + 退出后迟到响应防抢屏 + 视觉密钥通道隔离（E2E 与回归覆盖）",
+      "measured_error": "N/A（非计算模块）",
+      "what_is_not_externally_benchmarked": "无本地排盘或本地 OCR/视觉模型",
+      "school_and_scope_limits": "依赖用户上传外部星盘截图与个人视觉 API Key"
     },
     {
       "id": "tenpai-kanxiang",
       "name": "面相/手相视觉看相",
-      "classification": "non_computational_vision_contract",
+      "evidence_tier": "non_computational_vision_contract",
       "authoritative_sources": [
         "外部视觉大模型识图契约 + 传统相学结构化提示词"
       ],
-      "independent_sample": "离线特征表单/图片压缩 + 视觉密钥通道校验 + 禁止混入生辰三项",
-      "before_error": "N/A（非计算模块）",
-      "after_measured_error": "N/A（非计算模块；契约校验 100% 通过）",
-      "school_and_scope_limits": "无本地视觉推理模型，依赖外部视觉 API Key 或人工录入特征描述",
-      "status": "VERIFIED_NON_COMPUTATIONAL"
+      "independent_sample": "离线特征表单/图片压缩 + 视觉密钥隔离 + 禁止混入生辰三项",
+      "measured_error": "N/A（非计算模块）",
+      "what_is_not_externally_benchmarked": "无本地视觉推理或生物特征测量算法",
+      "school_and_scope_limits": "依赖外部视觉 API Key 或人工录入特征描述"
     },
     {
       "id": "tarot",
       "name": "塔罗牌阵",
-      "classification": "stochastic_deck_contract",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
         "1909 Rider-Waite-Smith 78 张公版牌组标准"
       ],
-      "independent_sample": "78 张唯一牌组、不放回抽牌、确定性种子复现、AI 失败重试锁盘锁 ID（E2E + 回归验证）",
-      "before_error": "无算法错误",
-      "after_measured_error": "78 张无重无漏，线上使用 crypto.getRandomValues 真随机，测试支持固定 seed 字节级复现",
-      "school_and_scope_limits": "随机抽牌体系（无外部标准唯一答案），重点核验牌库完整性、不重复抽牌与重试不重抽",
-      "status": "VERIFIED_STOCHASTIC"
+      "independent_sample": "78 张唯一牌组、不放回抽牌、确定性 seed 复现、AI 失败锁盘锁 ID、非法时间戳拒绝",
+      "measured_error": "N/A（随机体系；78 张牌库与抽牌契约 100% 通过）",
+      "what_is_not_externally_benchmarked": "随机抽牌无外部唯一标准答案",
+      "school_and_scope_limits": "线上使用 crypto.getRandomValues 真随机，测试支持固定 seed 复现"
     },
     {
       "id": "liuyao-divination",
       "name": "六爻纳甲",
-      "classification": "computational_and_stochastic_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
-        "《卜筮正宗》《增删卜易》三币起卦与日干起六神法则",
+        "《卜筮正宗》《增删卜易》三币起卦、64 卦映射与日干起六神法则",
         "IANA 时区库"
       ],
-      "independent_sample": "64 卦全映射 + 动变爻 + 甲乙起青龙六神排布 + 跨时区 2024-02-04T08:30Z 上海/纽约同年月异时柱",
-      "before_error": "起卦时间绑定宿主本地时区，海外用户跨节气易错年月柱",
-      "after_measured_error": "支持显式 cast_timezone（UTC+8 节气年月 + 当地日时），非法时区明确拒绝",
-      "school_and_scope_limits": "离线引擎输出本卦/变卦/动爻/六神/日空/四柱；详细装世应/六亲/纳甲地支由提示词配合古籍框架深断（或待后续扩展全自动装卦表）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "64 卦映射、动变爻、甲乙起青龙、跨时区 2024-02-04T08:30Z 上海/纽约同年月异时柱、夏令时重叠消歧与非法日期拒绝",
+      "measured_error": "规则契约与跨时区四柱 100% 通过（未做全自动装卦多派算例库对标）",
+      "what_is_not_externally_benchmarked": "离线引擎未内置完整八宫归属、世应、纳甲地支、六亲与伏神全自动装卦表",
+      "school_and_scope_limits": "离线输出本卦/变卦/动爻/六神/日空/四柱；详细装卦与生克深断依托提示词框架"
     },
     {
       "id": "dayan-yijing",
       "name": "大衍筮法",
-      "classification": "stochastic_probability_contract",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
-        "《周易·系辞上》大衍之数五十十八变概率（6=1/16, 7=5/16, 8=7/16, 9=3/16）"
+        "《周易·系辞上》十八变概率分布（6=1/16, 7=5/16, 8=7/16, 9=3/16）"
       ],
-      "independent_sample": "9,600 爻独立蒙特卡洛分布检验（6/7/8/9 实测频率均落在理论值 ±0.02 内）+ cast_timezone 支持",
-      "before_error": "时间柱依赖宿主时区",
-      "after_measured_error": "概率分布严格符合 1:5:7:3 非对称古法；支持跨时区 cast_timezone",
-      "school_and_scope_limits": "随机成卦体系，手动录入 6..9 六数则 100% 确定性成卦",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "9,600 爻蒙特卡洛分布检验（6/7/8/9 实测频率均落在理论值 ±0.02 内）+ 跨时区/非法日期拦截",
+      "measured_error": "9,600 爻频率误差 < 0.02；手动录入 6..9 确定性成卦",
+      "what_is_not_externally_benchmarked": "随机成卦无唯一标准答案（仅检验概率模型与 64 卦映射）",
+      "school_and_scope_limits": "手动录入六数 100% 确定性成卦，自动起卦严格遵循 1:5:7:3 非对称概率"
     },
     {
       "id": "lianshan-yi",
       "name": "连山易（艮首古易）",
-      "classification": "stochastic_and_symbolic_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
         "传统艮首八卦次序（艮兑离震巽坎坤乾）+ 六十四卦名表"
       ],
-      "independent_sample": "固定种子成卦可复现 + cast_timezone 跨时区记录",
-      "before_error": "时间绑定宿主时区",
-      "after_measured_error": "支持显式 cast_timezone 与种子确定性复现",
-      "school_and_scope_limits": "古《连山》原经失传，本模块明确采用现行艮首成卦象意框架，不冒充出土原文",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "固定种子确定性成卦 + cast_timezone 跨时区记录 + 非法日期拦截",
+      "measured_error": "规则契约 100% 通过（古《连山》原经失传，无独立权威排盘基准）",
+      "what_is_not_externally_benchmarked": "古《连山》原典早已亡佚，不存在可逐项核验的历史权威排盘标准",
+      "school_and_scope_limits": "明确采用现代艮首成卦象意框架，绝不冒充出土原文"
     },
     {
       "id": "meihua-yishu",
       "name": "梅花易数",
-      "classification": "computational_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
-        "邵雍《梅花易数》先天八卦数（乾1兑2离3震4巽5坎6艮7坤8）与体用生克"
+        "邵雍《梅花易数》先天八卦数与体用五行生克"
       ],
-      "independent_sample": "手动报数/测字/时间/随机四模式成卦（本/互/变卦与体用生克）+ cast_timezone 支持",
-      "before_error": "时间模式绑定宿主本地时区",
-      "after_measured_error": "支持显式 cast_timezone，本互变与体用生克 100% 闭环校验",
-      "school_and_scope_limits": "时间起卦纳入分钟/秒数避免连续同分重复（传统派仅用年月日时辰），已在盘面 source 明确标注",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "手动报数/测字/时间/随机四模式本互变卦与体用生克闭环 + cast_timezone 跨时区与非法日期拦截",
+      "measured_error": "规则闭环 100% 通过（未与外部多派梅花软件逐例对照）",
+      "what_is_not_externally_benchmarked": "传统年月日时起卦与现代含分秒防重变体的多派对照",
+      "school_and_scope_limits": "时间起卦纳入分钟/秒数避免连续同分重复，已在盘面 source 明确标注"
     },
     {
       "id": "xiaoliuren-divination",
       "name": "小六壬",
-      "classification": "computational_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
-        "传统六宫掌诀（大安、留连、速喜、赤口、小吉、空亡）顺数法"
+        "传统六宫掌诀（大安/留连/速喜/赤口/小吉/空亡）顺数法"
       ],
-      "independent_sample": "三数 (n1, n2, n3) 落宫公式 i1=(n1-1)%6, i2=(i1+n2-1)%6, i3=(i2+n3-1)%6 + cast_timezone 支持",
-      "before_error": "时间起课绑定宿主时区",
-      "after_measured_error": "掌诀步数精确，支持跨时区 cast_timezone",
-      "school_and_scope_limits": "采用传统六宫版（非九宫扩展版）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "三数落宫步进公式与跨时区 cast_timezone / 非法日期拦截",
+      "measured_error": "六宫步进规则 100% 通过",
+      "what_is_not_externally_benchmarked": "道家九宫扩展版小六壬及各派时辰取数变体",
+      "school_and_scope_limits": "固定采用传统六宫版"
     },
     {
       "id": "qimen-forecast",
       "name": "奇门遁甲",
-      "classification": "computational_and_stochastic_divination",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "紫金山天文台节气交节时刻（冬至后阳遁、夏至后阴遁）",
-        "《奇门遁甲统宗》八门九星八神"
+        "USNO 2024 Solstices & pyswisseph 2.10.3.2 24 节气（底层交节换遁）",
+        "《奇门遁甲统宗》八门九星八神名录"
       ],
-      "independent_sample": "2024-02-04T08:30Z 跨时区（上海/纽约）均按 UTC+8 天文节气准确定为「立春·阳遁」",
-      "before_error": "海外时区按本地农历查节气易产生数小时误差",
-      "after_measured_error": "节气阴阳遁严格按真实 UTC 映射 UTC+8 天文交节校准，支持 cast_timezone",
-      "school_and_scope_limits": "离线排局为简化转盘结构（支持活时/正时/报数），未内置完整拆补/置闰法符头天干三奇六仪排布，已作为已知范围限制记录",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "2024 夏至/冬至当日 00:30 UTC+8 不提前换遁 + 交节 ±15s 跨上海/纽约/伦敦/UTC 精准切换阴阳遁 + 1 月 1 日冬至阳遁",
+      "measured_error": "节气阴阳遁交界误差 <= 3s（getPrevJieQi(false)），彻底消除整日提前换遁",
+      "what_is_not_externally_benchmarked": "完整拆补法/置闰法符头定局、地盘/天盘三奇六仪排布、空亡/马星/暗干",
+      "school_and_scope_limits": "仅节气阴阳遁达天文交节精度；局数与八门九星八神当前为简化转盘模型，不可视为完整拆补/置闰奇门排盘"
     },
     {
       "id": "liuren-skill",
       "name": "大六壬",
-      "classification": "computational_divination",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "《大六壬指南》过中气换将法 + 天盘月将加占时",
-        "VSOP87D 真太阳视黄经"
+        "pyswisseph 2.10.3.2 2024 全部 12 中气（过中气换将）",
+        "《大六壬指南》月将加占时"
       ],
-      "independent_sample": "2024 春分（03:06:24Z）前 02:00Z = 亥将，后 04:00Z = 戌将；支持 cast_timezone",
-      "before_error": "旧实现按农历月份近似月将，中气前后可误差 10~20 天",
-      "after_measured_error": "按太阳视黄经严格过中气换将，交界精度在分钟级以内",
-      "school_and_scope_limits": "月将与天盘旋转已严格天文对齐；三传取用当前为简化离线算法（未内置完整贼克/比用/涉害/遥克/昴星九宗门全发传），已明确标注为范围限制",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "2024 全部 12 个中气前后 ±15s 跨上海/纽约验证 12/12 精准换将（亥->戌->酉->申->未->午->巳->辰->卯->寅->丑->子->亥）",
+      "measured_error": "12 中气换将误差 <= 1.27s（±15s 窗口 12/12 通过）",
+      "what_is_not_externally_benchmarked": "完整四课与九宗门（贼克/比用/涉害/遥克/昴星/别责/八专/伏吟/返吟）三传发传、十二天将与旬空遁干",
+      "school_and_scope_limits": "月将与天盘旋转严格天文对齐；三传取用当前为离线简化算法，不可视为完整大六壬九宗门排课"
     },
     {
       "id": "taiyi-skill",
       "name": "太乙神数",
-      "classification": "computational_macro_cycle",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
         "《太乙金镜式经》上元甲子积年常数 10,153,917 与 72 局周期"
       ],
-      "independent_sample": "2026 年积年 = 10,155,943，局数 = (10155943 % 72) || 72",
-      "before_error": "默认年份依赖宿主时区",
-      "after_measured_error": "积年与 72 局公式精确闭环，支持 cast_timezone",
-      "school_and_scope_limits": "为年家太乙简化主客算框架，不含完整太乙十六神/计神/文昌始击全盘推演",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "2026 年积年 10,155,943 与 72 局模算公式闭环",
+      "measured_error": "公式闭环 100% 通过（未对标完整太乙十六神盘）",
+      "what_is_not_externally_benchmarked": "太乙十六神、文昌/始击/计神/客目/主大将/客大将完整飞宫表",
+      "school_and_scope_limits": "仅实现年家太乙积年、局数与主客算简式框架"
     },
     {
       "id": "jinkoujue",
       "name": "大六壬金口诀",
-      "classification": "computational_divination",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "《大六壬金口诀》过中气换将 + 昼夜贵人歌诀 + 五鼠遁元 + 三阴一阳定用爻",
-        "VSOP87D 真太阳视黄经"
+        "pyswisseph 2.10.3.2 2024 全部 12 中气（过中气换将）",
+        "《大六壬金口诀》昼夜贵人歌诀、五鼠遁元与三阴一阳定用爻"
       ],
-      "independent_sample": "2024 夏至（20:51Z）前 19:00Z = 申将，后 22:00Z = 未将；2024-02-04T08:30Z 纽约跨时区正确定为甲辰 丙寅 寅时",
-      "before_error": "旧实现按公历月份查 MONTH_JIANG 数组，每月中气前后错 15~22 天",
-      "after_measured_error": "严格按真太阳视黄经过中气换将，昼夜贵人/五鼠遁/用爻规则全部精确",
-      "school_and_scope_limits": "昼夜贵人按当地钟表 06:00–18:00 划分（未按卯酉日出日落时刻细调）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "2024 全部 12 中气前后 ±15s 跨上海/纽约 12/12 精准换将；2024-02-04T08:30Z 纽约跨时区四柱；夏令时重叠与非法日期拦截",
+      "measured_error": "12 中气换将误差 <= 1.27s；昼夜贵人/五鼠遁/用爻规则闭环通过",
+      "what_is_not_externally_benchmarked": "按真实地理日出日落（卯酉）划分昼夜贵人、贵神天干遁法与完整神煞库",
+      "school_and_scope_limits": "昼夜贵人按当地钟表 06:00–18:00 划分"
     },
     {
       "id": "xuankong-feixing",
       "name": "玄空飞星风水",
-      "classification": "computational_spatial_calendar",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
-        "《沈氏玄空学》二十四山三元龙阴阳顺逆与洛书九宫飞布法"
+        "《沈氏玄空学》二十四山三元龙阴阳顺逆与洛书九宫下卦飞布法"
       ],
-      "independent_sample": "8 运午山子向（山3逆、向4顺、2024三碧入中）；9 运子山午向（双星会坐、2026一白入中）；strict 模式禁止默认九运午向",
-      "before_error": "无算法错误（S5.1 已强化实测坐向/元运矛盾拦截）",
-      "after_measured_error": "运盘/山盘/向盘/流年紫白与《沈氏玄空学》下卦规则 100% 吻合",
-      "school_and_scope_limits": "固定采用下卦（正局）飞星，未启用兼向替卦（起星）规则；流年飞星按立春换年需结合公历流年使用",
-      "status": "VERIFIED_BENCHMARKED"
+      "independent_sample": "8 运午山子向（山 3 逆、向 4 顺、2024 三碧入中）；9 运子山午向（双星会坐、2026 一白入中）；strict 模式矛盾拦截",
+      "measured_error": "运盘/山盘/向盘/流年紫白与《沈氏玄空学》下卦规则 0 偏差",
+      "what_is_not_externally_benchmarked": "兼向替卦（起星）与流月紫白飞星",
+      "school_and_scope_limits": "固定采用下卦（正局）飞星，未启用兼向替卦"
     },
     {
       "id": "lingqijing",
       "name": "灵棋经",
-      "classification": "stochastic_traditional_oracle",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
         "公版《灵棋经》12 枚棋子（上4/中4/下4）125 卦象结构"
       ],
-      "independent_sample": "上中下各 0..4 共 125 组合索引映射 + 18 个核心名卦 + cast_timezone 支持",
-      "before_error": "起占时间绑定宿主时区",
-      "after_measured_error": "支持 cast_timezone，125 卦索引与种子复现 100% 准确",
-      "school_and_scope_limits": "内置 18 组原典名卦核心辞，其余组合按三才均衡度生成体系简断并配合藏书阁公版《灵棋经》全本查询",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "125 组合索引映射、18 核心名卦、种子复现、跨时区 cast_timezone 与非法日期拦截",
+      "measured_error": "N/A（随机投棋体系；125 索引与契约 100% 通过）",
+      "what_is_not_externally_benchmarked": "其余 107 卦古本全诗未逐句内嵌于引擎（已由藏书阁公版全本承载）",
+      "school_and_scope_limits": "随机投棋体系，内置 18 组核心原典名卦辞"
     },
     {
       "id": "heluo-lishu",
       "name": "河洛理数",
-      "classification": "computational_calendar_school",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "陈抟/邵雍《河洛理数》干支天地配数、五寄艮坤与阳男阴女成卦法"
+        "USNO/NOAA 均时差 & 紫金山天文台节气（底层四柱）",
+        "《河洛理数》干支天地配数、五寄艮坤与阳男阴女成卦法"
       ],
-      "independent_sample": "复用 S5.2/S6 精确真太阳时与天文节气四柱，验证天数/地数/先天命卦/元堂变爻/后天命卦/管运岁数(36..54)",
-      "before_error": "随 baziZiweiEngine 均时差误差约 40s",
-      "after_measured_error": "四柱天文精度与 bazi 同步提升，天地数与后天易位逻辑 100% 闭环",
-      "school_and_scope_limits": "元堂爻推算采用简化时支+天地数取模口径（与传统昼夜阳爻/阴爻数法细则略有简化差异）",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "复用精确真太阳时四柱校验天数/地数/先天命卦/后天命卦/管运岁数(36..54) 与非法日期拦截",
+      "measured_error": "底层四柱与 bazi 同级精度；天地数与后天易位公式闭环通过",
+      "what_is_not_externally_benchmarked": "传统昼夜阳爻/阴爻数法起元堂爻与流月流日卦逐例对照",
+      "school_and_scope_limits": "元堂爻推算采用简化时支+天地数取模口径"
     },
     {
       "id": "xiuyao-hehun",
       "name": "二十八宿宿曜合婚",
-      "classification": "computational_calendar_synastry",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
         "唐·不空译《文殊师利菩萨及诸仙所说吉凶时日善恶宿曜经》27 宿三九秘法"
       ],
-      "independent_sample": "27x27 全对遍历：对称性 distance(A,B)===distance(B,A)，每宿恰有 1 命、2 业胎、8 近(1..4)、8 中(5..8)、8 远(10..13)",
-      "before_error": "中距离（dShort=5..8）与远距离（dShort=10..13）完全颠倒",
-      "after_measured_error": "729 对全组合 0 错误，100% 对称且符合《宿曜经》近/中/远划分",
-      "school_and_scope_limits": "采用中国传统农历月日起宿口诀表（不含牛宿之 27 宿体系），与按太阳/月亮实测恒星黄经起宿的印度 Nakshatra 法不同",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "27×27=729 组合全检：对称性 distance(A,B)===distance(B,A)，每宿恰有 1 命、2 业胎、8 近(1..4)、8 中(5..8)、8 远(10..13)；非法日期拒绝",
+      "measured_error": "729 对全组合 0 误差，100% 对称且符合《宿曜经》远近划分",
+      "what_is_not_externally_benchmarked": "按月亮真实恒星黄经起宿的印度 27 Nakshatra 变体",
+      "school_and_scope_limits": "固定采用中国传统农历月日起宿口诀表（不含牛宿之 27 宿体系）"
     },
     {
       "id": "zeri-huangli",
       "name": "传统择日（黄道吉日）",
-      "classification": "computational_almanac",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "《协纪辨方书》建除十二神、十二黄黑道、二十八宿与通书宜忌",
-        "lunar-javascript"
+        "《协纪辨方书》建除十二神、十二黄黑道、二十八宿（via lunar-javascript）"
       ],
-      "independent_sample": "2026-12-28 建除/二十八宿与独立 lunar-javascript 黄历内核 100% 一致，strict 模式拦截越界与缺省",
-      "before_error": "无算法错误（S5.1 已禁止默认签约/30天与静默截断）",
-      "after_measured_error": "建除、黄黑道、二十八宿与历书基准 0 偏差",
-      "school_and_scope_limits": "综合评分权重为项目规则（结合通书宜忌），未纳入命主个人八字喜用神合参择吉（需结合八字或提示词深断）",
-      "status": "VERIFIED_BENCHMARKED"
+      "independent_sample": "2026-12-28 建除/二十八宿与 lunar-javascript 通书内核一致；strict 模式阻断缺省/越界/非法日期",
+      "measured_error": "建除、黄黑道、二十八宿与通书历法核 0 偏差",
+      "what_is_not_externally_benchmarked": "董公择日全表、个人八字喜用神合参择吉与吉时自动筛选",
+      "school_and_scope_limits": "综合评分权重为项目规则，不含个人八字合参"
     },
     {
       "id": "lenormand",
       "name": "雷诺曼牌",
-      "classification": "stochastic_deck_contract",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
-        "传统 36 张小雷诺曼牌谱（1 骑士 .. 36 十字架与扑克花色对应）"
+        "传统 36 张小雷诺曼牌谱（1 骑士 .. 36 十字架）"
       ],
       "independent_sample": "36 张唯一牌库、三/五/九牌阵不放回抽牌、AI 失败锁盘锁 ID",
-      "before_error": "无算法错误",
-      "after_measured_error": "36 张全检无重无漏，真随机/固定种子双模式通过",
-      "school_and_scope_limits": "随机抽牌体系，不含 36 张全铺大桌牌阵（Grand Tableau）几何镜像计算",
-      "status": "VERIFIED_STOCHASTIC"
+      "measured_error": "N/A（随机抽牌体系；36 张牌库契约 100% 通过）",
+      "what_is_not_externally_benchmarked": "随机抽牌无外部唯一标准答案；不含 36 张全铺大桌牌阵（Grand Tableau）几何镜像",
+      "school_and_scope_limits": "支持三/五/九牌阵不放回真随机与固定种子复现"
     },
     {
       "id": "runes",
       "name": "北欧卢恩符文",
-      "classification": "stochastic_deck_contract",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
-        "24 古弗萨克（Elder Futhark）三大符文家族与 8 枚对称无逆位符文规范"
+        "24 古弗萨克（Elder Futhark）三大家族与 8 枚对称非逆位符文规范"
       ],
-      "independent_sample": "24 枚唯一符文 + 精确 8 枚 reversible=false 对称符文校验",
-      "before_error": "Markdown 提示文案误写为「9 枚」对称无逆位符文（数据实际为 8 枚）",
-      "after_measured_error": "数据与文案 100% 统一为 8 枚对称符文，抽符无重",
-      "school_and_scope_limits": "采用现代主流 8 枚非逆位共识（Gebo/Hagalaz/Isa/Jera/Eihwaz/Sowilo/Ingwaz/Dagaz），部分现代流派亦将 Nauthiz 视为非逆位",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "24 枚唯一符文 + 精确 8 枚 reversible=false 对称符文与文案一致性校验",
+      "measured_error": "N/A（随机抽符体系；24/8 契约与文案 100% 一致）",
+      "what_is_not_externally_benchmarked": "随机抽符无唯一外部答案；部分现代流派亦将 Nauthiz 视为非逆位",
+      "school_and_scope_limits": "采用现代主流 8 枚对称非逆位规范"
     },
     {
       "id": "geomancy",
       "name": "中世纪地占术（15 位盾牌盘）",
-      "classification": "stochastic_with_exact_algebra",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
         "Cornelius Agrippa, Fourth Book of Occult Philosophy",
         "John Michael Greer, The Art and Practice of Geomancy"
       ],
       "independent_sample": "16 符象全核对（Puer=1101, Puella=1011）+ 40 种子 XOR 盾牌代数与法官偶点定理（Judge 奇数点之和恒为偶）",
-      "before_error": "16 符象字典中 Puer（1101）与 Puella（1011）点阵互换",
-      "after_measured_error": "16 符象与 Agrippa/Greer 经典表 100% 吻合，XOR 推演与法官偶点定理 40/40 通过",
-      "school_and_scope_limits": "生成完整 15 位盾牌盘（四母/四女/四侄/二证人/法官/调解人），未展开 12 宫天宫图转置",
-      "status": "VERIFIED_UPGRADED"
+      "measured_error": "16 符象点阵与 Agrippa/Greer 原典表 0 偏差；40/40 盾牌推演定理通过",
+      "what_is_not_externally_benchmarked": "12 宫天宫图转置（House Chart）与四母生成环节（属随机抽演）",
+      "school_and_scope_limits": "生成完整 15 位盾牌盘（四母至调解人）"
     },
     {
       "id": "numerology",
       "name": "生命灵数（毕达哥拉斯九宫格）",
-      "classification": "computational_arithmetical",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
         "Pythagorean Numerology 全位累加法 + Master Numbers (11/22/33)"
       ],
-      "independent_sample": "1992-05-18 -> 35 -> 8 (2026 流年 6); 1983-11-06 -> Master 11; 1990-02-01 -> Master 22",
-      "before_error": "无算法错误",
-      "after_measured_error": "所有算例 0 偏差",
-      "school_and_scope_limits": "采用整串日期各位相加派（与年月日分别化简再相加派在极少数大师数边界存在流派差异）",
-      "status": "VERIFIED_BENCHMARKED"
+      "independent_sample": "1992-05-18 -> 35 -> 8 (2026 流年 6)；1983-11-06 -> Master 11；1990-02-01 -> Master 22；非法日期 2024-02-30/2023-02-29 拒绝",
+      "measured_error": "算术公式与非法日期边界 0 偏差（不同灵数流派存在分别化简法差异）",
+      "what_is_not_externally_benchmarked": "姓名字母灵数（Chaldean/Pythagorean Name Number）与年月日分别化简派",
+      "school_and_scope_limits": "固定采用整串出生日期各位累加法"
     },
     {
       "id": "mayan-tzolkin",
       "name": "玛雅 13 月亮历（Tzolk'in）",
-      "classification": "computational_calendar",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
         "Foundation for the Law of Time (lawoftime.org) Dreamspell 13 Moon Calendar"
       ],
-      "independent_sample": "1987-07-26=Kin 34, 2012-07-26=Kin 59, 2012-12-21=Kin 207, 2013-07-26=Kin 164, 2024-07-26=Kin 19, 2024-02-28=Kin 131, 2024-03-01=Kin 132",
-      "before_error": "使用 Dreamspell 基准日却误计 2/29 闰日，每跨一个闰年相对官方漂移 1 Kin（如 1987 年漂移 7 Kin，2024 年漂移 3 Kin）",
-      "after_measured_error": "7/7 官方锚点 0 Kin 误差；2/29 明确标记 is_leap_day=true (0.0.Hunab Ku)",
-      "school_and_scope_limits": "明确限定为荷西·阿圭列斯 Dreamspell 13 月亮历体系（不计 2/29 闰日），不同于古典玛雅长纪年 GMT 584283 连续计数体系",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "7/7 独立官方公布锚点：1987-07-26=Kin 34, 2012-07-26=Kin 59, 2012-12-21=Kin 207, 2013-07-26=Kin 164, 2024-07-26=Kin 19, 2024-02-28=Kin 131, 2024-03-01=Kin 132；2024-02-29=0.0.Hunab Ku；拒绝非闰年 2023-02-29",
+      "measured_error": "7/7 官方锚点 0 Kin 误差",
+      "what_is_not_externally_benchmarked": "古典玛雅长纪年 GMT 584283 连续计数体系（刻意区别于 Dreamspell）",
+      "school_and_scope_limits": "明确限定为荷西·阿圭列斯 Dreamspell 13 月亮历体系（不计 2/29 闰日）"
     },
     {
       "id": "human-design",
       "name": "人类图（Human Design）",
-      "classification": "computational_astronomical_partial",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
         "Ra Uru Hu Rave I'Ching 64-Gate Mandala (Gate 41 starts 302.0° Tropical)",
-        "VSOP87D 精确 88.0° 太阳弧牛顿迭代"
+        "完整 VSOP87D 精确 88.0° 太阳弧反求"
       ],
       "independent_sample": "1992-01-15（近日点 ~86.6 天）与 1992-07-15（远日点 ~91.8 天）真实太阳经度差均为 88.000° ± 0.001°",
-      "before_error": "采用固定 88.7 天倒推设计时间，冬夏太阳弧误差可达 3.6°（跨闸门/跨爻）",
-      "after_measured_error": "太阳/地球四闸门精确至 88.000° ± 0.001°（零跨爻偏差）",
-      "school_and_scope_limits": "太阳/地球黑白四柱（人生角色 Profile + 轮回交叉）已按精确 88° 天文黄经计算；其余 11 星体通道、九大能量中心定义、类型与内在权威目前仍为离线简化启发模型，已在 contextJson.calculation_scope 明确披露",
-      "status": "VERIFIED_UPGRADED_WITH_DISCLOSED_SCOPE"
+      "measured_error": "太阳/地球四闸门精确至 88.000° ± 0.001°（零跨爻偏差）",
+      "what_is_not_externally_benchmarked": "其余 11 星体（月/南北交/水金火木土天海冥）闸门、36 通道全矩阵、九大能量中心定义、能量类型与内在权威",
+      "school_and_scope_limits": "仅太阳/地球黑白四柱达天文级精度；能量类型与九中心为离线简化启发模型，已在 contextJson.calculation_scope 明确披露"
     },
     {
       "id": "xiaochengtu",
       "name": "周易小成图九宫",
-      "classification": "computational_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
-        "霍斐然《周易小成图》后天洛书九宫地盘（4-9-2/3-5-7/8-1-6）与四正四隅天地盘、阖辟往来四象"
+        "霍斐然《周易小成图》洛书九宫地盘（4-9-2/3-5-7/8-1-6）与四正四隅阖辟往来规则"
       ],
-      "independent_sample": "手动 789786 动爻 [3,6] 九宫布盘与洛书序验证 + cast_timezone 支持",
-      "before_error": "起盘时刻绑定宿主时区",
-      "after_measured_error": "洛书九宫布盘、动爻与四象统计 100% 闭环，支持 cast_timezone",
-      "school_and_scope_limits": "采用霍氏四正（本/变）四隅（互/变互）九宫布盘与阴阳四象阖辟往来判定",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "手动 789786 动爻 [3,6] 九宫布盘与洛书序闭环校验 + cast_timezone 跨时区与非法日期拦截",
+      "measured_error": "规则闭环 100% 通过（未与外部小成图软件逐例对标）",
+      "what_is_not_externally_benchmarked": "霍氏原书动态推演、中宫取用多派细则的外部独立盘例集对标",
+      "school_and_scope_limits": "采用固定四正（本/变）四隅（互/变互）九宫布盘与阴阳四象判定"
     },
     {
       "id": "yapai-shenshu",
       "name": "牙牌神数（32 牌）",
-      "classification": "stochastic_deck_with_pattern_rules",
+      "evidence_tier": "stochastic_distribution_or_deck_contract",
       "authoritative_sources": [
-        "传统 32 扇天九骨牌全谱（文牌 11 对 22 扇 + 武牌 10 扇）与不同/五子/分相/合巧/对副成副规则"
+        "传统 32 扇天九骨牌全谱（文牌 11 对 22 扇 + 武牌 10 扇）与成副规则"
       ],
-      "independent_sample": "32 扇结构完整性（22 文 + 10 武）、三副成副校验、cast_timezone 支持及 125 签缺口披露",
-      "before_error": "起占时刻绑定宿主时区",
-      "after_measured_error": "32 扇牌谱与成副规则 0 偏差，支持 cast_timezone",
-      "school_and_scope_limits": "因无开源公版《牙牌神数》125 签全本古诗，未虚构签诗原文并在盘面与引文层诚实标缺",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "32 扇结构完整性（22 文 + 10 武）、三副成副规则、cast_timezone 跨时区与非法日期拦截",
+      "measured_error": "N/A（随机抽牌体系；32 扇牌谱与成副规则 0 偏差）",
+      "what_is_not_externally_benchmarked": "《牙牌神数》125 签古诗全本（无开源公版底本，诚实标缺未伪造）",
+      "school_and_scope_limits": "仅输出真实 32 扇骨牌三副成副与点数，绝不编造 125 签诗"
     },
     {
       "id": "huangji-jingshi",
       "name": "皇极经世",
-      "classification": "computational_macro_cycle",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
         "邵雍《皇极经世书》先天六十卦圆图去四正卦（1984 甲子入火风鼎基准）"
       ],
       "independent_sample": "1984=火风鼎、2024 甲辰=雷火丰、2025 乙巳=泽火革、2026 丙午=天火同人；越界年份(-7000/0/4500)显式标警",
-      "before_error": "无算法错误（V4.1 已建立支持范围公元 1–3000 年与越界警告）",
-      "after_measured_error": "独立年卦样本 4/4 吻合，越界拦截 3/3 生效",
-      "school_and_scope_limits": "支持公元 1–3000 年午会区间；十年旬卦按先天六十卦顺推（与六爻动变派不同，已在摘要注明）",
-      "status": "VERIFIED_BENCHMARKED"
+      "measured_error": "独立值年卦样本 4/4 吻合，越界告警 3/3 生效",
+      "what_is_not_externally_benchmarked": "十年旬卦的六爻动变派（当前采用先天六十卦顺推口径）与公元 1 年前历史历元",
+      "school_and_scope_limits": "支持公元 1–3000 年午会区间，超界明确告警"
     },
     {
       "id": "huangji-guice",
       "name": "皇极轨策",
-      "classification": "computational_calendar_school",
+      "evidence_tier": "partial_external_benchmark_with_simplified_rules",
       "authoritative_sources": [
-        "扬雄《太玄经》干支太玄数",
-        "《周易·系辞上》大衍策数（阳 36 / 阴 24）"
+        "USNO/NOAA 均时差 & 紫金山天文台节气（底层四柱）",
+        "扬雄《太玄经》干支太玄数与《周易·系辞上》大衍策数（阳 36 / 阴 24）"
       ],
-      "independent_sample": "四柱太玄数之和 + ce_shu = 36*阳 + 24*阴 (144..216) 数学闭环 + 精确真太阳时四柱",
-      "before_error": "随 baziZiweiEngine 均时差误差约 40s",
-      "after_measured_error": "四柱精度同步升级，太玄数与大衍策数 0 误差",
-      "school_and_scope_limits": "未内置明清《声音唱和图》古音三十六字母反切全表，已明确标缺",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "精确真太阳时四柱 + ce_shu = 36*阳 + 24*阴 数学闭环 + 非法日期拦截",
+      "measured_error": "底层四柱与 bazi 同级精度；太玄数与大衍策数公式 0 误差",
+      "what_is_not_externally_benchmarked": "明清《声音唱和图》古音三十六字母反切全表（明确标缺未伪造）",
+      "school_and_scope_limits": "基于四柱太玄数与大衍轨策公式，不含古音反切表"
     },
     {
       "id": "yanqin",
       "name": "演禽（二十八宿）",
-      "classification": "computational_calendar_divination",
+      "evidence_tier": "external_authoritative_benchmark",
       "authoritative_sources": [
         "《协纪辨方书》/《御定星历考原》/通行通书二十八宿七曜值日宿历法",
         "lunar-javascript getXiu()"
       ],
-      "independent_sample": "1984-01-01..2026-12-28 共 7 个独立日期（含 2000-01-01=胃土雉、01-02=昴日鸡、01-03=毕月乌）与历书 7/7 吻合 + cast_timezone 支持",
-      "before_error": "基准宿误设为索引 2（氐土貉），相对《协纪辨方书》及通行通书整体偏移 14 宿",
-      "after_measured_error": "7/7 跨年代日期 0 宿误差，星期七曜严格同步，支持跨时区 cast_timezone",
-      "school_and_scope_limits": "各派演禽在活曜与翻禽步法上略有流派差异，当前固定采用通行值日宿+时禽顺演+七曜翻禽+退三倒将法；无逐句核对公版《禽星易见》底本，古籍层返回 0 条",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "1984-01-01..2026-12-28 共 7 个独立日期（含 2000-01-01=胃土雉、01-02=昴日鸡、01-03=毕月乌）与历书 7/7 吻合；跨时区 cast_timezone 及非法日期拒绝",
+      "measured_error": "7/7 跨年代值日宿 0 宿误差，星期七曜严格同步",
+      "what_is_not_externally_benchmarked": "各派演禽活曜/翻禽/倒将步法差异（当前采用固定规则）及《禽星易见》公版底本逐句引文",
+      "school_and_scope_limits": "值日宿已外部对标；时禽/翻禽/倒将为固定规则；古籍层诚实返回 0 条"
     },
     {
       "id": "cezi",
       "name": "传统测字",
-      "classification": "computational_lookup_and_divination",
+      "evidence_tier": "deterministic_rule_and_invariant_test",
       "authoritative_sources": [
-        "《康熙字典》高频字康熙笔画",
-        "程省《测字秘牒》十法"
+        "《康熙字典》高频字康熙笔画抽检",
+        "程省《测字秘牒》十法框架"
       ],
-      "independent_sample": "明=8画、吉=6画、水=4画精确校验；未收录生僻字「龖」诚实标缺不伪造笔画 + cast_timezone 支持",
-      "before_error": "起测时间绑定宿主时区",
-      "after_measured_error": "已知字康熙笔画精确、生僻字 0 编造，支持 cast_timezone",
-      "school_and_scope_limits": "仅内置高频常用字康熙笔画表（非八万字全量康熙字库），遇到生僻字自动跳过梅花起卦并如实提示",
-      "status": "VERIFIED_UPGRADED"
+      "independent_sample": "明=8画、吉=6画、水=4画精确校验；未收录生僻字「龖」诚实标缺不伪造笔画 + cast_timezone 与非法日期拦截",
+      "measured_error": "抽检常用字笔画精确、生僻字 0 编造（非全字库外部对标）",
+      "what_is_not_externally_benchmarked": "《康熙字典》全部四万余字部首笔画库与自动字形拆解",
+      "school_and_scope_limits": "仅内置高频常用字康熙笔画表，遇生僻字自动跳过梅花起卦并如实提示"
     },
     {
       "id": "mingyu",
       "name": "命宇综合",
-      "classification": "deferred_untouched",
+      "evidence_tier": "deferred_untouched",
       "authoritative_sources": [
         "按项目指令暂缓，保持原状不开发不修改"
       ],
-      "independent_sample": "仅纳入 41 模块注册表与 174 确定性基线回归监控（其基线 hash 变动仅因测试夹具调用共享 baziZiweiEngine 的 Meeus 均时差升级）",
-      "before_error": "N/A（暂缓）",
-      "after_measured_error": "N/A（暂缓，未改源码）",
-      "school_and_scope_limits": "明确暂缓模块，不在 S6 开发范围内",
-      "status": "DEFERRED_UNTOUCHED"
+      "independent_sample": "仅纳入 41 模块注册表与 174 确定性基线回归监控（其基线相对 aef232b 变化仅因夹具调用共享 baziZiweiEngine 的 Meeus 均时差升级，相对 f39a0db 0 变化）",
+      "measured_error": "N/A（暂缓，未改源码）",
+      "what_is_not_externally_benchmarked": "暂缓模块，不在 S6 核验与开发范围内",
+      "school_and_scope_limits": "明确暂缓模块"
     }
   ],
   "remaining_known_gaps": [
-    "人类图（human-design）：太阳/地球 88.0° 太阳弧已精确至 <0.001°，但其余 11 星体通道矩阵、九大能量中心定义、类型与内在权威仍为离线简化启发逻辑（已在 contextJson.calculation_scope 明确披露）。",
-    "西洋占星（western-astro）与印度吠陀（vedic-*）：当前采用整宫制（Whole Sign），未提供 Placidus/Koch/Sripati 等不等宫制；行星星历覆盖 1800–2050 AD（JPL Standish Table 2a 区间），超出该区间精度将自然退化。",
-    "七政四余（qizheng-siyu）：二十八宿按等分 360°/28 映射（未采用古代不等距赤道宿度），紫气为虚星按传统 28 年周天推演，立命采用天文实测上升而非古典卯时加太阳过宫简法。",
-    "奇门遁甲（qimen-forecast）与大六壬（liuren-skill）：节气阴阳遁与过中气换将已达天文级精度，但奇门离线排局未实现拆补/置闰完整符头三奇六仪盘，大六壬三传未实现完整九宗门发传。",
-    "中式占卜独立页 UI（CastScreen / NewSystemsScreen）：底层引擎已全部支持显式 cast_timezone 并经回归验证，但独立页面尚未新增手动切换起课 IANA 时区选择器（默认取设备浏览器本地时区）。",
-    "浏览器验证仅在 Chromium（Playwright 36 + 3 项）完成，未在 Safari/WebKit、Firefox 或真机移动端实测。"
+    "人类图（human-design）：意识/设计太阳与地球 88.0° 太阳弧已按完整 VSOP87D 精确至 <0.001°，但其余 11 星体 36 通道矩阵、九大能量中心定义、类型与内在权威仍为离线简化启发逻辑（已在 contextJson.calculation_scope 明确披露）。",
+    "西洋占星（western-astro）与印度吠陀（vedic-*）：采用整宫制（Whole Sign），未提供 Placidus/Koch/Sripati 等不等宫制；行星星历通过 astronomy-engine 2.1.19 在 1850–2049 区间已验证 <= 0.0064°，超出该区间未做独立对标。",
+    "七政四余（qizheng-siyu）：二十八宿按等分 360°/28 映射（未采用古代不等距赤道宿度），紫气按传统 28 年周天推演，立命采用天文实测上升而非古典卯时加太阳过宫简法。",
+    "奇门遁甲（qimen-forecast）、大六壬（liuren-skill）与金口诀（jinkoujue）：交节换遁与 12 中气过中气换将已达天文秒级精度，但奇门未实现拆补/置闰完整符头三奇六仪盘，大六壬三传未实现完整九宗门发传，金口诀昼夜贵人按 06:00–18:00 民用钟表划分（非真实日出日落）。",
+    "历史时区（timezoneUtils.ts）：1900 年之前实行地方平太阳时（LMT）含非整数秒偏移的历史城市在分钟级偏移换算中存在秒级舍入。",
+    "中式占卜独立页 UI（CastScreen / NewSystemsScreen）：底层引擎已全部支持显式 cast_timezone 与 dst_preference 并经回归验证，但独立页面尚未新增手动切换起课 IANA 时区/夏令时重叠选择器（默认取设备浏览器本地时区）。",
+    "命宇综合（mingyu）按项目指令保持暂缓未改。",
+    "浏览器自动化验证仅在 Playwright Chromium（36 + 3 项）完成，未在 Safari/WebKit、Firefox 或真机移动端实测，且全程未调用任何付费大模型 API。"
   ],
-  "overall_conclusion": "REVIEWED_WITH_LIMITATIONS"
+  "overall_conclusion": "REVIEWED_AND_UNIFIED_WITH_DISCLOSED_LIMITATIONS"
 }

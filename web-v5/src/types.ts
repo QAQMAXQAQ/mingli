@@ -327,6 +327,25 @@ export interface SkillCategoryGroup {
 
 export type DstPreference = "earlier" | "later";
 
+export interface CastAdvancedState {
+  /** false = 实时当前时刻；true = 按所填公历日期与时刻起课 */
+  useCustomDateTime: boolean;
+  /** 公历日期 YYYY-MM-DD */
+  castDate: string;
+  /** 当地时刻 HH:MM（或 HH:MM:SS） */
+  castTime: string;
+  /** 起课 IANA 时区（或显式 UTC±HH:MM） */
+  castTimezone: string;
+  /** 夏令时回拨重叠时的先后消歧（earlier=第一次/夏令时，later=第二次/标准时） */
+  dstPreference?: DstPreference;
+  /** 起课地点城市名 */
+  city: string;
+  /** 起课地点纬度（字符串保留以拦截非法输入，避免被静默改成 0） */
+  latitude: string;
+  /** 起课地点经度（字符串保留以拦截非法输入，避免被静默改成 0） */
+  longitude: string;
+}
+
 export interface BirthProfile {
   id: string;
   name: string;

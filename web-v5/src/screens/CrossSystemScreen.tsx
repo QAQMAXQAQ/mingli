@@ -16,6 +16,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { AdvancedCastOptions } from "../components/AdvancedCastOptions";
 import { computeDailyTransitInfo } from "../components/DailyTransitBar";
 import {
   getPalaceDirectionForMountain,
@@ -189,7 +190,11 @@ export const CrossSystemScreen: React.FC<Props> = ({
   }, [allProfiles, profileAId, partnerProfileId]);
 
   const [calcInputs, setCalcInputs] = useState<CrossSystemCalcInputs>(() =>
-    createInitialCrossSystemCalcInputs()
+    createInitialCrossSystemCalcInputs(new Date().getFullYear(), {
+      city: profile.city,
+      latitude: profile.latitude,
+      longitude: profile.longitude,
+    })
   );
 
   const profileA = useMemo(
@@ -1426,38 +1431,58 @@ export const CrossSystemScreen: React.FC<Props> = ({
             )}
 
             {reqs.needsYanqin && (
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[10px] text-inkMuted mb-0.5">演禽占断日期（留空用今日）</label>
-                  <input
-                    type="date"
-                    value={calcInputs.yanqin.targetDate}
-                    onChange={(e) =>
-                      setCalcInputs((prev) => ({
-                        ...prev,
-                        yanqin: { ...prev.yanqin, targetDate: e.target.value },
-                      }))
-                    }
-                    className="w-full rounded-xl bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-inkMuted mb-0.5">演禽占断时刻（留空用当前）</label>
-                  <input
-                    type="time"
-                    value={calcInputs.yanqin.timeStr}
-                    onChange={(e) =>
-                      setCalcInputs((prev) => ({
-                        ...prev,
-                        yanqin: { ...prev.yanqin, timeStr: e.target.value },
-                      }))
-                    }
-                    className="w-full rounded-xl bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
-                  />
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-inkMuted mb-0.5">演禽占断日期（留空沿用高级起课/今日）</label>
+                    <input
+                      type="date"
+                      value={calcInputs.yanqin.targetDate}
+                      onChange={(e) =>
+                        setCalcInputs((prev) => ({
+                          ...prev,
+                          yanqin: { ...prev.yanqin, targetDate: e.target.value },
+                        }))
+                      }
+                      className="w-full rounded-xl bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-inkMuted mb-0.5">演禽占断时刻（留空沿用高级起课/当前）</label>
+                    <input
+                      type="time"
+                      value={calcInputs.yanqin.timeStr}
+                      onChange={(e) =>
+                        setCalcInputs((prev) => ({
+                          ...prev,
+                          yanqin: { ...prev.yanqin, timeStr: e.target.value },
+                        }))
+                      }
+                      className="w-full rounded-xl bg-obsidian border border-line px-2 py-1.5 text-xs text-ink outline-none focus:border-gold"
+                    />
+                  </div>
                 </div>
               </div>
             )}
           </section>
+        )}
+
+        {/* Default-collapsed Advanced Cast Options shared across all divination / cast chapters */}
+        {reqs.needsCastMoment && (
+          <AdvancedCastOptions
+            value={calcInputs.castAdvanced}
+            onChange={(next) => {
+              resetLockedDraft();
+              setCalcInputs((prev) => ({ ...prev, castAdvanced: next }));
+            }}
+            defaultLocation={{
+              city: profileA.city,
+              latitude: profileA.latitude,
+              longitude: profileA.longitude,
+            }}
+            locationAffectsChart={reqs.needsPrashna}
+            title="高级起课设置（合参起课分章统一地点 / 日期时间 / 时区）"
+          />
         )}
 
         {/* Consensus / Divergence Mode Selector */}

@@ -1,4 +1,5 @@
 import type { BirthProfile } from "../../types";
+import { parseStrictWallClock } from "../../utils/timezoneUtils";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
 
 const SOLAR_SEALS = [
@@ -64,10 +65,11 @@ function dreamspellSerialDay(y: number, m: number, d: number): number {
 const DREAMSPELL_ANCHOR_SERIAL = dreamspellSerialDay(2012, 12, 21); // Kin 207 蓝水晶手
 
 function computeKin(solarDate: string): { kin: number; isLeapDay: boolean } {
-  const [y, m, d] = solarDate.split("-").map(Number);
-  const sy = y || 1995;
-  const sm = m || 6;
-  const sd = d || 15;
+  const wall = parseStrictWallClock(solarDate, "12:00");
+  if (!wall) {
+    throw new Error(`玛雅历出生公历日期无效（${solarDate}），严禁静默归一化或回退默认日期。`);
+  }
+  const { year: sy, month: sm, day: sd } = wall;
   const isLeapDay = sm === 2 && sd === 29;
   const diffDays = dreamspellSerialDay(sy, sm, sd) - DREAMSPELL_ANCHOR_SERIAL;
   const kin = ((((207 - 1 + diffDays) % 260) + 260) % 260) + 1;

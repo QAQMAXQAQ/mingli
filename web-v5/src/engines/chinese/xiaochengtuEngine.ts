@@ -1,3 +1,4 @@
+import type { DstPreference } from "../../types";
 import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
@@ -92,10 +93,15 @@ export function castXiaochengtuOffline(params: {
   manual_input?: string;
   timestamp?: string;
   cast_timezone?: string;
+  dst_preference?: DstPreference;
   seed?: number;
 }): EngineResult {
   const rng = typeof params.seed === "number" ? createSeededRng(params.seed) : null;
-  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const cm = resolveCastMoment({
+    timestamp: params.timestamp,
+    castTimezone: params.cast_timezone,
+    dstPreference: params.dst_preference,
+  });
   const sizhu = cm.sizhu;
 
   const mode = params.cast_mode || "random";

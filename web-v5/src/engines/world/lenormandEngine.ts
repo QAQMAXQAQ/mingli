@@ -1,5 +1,6 @@
+import type { DstPreference } from "../../types";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
-import { createSeededRng } from "../../utils/seededRandom";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 
 export interface LenormandCard {
   num: number;
@@ -85,10 +86,24 @@ export function drawLenormandOffline(params: {
   question: string;
   spread?: "three" | "five" | "nine";
   seed?: number;
+  timestamp?: string;
+  cast_timezone?: string;
+  dst_preference?: DstPreference;
 }): EngineResult {
   const spreadKey = params.spread || "three";
   const meta = SPREAD_META[spreadKey] || SPREAD_META.three;
   const count = meta.positions.length;
+  const hasCastTime =
+    params.timestamp !== undefined ||
+    params.cast_timezone !== undefined ||
+    params.dst_preference !== undefined;
+  const cm = hasCastTime
+    ? resolveCastMoment({
+        timestamp: params.timestamp,
+        castTimezone: params.cast_timezone,
+        dstPreference: params.dst_preference,
+      })
+    : null;
 
   let picked: LenormandCard[] = [];
   if (typeof params.seed === "number") {
@@ -120,6 +135,7 @@ export function drawLenormandOffline(params: {
   const contextJson: Record<string, unknown> = {
     system: "雷诺曼牌（36 张古典体系）",
     question: params.question,
+    ...(cm ? { cast_time: cm.timeStr, cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
     spread_key: spreadKey,
     spread: meta.label,
     overall_mood: mood,

@@ -1,4 +1,5 @@
 import type { BirthProfile } from "../../types";
+import { parseStrictWallClock } from "../../utils/timezoneUtils";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
 
 const LIFE_PATH_META: Record<number, { title: string; trait: string; challenge: string }> = {
@@ -67,10 +68,11 @@ export function calculateNumerologyOffline(params: {
   question: string;
   target_year?: number;
 }): EngineResult {
-  const [y, m, d] = params.profile.solar_date.split("-").map(Number);
-  const year = y || 1995;
-  const month = m || 6;
-  const day = d || 15;
+  const wall = parseStrictWallClock(params.profile.solar_date, "12:00");
+  if (!wall) {
+    throw new Error(`生命灵数出生公历日期无效（${params.profile.solar_date}），严禁静默归一化或回退默认日期。`);
+  }
+  const { year, month, day } = wall;
   const targetYear = params.target_year || new Date().getFullYear();
 
   const rawDigits = `${year}${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`

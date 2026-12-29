@@ -1,3 +1,4 @@
+import type { DstPreference } from "../../types";
 import { resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
@@ -69,11 +70,16 @@ export function castCeziOffline(params: {
   question: string;
   timestamp?: string;
   cast_timezone?: string;
+  dst_preference?: DstPreference;
 }): EngineResult {
   const cleaned = (params.characters || "").replace(/[^\u4e00-\u9fff]/g, "").slice(0, 4);
   const chars = cleaned.length > 0 ? cleaned.split("") : ["吉"];
 
-  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const cm = resolveCastMoment({
+    timestamp: params.timestamp,
+    castTimezone: params.cast_timezone,
+    dstPreference: params.dst_preference,
+  });
   const sizhu = cm.sizhu;
   const hourBranchNum = Math.floor(((cm.hour + 1) % 24) / 2) + 1; // 1..12
 

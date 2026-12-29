@@ -1,0 +1,1784 @@
+{
+  "schema_version": "v5-s6-a2-1.0",
+  "phase": "V5-S6-A.2 起课时区统一、独立与合参等价、高级起课 UI 与 174 基线逐项核验",
+  "base_commit": "f39a0db",
+  "built_upon_uncommitted_round": "V5-S6 第二轮复核修订（已保留全部已有成果）",
+  "workspace_isolation": {
+    "allowed_dir": "web-v5/",
+    "modified_outside_web_v5": false,
+    "mobile_v4_untouched": true,
+    "mingyu_untouched": true,
+    "workflows_untouched": true,
+    "docs_untouched": true,
+    "git_commit_or_push_performed": false,
+    "paid_api_calls_performed": 0
+  },
+  "independent_acceptance_failure_reproduced_and_fixed": {
+    "repro_case": {
+      "device_timezone": "America/New_York",
+      "skill_id": "liuyao-divination",
+      "timestamp": "2024-02-04T03:30:00",
+      "seed": 45,
+      "astronomical_fact": "America/New_York 2024-02-04 03:30:00 EST (UTC-5) = 2024-02-04T08:30:00.000Z = 2024-02-04 16:30:00 UTC+8，位于 2024 年立春（16:26:53 UTC+8）之后 3 分 07 秒，必须为甲辰年丙寅月；当地日时按流派为戊戌日甲寅时。"
+    },
+    "root_cause_before_fix": [
+      "seededRandom.ts 中 resolveCastMoment 在省略 castTimezone 时将 castTimezone 保持为 null，随后通过 `castTimezone ? ecAstroUtc8.getYear() : ecLocal.getYear()` 回退到了当地钟表构造的 ecLocal（lunar-javascript 将 03:30 视作北京时间凌晨 03:30，早于立春 16:26:53），导致省略时区错判为「癸卯 乙丑」，而显式传 America/New_York 为「甲辰 丙寅」。",
+      "yanqinEngine.ts 在省略 cast_timezone 时完全绕开 resolveCastMoment 直接调用 Solar.fromYmdHms，且仅传 time_str 时误用宿主本地日期而非目标时区日期。",
+      "crossSystemExecutor.ts 未向奇门/六爻/梅花/金口诀/小成图/演禽/塔罗透传 cast_timezone 与 dst_preference，且印度即时盘与独立 VedicPrashnaScreen 各自实现，存在参数与重叠消歧不一致。"
+    ],
+    "verified_after_fix": {
+      "omitted_cast_timezone_sizhu": "甲辰 丙寅 戊戌 甲寅",
+      "explicit_ny_cast_timezone_sizhu": "甲辰 丙寅 戊戌 甲寅",
+      "omitted_cast_timezone_field": "America/New_York",
+      "omitted_cast_utc_iso": "2024-02-04T08:30:00.000Z",
+      "context_json_deep_equal": true,
+      "offline_markdown_equal": true,
+      "pre_lichun_0320_both_sizhu": "癸卯 乙丑 戊戌 甲寅",
+      "regression_test_id": "V5-S6-A2-REG-01",
+      "browser_e2e_test_id": "V5-S6-A2-E2E-01"
+    }
+  },
+  "implemented_fixes": [
+    {
+      "id": "A2-01",
+      "summary": "seededRandom.ts 统一设备 IANA 时区解析与交节年月柱，杜绝双重修正",
+      "details": "新增 resolveDeviceTimeZone() 优先解析 Intl.DateTimeFormat().resolvedOptions().timeZone（兜底固定 UTC 偏移）；resolveCastMoment 与 resolveEngineNow 无论是否显式传 castTimezone 均走同一条严格解析路径：无偏移钟表时间经 requireResolvedLocalDateTimeToUtc 换算真实 UTC 并保留原 wallParts（绝不二次偏移），带偏移或即时时刻单次映射到目标时区；年月柱恒取真实 UTC 映射至 UTC+8 的精确交节四柱（ecAstroUtc8），日时按各术数流派取当地钟表（ecLocal）。",
+      "files": [
+        "web-v5/src/utils/seededRandom.ts"
+      ]
+    },
+    {
+      "id": "A2-02",
+      "summary": "全部起课引擎统一接入设备 IANA 时区、精确交节年月、夏令时重叠消歧与元数据记录",
+      "details": "修复 yanqinEngine.ts 移除省略 cast_timezone 的旁路分支并用 formatLocalDate(now, effectiveTz) 修复缺省日期；divinationEngine / jinkoujue / lingqijing / xiaochengtu / yapai / yanqin / cezi 全量统一输出 cast_timezone 与 cast_utc_iso，使省略时区 === 显式设备 IANA（deepEqual）；tarotEngine 接入 castTimezone；抽取共享 vedic/prashnaEngine.ts（castVedicPrashnaOffline）；lenormand / runes / geomancy 支持可选自定义起课时刻与严格校验。",
+      "files": [
+        "web-v5/src/engines/divinationEngine.ts",
+        "web-v5/src/engines/chinese/yanqinEngine.ts",
+        "web-v5/src/engines/chinese/jinkoujueEngine.ts",
+        "web-v5/src/engines/chinese/lingqijingEngine.ts",
+        "web-v5/src/engines/chinese/xiaochengtuEngine.ts",
+        "web-v5/src/engines/chinese/yapaiEngine.ts",
+        "web-v5/src/engines/chinese/ceziEngine.ts",
+        "web-v5/src/engines/tarotEngine.ts",
+        "web-v5/src/engines/vedic/prashnaEngine.ts",
+        "web-v5/src/engines/world/lenormandEngine.ts",
+        "web-v5/src/engines/world/runesEngine.ts",
+        "web-v5/src/engines/world/geomancyEngine.ts"
+      ]
+    },
+    {
+      "id": "A2-03",
+      "summary": "独立与合参严格传入相同时区、时刻、夏令时重叠消歧与全部起课参数",
+      "details": "在 CrossSystemCalcInputs 与 CrossSystemExecutor 中统一接入 castAdvanced（起课地点、日期时间、时区、重叠先后消歧）以及奇门 purpose、六爻 intent、演禽日期时刻/时区、共享 castVedicPrashnaOffline；变更任一高级起课参数立即失效合参锁定草稿指纹；经回归与浏览器实测验证六爻、奇门、梅花、金口诀、小成图、演禽、吠陀古典/KP42、塔罗、雷诺曼独立与合参 100% 等价。",
+      "files": [
+        "web-v5/src/types.ts",
+        "web-v5/src/utils/castAdvancedUtils.ts",
+        "web-v5/src/services/crossSystemInputValidator.ts",
+        "web-v5/src/services/crossSystemExecutor.ts"
+      ]
+    },
+    {
+      "id": "A2-04",
+      "summary": "独立与合参 UI 新增默认折叠的高级起课设置面板",
+      "details": "新建共享组件 AdvancedCastOptions.tsx 并接入 CastScreen、NewSystemsScreen（全部起课/牌阵类）、VedicPrashnaScreen、TarotScreen、CrossSystemScreen 与 App.tsx：默认折叠且不挂载内部输入（保持原有页面整洁与测试兼容）；展开后提供起课地点（城市搜索同步经纬与时区 + 手填经纬度）、日期时间、IANA 时区（含手动自定义 IANA）、夏令时回拨重叠第一次/第二次选择、一键「恢复当前」，并实时拦截前跳缺口、未消歧重叠、非法日期（如 2024-02-30）、非法时刻、非法时区（如 Mars/Olympus）与越界经纬度。",
+      "files": [
+        "web-v5/src/components/AdvancedCastOptions.tsx",
+        "web-v5/src/screens/CastScreen.tsx",
+        "web-v5/src/screens/NewSystemsScreen.tsx",
+        "web-v5/src/screens/VedicPrashnaScreen.tsx",
+        "web-v5/src/screens/TarotScreen.tsx",
+        "web-v5/src/screens/CrossSystemScreen.tsx",
+        "web-v5/src/App.tsx"
+      ]
+    },
+    {
+      "id": "A2-05",
+      "summary": "补齐多设备多时区跨节气回归、独立 vs 合参等价性、174 跨时区不变性与真实浏览器 E2E",
+      "details": "新增 5 项回归测试（v5-s6-a2-cast-timezone-parity.test.ts）与 2 项真实 Playwright 浏览器测试（v5-s6-a2-cast-timezone-ui.spec.ts，含 America/New_York 浏览器时区模拟）；原有 111 项回归与 36 项 E2E 全部保留零削弱；同时在 deterministicFixtures.ts 中为起课样例显式传入基准时区 Asia/Shanghai，修复原 174 矩阵在 TZ=America/New_York 或 TZ=UTC 宿主下会漂移的问题。",
+      "files": [
+        "web-v5/tests/helpers/deterministicFixtures.ts",
+        "web-v5/tests/baseline/v5_174_prompt_baseline.json",
+        "web-v5/tests/regression/v5-s6-a2-cast-timezone-parity.test.ts",
+        "web-v5/tests/e2e/v5-s6-a2-cast-timezone-ui.spec.ts"
+      ]
+    }
+  ],
+  "baseline_174_audit_vs_f39a0db": {
+    "policy": "严格逐条核验每一个变更字段，严禁盲刷基准；将第二轮修订相对 f39a0db 的 30 项天文/元数据变更与本轮 S6-A.2 新增的 39 项起课时区元数据变更完全分列。",
+    "hash_chain": {
+      "s52_aef232b": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+      "s6_f39a0db": "3ef26cf6ab540e636926bfa2814bae188dfe202534da80a81403b26d69be9723",
+      "s6_second_round_review": "bd1d5a18aa345df47ac8bbe6fb74fb3617acd82b76112c12e406630190dea298",
+      "s6_a2_current": "59fce856139d213c412489503b2f444df1204e602bdfd0de9ecf32a8d8001bc2"
+    },
+    "cross_host_timezone_invariance_verified": {
+      "Asia/Shanghai": "59fce856139d213c412489503b2f444df1204e602bdfd0de9ecf32a8d8001bc2",
+      "America/New_York": "59fce856139d213c412489503b2f444df1204e602bdfd0de9ecf32a8d8001bc2",
+      "UTC": "59fce856139d213c412489503b2f444df1204e602bdfd0de9ecf32a8d8001bc2",
+      "all_identical": true
+    },
+    "round2_30_charthash_changes_vs_f39a0db": {
+      "total_changed_records": 30,
+      "system_prompt_changed_count": 0,
+      "standalone_prompt_changed_count": 0,
+      "highlight_numeric_and_identifier_changes": {
+        "qizheng_sun_lon": {
+          "field": "eleven_bodies[0].lon",
+          "f39a0db": 57.40558631934891,
+          "after": 57.40595374671989,
+          "delta_deg": 0.00036742737098,
+          "delta_arcsec": 1.32,
+          "rounded_display_longitude_unchanged": 57.41
+        },
+        "human_design_design_arc": {
+          "design_utc_iso_f39a0db": "1992-02-18T19:34:43.608Z",
+          "design_utc_iso_after": "1992-02-18T19:35:05.623Z",
+          "delta_seconds": 22.015,
+          "design_solar_arc_days_f39a0db": 89.2884,
+          "design_solar_arc_days_after": 89.2881,
+          "delta_days": -0.0003
+        },
+        "engine_identifiers": {
+          "qizheng_and_western_astro": {
+            "field": "ephemeris_engine",
+            "f39a0db": "meeus_vsop87_jpl2a_offline",
+            "after": "astronomy_engine_vsop87d_elp2000_offline"
+          },
+          "vedic_7_modules": {
+            "fields": [
+              "chart_a.engine",
+              "chart_b.engine (vedic-synastry)"
+            ],
+            "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+            "after": "local_lahiri_sidereal_astronomy_engine_meeus"
+          }
+        }
+      },
+      "items": [
+        {
+          "index": 8,
+          "key": "qizheng-siyu::short",
+          "skill_id": "qizheng-siyu",
+          "scenario": "short",
+          "f39a0db_chart_hash": "6c75bf1f77897db182df8ca28c9eaf3899e7ff61660f37c2d91484d951f4ef06",
+          "s6_review_chart_hash": "92f7d61f009c682b622db50f1b5084d48adc9f388c3cd97ef03579702f831a54",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "eleven_bodies[0].lon",
+              "f39a0db": 57.40558631934891,
+              "current": 57.40595374671989
+            },
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D（ShouXingUtil.eLon(T,-1) + FK5 + 22项章动 + 光行差）导致太阳未四舍五入浮点经度 eleven_bodies[0].lon 由 57.40558631934891 变为 57.40595374671989（+0.000367°/+1.32\"，展示值 longitude 仍为 57.41，落宫与二十八宿不变），且 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline。"
+        },
+        {
+          "index": 9,
+          "key": "qizheng-siyu::general",
+          "skill_id": "qizheng-siyu",
+          "scenario": "general",
+          "f39a0db_chart_hash": "6c75bf1f77897db182df8ca28c9eaf3899e7ff61660f37c2d91484d951f4ef06",
+          "s6_review_chart_hash": "92f7d61f009c682b622db50f1b5084d48adc9f388c3cd97ef03579702f831a54",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "eleven_bodies[0].lon",
+              "f39a0db": 57.40558631934891,
+              "current": 57.40595374671989
+            },
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D（ShouXingUtil.eLon(T,-1) + FK5 + 22项章动 + 光行差）导致太阳未四舍五入浮点经度 eleven_bodies[0].lon 由 57.40558631934891 变为 57.40595374671989（+0.000367°/+1.32\"，展示值 longitude 仍为 57.41，落宫与二十八宿不变），且 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline。"
+        },
+        {
+          "index": 10,
+          "key": "qizheng-siyu::legacy_forced",
+          "skill_id": "qizheng-siyu",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "6c75bf1f77897db182df8ca28c9eaf3899e7ff61660f37c2d91484d951f4ef06",
+          "s6_review_chart_hash": "92f7d61f009c682b622db50f1b5084d48adc9f388c3cd97ef03579702f831a54",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "eleven_bodies[0].lon",
+              "f39a0db": 57.40558631934891,
+              "current": 57.40595374671989
+            },
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D（ShouXingUtil.eLon(T,-1) + FK5 + 22项章动 + 光行差）导致太阳未四舍五入浮点经度 eleven_bodies[0].lon 由 57.40558631934891 变为 57.40595374671989（+0.000367°/+1.32\"，展示值 longitude 仍为 57.41，落宫与二十八宿不变），且 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline。"
+        },
+        {
+          "index": 12,
+          "key": "western-astro::short",
+          "skill_id": "western-astro",
+          "scenario": "short",
+          "f39a0db_chart_hash": "0edce79b9c9fb862ed22af03287c06aa26de4b157fcde5fce4df8a57d59d9621",
+          "s6_review_chart_hash": "7ebf56d81575de00d396ede13fbe2192bce58cc5d4cec1e2ee1cddaf3ca53364",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "仅 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline；全部 1 位小数展示行星度数、宫位、星座、逆行与行运相位零变化。"
+        },
+        {
+          "index": 13,
+          "key": "western-astro::general",
+          "skill_id": "western-astro",
+          "scenario": "general",
+          "f39a0db_chart_hash": "0edce79b9c9fb862ed22af03287c06aa26de4b157fcde5fce4df8a57d59d9621",
+          "s6_review_chart_hash": "7ebf56d81575de00d396ede13fbe2192bce58cc5d4cec1e2ee1cddaf3ca53364",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "仅 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline；全部 1 位小数展示行星度数、宫位、星座、逆行与行运相位零变化。"
+        },
+        {
+          "index": 14,
+          "key": "western-astro::legacy_forced",
+          "skill_id": "western-astro",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "0edce79b9c9fb862ed22af03287c06aa26de4b157fcde5fce4df8a57d59d9621",
+          "s6_review_chart_hash": "7ebf56d81575de00d396ede13fbe2192bce58cc5d4cec1e2ee1cddaf3ca53364",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "ephemeris_engine",
+              "f39a0db": "meeus_vsop87_jpl2a_offline",
+              "current": "astronomy_engine_vsop87d_elp2000_offline"
+            }
+          ],
+          "reason": "仅 ephemeris_engine 元数据由过时 meeus_vsop87_jpl2a_offline 更新为 astronomy_engine_vsop87d_elp2000_offline；全部 1 位小数展示行星度数、宫位、星座、逆行与行运相位零变化。"
+        },
+        {
+          "index": 52,
+          "key": "vedic-calculator::short",
+          "skill_id": "vedic-calculator",
+          "scenario": "short",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部恒星黄道落座、度数、二十七宿与大运零变化。"
+        },
+        {
+          "index": 53,
+          "key": "vedic-calculator::general",
+          "skill_id": "vedic-calculator",
+          "scenario": "general",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部恒星黄道落座、度数、二十七宿与大运零变化。"
+        },
+        {
+          "index": 54,
+          "key": "vedic-calculator::legacy_forced",
+          "skill_id": "vedic-calculator",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部恒星黄道落座、度数、二十七宿与大运零变化。"
+        },
+        {
+          "index": 60,
+          "key": "vedic-core::short",
+          "skill_id": "vedic-core",
+          "scenario": "short",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 61,
+          "key": "vedic-core::general",
+          "skill_id": "vedic-core",
+          "scenario": "general",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 62,
+          "key": "vedic-core::legacy_forced",
+          "skill_id": "vedic-core",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 64,
+          "key": "vedic-career::short",
+          "skill_id": "vedic-career",
+          "scenario": "short",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 65,
+          "key": "vedic-career::general",
+          "skill_id": "vedic-career",
+          "scenario": "general",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 66,
+          "key": "vedic-career::legacy_forced",
+          "skill_id": "vedic-career",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 68,
+          "key": "vedic-love::short",
+          "skill_id": "vedic-love",
+          "scenario": "short",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 69,
+          "key": "vedic-love::general",
+          "skill_id": "vedic-love",
+          "scenario": "general",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 70,
+          "key": "vedic-love::legacy_forced",
+          "skill_id": "vedic-love",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "b17702bbd20c228ad7ead89d63bf1563a47b6442b36604b22c2a78be31db4207",
+          "s6_review_chart_hash": "4846b6760eb3f06f2643db17a998360fe06556899010b9aebb49b8e176b72ecd",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 72,
+          "key": "vedic-prashna::short",
+          "skill_id": "vedic-prashna",
+          "scenario": "short",
+          "f39a0db_chart_hash": "add248ba1c5ffd6b6535629e741df7e42a564820c7694b7ff6eb77721396e8cb",
+          "s6_review_chart_hash": "f17aed7ec146a4b91b064645eb6193a67b11bcdb780a4e3accc3b4b2b19aa0bb",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面与过境字段零变化。"
+        },
+        {
+          "index": 73,
+          "key": "vedic-prashna::general",
+          "skill_id": "vedic-prashna",
+          "scenario": "general",
+          "f39a0db_chart_hash": "add248ba1c5ffd6b6535629e741df7e42a564820c7694b7ff6eb77721396e8cb",
+          "s6_review_chart_hash": "f17aed7ec146a4b91b064645eb6193a67b11bcdb780a4e3accc3b4b2b19aa0bb",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面与过境字段零变化。"
+        },
+        {
+          "index": 74,
+          "key": "vedic-prashna::legacy_forced",
+          "skill_id": "vedic-prashna",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "add248ba1c5ffd6b6535629e741df7e42a564820c7694b7ff6eb77721396e8cb",
+          "s6_review_chart_hash": "f17aed7ec146a4b91b064645eb6193a67b11bcdb780a4e3accc3b4b2b19aa0bb",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面与过境字段零变化。"
+        },
+        {
+          "index": 76,
+          "key": "vedic-rectifier::short",
+          "skill_id": "vedic-rectifier",
+          "scenario": "short",
+          "f39a0db_chart_hash": "d230017a27fe2c685e232291cf25ed2481fcf1fcc5692e923e3985ad6988fce5",
+          "s6_review_chart_hash": "6d0a64d7f23b3a17006f252e6251198a9159e41b2821128fe265a3873640485c",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 77,
+          "key": "vedic-rectifier::general",
+          "skill_id": "vedic-rectifier",
+          "scenario": "general",
+          "f39a0db_chart_hash": "d230017a27fe2c685e232291cf25ed2481fcf1fcc5692e923e3985ad6988fce5",
+          "s6_review_chart_hash": "6d0a64d7f23b3a17006f252e6251198a9159e41b2821128fe265a3873640485c",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 78,
+          "key": "vedic-rectifier::legacy_forced",
+          "skill_id": "vedic-rectifier",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "d230017a27fe2c685e232291cf25ed2481fcf1fcc5692e923e3985ad6988fce5",
+          "s6_review_chart_hash": "6d0a64d7f23b3a17006f252e6251198a9159e41b2821128fe265a3873640485c",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅 chart_a.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；全部盘面字段零变化。"
+        },
+        {
+          "index": 80,
+          "key": "vedic-synastry::short",
+          "skill_id": "vedic-synastry",
+          "scenario": "short",
+          "f39a0db_chart_hash": "e06748f3d2c539d45a05b02a67e9bb748842bf4f9e44d894b8fce048e4d972b0",
+          "s6_review_chart_hash": "578ebff98e71fc5d578b92c2f709868070b2fa95f27e9d445576db44cff9f67f",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            },
+            {
+              "path": "chart_b.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅甲方 chart_a.engine 与乙方 chart_b.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；双方盘面字段零变化。"
+        },
+        {
+          "index": 81,
+          "key": "vedic-synastry::general",
+          "skill_id": "vedic-synastry",
+          "scenario": "general",
+          "f39a0db_chart_hash": "e06748f3d2c539d45a05b02a67e9bb748842bf4f9e44d894b8fce048e4d972b0",
+          "s6_review_chart_hash": "578ebff98e71fc5d578b92c2f709868070b2fa95f27e9d445576db44cff9f67f",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            },
+            {
+              "path": "chart_b.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅甲方 chart_a.engine 与乙方 chart_b.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；双方盘面字段零变化。"
+        },
+        {
+          "index": 82,
+          "key": "vedic-synastry::legacy_forced",
+          "skill_id": "vedic-synastry",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "e06748f3d2c539d45a05b02a67e9bb748842bf4f9e44d894b8fce048e4d972b0",
+          "s6_review_chart_hash": "578ebff98e71fc5d578b92c2f709868070b2fa95f27e9d445576db44cff9f67f",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "chart_a.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            },
+            {
+              "path": "chart_b.engine",
+              "f39a0db": "local_lahiri_sidereal_meeus_jpl",
+              "current": "local_lahiri_sidereal_astronomy_engine_meeus"
+            }
+          ],
+          "reason": "仅甲方 chart_a.engine 与乙方 chart_b.engine 元数据由过时 local_lahiri_sidereal_meeus_jpl 更新为 local_lahiri_sidereal_astronomy_engine_meeus；双方盘面字段零变化。"
+        },
+        {
+          "index": 136,
+          "key": "human-design::short",
+          "skill_id": "human-design",
+          "scenario": "short",
+          "f39a0db_chart_hash": "86b1539d35ef7048b22e4cc1ba5ef151e71c678ff25f01b5e318ae9c78bd387d",
+          "s6_review_chart_hash": "6e95462819704ddfc0dd6bd63b764c0b436aca56ba773e4628a95be7d4f633c6",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "design_solar_arc_days",
+              "f39a0db": 89.2884,
+              "current": 89.2881
+            },
+            {
+              "path": "design_utc_iso",
+              "f39a0db": "1992-02-18T19:34:43.608Z",
+              "current": "1992-02-18T19:35:05.623Z"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D 后，88.0° 回溯设计时刻 design_utc_iso 由 1992-02-18T19:34:43.608Z 精确修正为 1992-02-18T19:35:05.623Z（+22.015s），对应 design_solar_arc_days 由 89.2884 变为 89.2881（-0.0003d）；四柱闸门爻线、类型、策略、权威与人生角色零变化。"
+        },
+        {
+          "index": 137,
+          "key": "human-design::general",
+          "skill_id": "human-design",
+          "scenario": "general",
+          "f39a0db_chart_hash": "86b1539d35ef7048b22e4cc1ba5ef151e71c678ff25f01b5e318ae9c78bd387d",
+          "s6_review_chart_hash": "6e95462819704ddfc0dd6bd63b764c0b436aca56ba773e4628a95be7d4f633c6",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "design_solar_arc_days",
+              "f39a0db": 89.2884,
+              "current": 89.2881
+            },
+            {
+              "path": "design_utc_iso",
+              "f39a0db": "1992-02-18T19:34:43.608Z",
+              "current": "1992-02-18T19:35:05.623Z"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D 后，88.0° 回溯设计时刻 design_utc_iso 由 1992-02-18T19:34:43.608Z 精确修正为 1992-02-18T19:35:05.623Z（+22.015s），对应 design_solar_arc_days 由 89.2884 变为 89.2881（-0.0003d）；四柱闸门爻线、类型、策略、权威与人生角色零变化。"
+        },
+        {
+          "index": 138,
+          "key": "human-design::legacy_forced",
+          "skill_id": "human-design",
+          "scenario": "legacy_forced",
+          "f39a0db_chart_hash": "86b1539d35ef7048b22e4cc1ba5ef151e71c678ff25f01b5e318ae9c78bd387d",
+          "s6_review_chart_hash": "6e95462819704ddfc0dd6bd63b764c0b436aca56ba773e4628a95be7d4f633c6",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "actual_field_changes": [
+            {
+              "path": "design_solar_arc_days",
+              "f39a0db": 89.2884,
+              "current": 89.2881
+            },
+            {
+              "path": "design_utc_iso",
+              "f39a0db": "1992-02-18T19:34:43.608Z",
+              "current": "1992-02-18T19:35:05.623Z"
+            }
+          ],
+          "reason": "太阳视黄经升级至完整 VSOP87D 后，88.0° 回溯设计时刻 design_utc_iso 由 1992-02-18T19:34:43.608Z 精确修正为 1992-02-18T19:35:05.623Z（+22.015s），对应 design_solar_arc_days 由 89.2884 变为 89.2881（-0.0003d）；四柱闸门爻线、类型、策略、权威与人生角色零变化。"
+        }
+      ]
+    },
+    "s6_a2_new_diffs_separately_listed": {
+      "baseline_compared_against": "bd1d5a18aa345df47ac8bbe6fb74fb3617acd82b76112c12e406630190dea298",
+      "total_new_changed_records": 39,
+      "system_prompt_changed_count": 0,
+      "standalone_prompt_changed_count": 18,
+      "calculation_or_pillar_changed_count": 0,
+      "explanation": "为保证省略 cast_timezone 时解析设备 IANA 并与显式传入完全等价（contextJson deepEqual），同时消除 174 确定性矩阵在非东八区宿主（如 America/New_York / UTC）下失败的隐患，13 个起课模块现统一在 contextJson 记录 cast_timezone 与 cast_utc_iso。174 矩阵中对应 39 项仅新增这两个元数据字段（所有四柱/卦象/宫位/宿曜/三传/爻数/系统提示词均 0 变化）；其中 6 个使用 promptBuilder 通用键值回退序列化的模块（lianshan-yi、liuren-skill、xiaochengtu、yapai-shenshu、yanqin、cezi，共 18 项）因序列化新增 2 行时区键值使独立提示词长度 +70 字符。",
+      "items": [
+        {
+          "index": 20,
+          "key": "liuyao-divination::short",
+          "skill_id": "liuyao-divination",
+          "scenario": "short",
+          "s6_review_chart_hash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+          "s6_a2_chart_hash": "1367e563b57bbbd6315c80ce6249f3a98d11f5f5b6c7ea377878841a7fe11224",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 21,
+          "key": "liuyao-divination::general",
+          "skill_id": "liuyao-divination",
+          "scenario": "general",
+          "s6_review_chart_hash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+          "s6_a2_chart_hash": "1367e563b57bbbd6315c80ce6249f3a98d11f5f5b6c7ea377878841a7fe11224",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 22,
+          "key": "liuyao-divination::legacy_forced",
+          "skill_id": "liuyao-divination",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "19c93d536934dcee09ce73a27c1a354160a94cf72c5a225324de83225eea39bf",
+          "s6_a2_chart_hash": "1367e563b57bbbd6315c80ce6249f3a98d11f5f5b6c7ea377878841a7fe11224",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 24,
+          "key": "dayan-yijing::short",
+          "skill_id": "dayan-yijing",
+          "scenario": "short",
+          "s6_review_chart_hash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+          "s6_a2_chart_hash": "ea64f83c7cc22d8eb3967df65f8fdc6f6a9edf7355e9b2f3e77bbff15ba0afc4",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 25,
+          "key": "dayan-yijing::general",
+          "skill_id": "dayan-yijing",
+          "scenario": "general",
+          "s6_review_chart_hash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+          "s6_a2_chart_hash": "ea64f83c7cc22d8eb3967df65f8fdc6f6a9edf7355e9b2f3e77bbff15ba0afc4",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 26,
+          "key": "dayan-yijing::legacy_forced",
+          "skill_id": "dayan-yijing",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "f874b178072cef4d6bc38702e4eb64efae58ac6a6bb8876ecdb5a0a4d1e57d5c",
+          "s6_a2_chart_hash": "ea64f83c7cc22d8eb3967df65f8fdc6f6a9edf7355e9b2f3e77bbff15ba0afc4",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 28,
+          "key": "lianshan-yi::short",
+          "skill_id": "lianshan-yi",
+          "scenario": "short",
+          "s6_review_chart_hash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+          "s6_a2_chart_hash": "b3c29914e4d823803c4e9eec2b8cc783f7a536e02197a511b89ec8c5a52c6fd7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 29,
+          "key": "lianshan-yi::general",
+          "skill_id": "lianshan-yi",
+          "scenario": "general",
+          "s6_review_chart_hash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+          "s6_a2_chart_hash": "b3c29914e4d823803c4e9eec2b8cc783f7a536e02197a511b89ec8c5a52c6fd7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 30,
+          "key": "lianshan-yi::legacy_forced",
+          "skill_id": "lianshan-yi",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "f439beedcab6860c6bf604436fe0c9939455232aceb8b292ae3715635b67f4a3",
+          "s6_a2_chart_hash": "b3c29914e4d823803c4e9eec2b8cc783f7a536e02197a511b89ec8c5a52c6fd7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 32,
+          "key": "meihua-yishu::short",
+          "skill_id": "meihua-yishu",
+          "scenario": "short",
+          "s6_review_chart_hash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+          "s6_a2_chart_hash": "5262d44b4e38aa66c05c974fac7d114cc30a481816bceceabfa782de2423cae7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 33,
+          "key": "meihua-yishu::general",
+          "skill_id": "meihua-yishu",
+          "scenario": "general",
+          "s6_review_chart_hash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+          "s6_a2_chart_hash": "5262d44b4e38aa66c05c974fac7d114cc30a481816bceceabfa782de2423cae7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 34,
+          "key": "meihua-yishu::legacy_forced",
+          "skill_id": "meihua-yishu",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "e8ce8cd2f344d2ea296effbdda4b7f05f7c213faac443ed97c6a2add92972b75",
+          "s6_a2_chart_hash": "5262d44b4e38aa66c05c974fac7d114cc30a481816bceceabfa782de2423cae7",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 36,
+          "key": "xiaoliuren-divination::short",
+          "skill_id": "xiaoliuren-divination",
+          "scenario": "short",
+          "s6_review_chart_hash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+          "s6_a2_chart_hash": "345a5f2e9c85f071f5697ab541a35d566ed17df22fbf7301fe46b7af1e365c02",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 37,
+          "key": "xiaoliuren-divination::general",
+          "skill_id": "xiaoliuren-divination",
+          "scenario": "general",
+          "s6_review_chart_hash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+          "s6_a2_chart_hash": "345a5f2e9c85f071f5697ab541a35d566ed17df22fbf7301fe46b7af1e365c02",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 38,
+          "key": "xiaoliuren-divination::legacy_forced",
+          "skill_id": "xiaoliuren-divination",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "afc9bfcb7bce632360e193f5c2fb4df3a78cb214168795a455a7924eda89cdda",
+          "s6_a2_chart_hash": "345a5f2e9c85f071f5697ab541a35d566ed17df22fbf7301fe46b7af1e365c02",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 40,
+          "key": "qimen-forecast::short",
+          "skill_id": "qimen-forecast",
+          "scenario": "short",
+          "s6_review_chart_hash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+          "s6_a2_chart_hash": "04a93e1fcf5d5dec3308cd5c514f3d2fd3c735e9d568c650a0fb6cb4badce253",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 41,
+          "key": "qimen-forecast::general",
+          "skill_id": "qimen-forecast",
+          "scenario": "general",
+          "s6_review_chart_hash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+          "s6_a2_chart_hash": "04a93e1fcf5d5dec3308cd5c514f3d2fd3c735e9d568c650a0fb6cb4badce253",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 42,
+          "key": "qimen-forecast::legacy_forced",
+          "skill_id": "qimen-forecast",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "2d898597474d0535ec0eff7474cbcc6ac1eb5db440950407236e88f6fa3aca81",
+          "s6_a2_chart_hash": "04a93e1fcf5d5dec3308cd5c514f3d2fd3c735e9d568c650a0fb6cb4badce253",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 44,
+          "key": "liuren-skill::short",
+          "skill_id": "liuren-skill",
+          "scenario": "short",
+          "s6_review_chart_hash": "f4eda3755d7a1ed48ba3c38f64b8b615065dbfc9f53630fbad7e0adeaeb2dbe6",
+          "s6_a2_chart_hash": "a450eb7b29caf7799d755b8fd3b7079d047dc18f7919354c3d07b9461ddb4a4a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 45,
+          "key": "liuren-skill::general",
+          "skill_id": "liuren-skill",
+          "scenario": "general",
+          "s6_review_chart_hash": "f4eda3755d7a1ed48ba3c38f64b8b615065dbfc9f53630fbad7e0adeaeb2dbe6",
+          "s6_a2_chart_hash": "a450eb7b29caf7799d755b8fd3b7079d047dc18f7919354c3d07b9461ddb4a4a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 46,
+          "key": "liuren-skill::legacy_forced",
+          "skill_id": "liuren-skill",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "f4eda3755d7a1ed48ba3c38f64b8b615065dbfc9f53630fbad7e0adeaeb2dbe6",
+          "s6_a2_chart_hash": "a450eb7b29caf7799d755b8fd3b7079d047dc18f7919354c3d07b9461ddb4a4a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 92,
+          "key": "jinkoujue::short",
+          "skill_id": "jinkoujue",
+          "scenario": "short",
+          "s6_review_chart_hash": "8f47b036b80f1f57ad95790e90ab75af1411cb99821e1ec825a3d5c2c818eccb",
+          "s6_a2_chart_hash": "acc7033d8ef0867eac98ccfe40271d206c5c19547aebba3e9197d844f7951865",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 93,
+          "key": "jinkoujue::general",
+          "skill_id": "jinkoujue",
+          "scenario": "general",
+          "s6_review_chart_hash": "8f47b036b80f1f57ad95790e90ab75af1411cb99821e1ec825a3d5c2c818eccb",
+          "s6_a2_chart_hash": "acc7033d8ef0867eac98ccfe40271d206c5c19547aebba3e9197d844f7951865",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 94,
+          "key": "jinkoujue::legacy_forced",
+          "skill_id": "jinkoujue",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "8f47b036b80f1f57ad95790e90ab75af1411cb99821e1ec825a3d5c2c818eccb",
+          "s6_a2_chart_hash": "acc7033d8ef0867eac98ccfe40271d206c5c19547aebba3e9197d844f7951865",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 100,
+          "key": "lingqijing::short",
+          "skill_id": "lingqijing",
+          "scenario": "short",
+          "s6_review_chart_hash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+          "s6_a2_chart_hash": "be2e5fc4ae9e70a3c3ab55fcb5178a3d32727207c29816be714ee7aa3a7834a9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 101,
+          "key": "lingqijing::general",
+          "skill_id": "lingqijing",
+          "scenario": "general",
+          "s6_review_chart_hash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+          "s6_a2_chart_hash": "be2e5fc4ae9e70a3c3ab55fcb5178a3d32727207c29816be714ee7aa3a7834a9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 102,
+          "key": "lingqijing::legacy_forced",
+          "skill_id": "lingqijing",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "d80f9b49940e8fef0db0e4132c682bc5f92b10d986804bc0edab9ffc017dcd8b",
+          "s6_a2_chart_hash": "be2e5fc4ae9e70a3c3ab55fcb5178a3d32727207c29816be714ee7aa3a7834a9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": false,
+          "standalone_length_delta": 0,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；盘面推演结果、系统提示词与独立提示词文本均零变化。"
+        },
+        {
+          "index": 140,
+          "key": "xiaochengtu::short",
+          "skill_id": "xiaochengtu",
+          "scenario": "short",
+          "s6_review_chart_hash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+          "s6_a2_chart_hash": "0235adc56aa62550b142824817fc9084ede3306049b7d09c57f687ea94a94bce",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 141,
+          "key": "xiaochengtu::general",
+          "skill_id": "xiaochengtu",
+          "scenario": "general",
+          "s6_review_chart_hash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+          "s6_a2_chart_hash": "0235adc56aa62550b142824817fc9084ede3306049b7d09c57f687ea94a94bce",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 142,
+          "key": "xiaochengtu::legacy_forced",
+          "skill_id": "xiaochengtu",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "85c2d207102e7723bf6f65650566d02a4d5b6d7d8ccf694d87f22eae1c157003",
+          "s6_a2_chart_hash": "0235adc56aa62550b142824817fc9084ede3306049b7d09c57f687ea94a94bce",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 144,
+          "key": "yapai-shenshu::short",
+          "skill_id": "yapai-shenshu",
+          "scenario": "short",
+          "s6_review_chart_hash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+          "s6_a2_chart_hash": "bcae7bc848a4716337c5df32717c1e6bec70f9193b5345d695d5386f7d485ada",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 145,
+          "key": "yapai-shenshu::general",
+          "skill_id": "yapai-shenshu",
+          "scenario": "general",
+          "s6_review_chart_hash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+          "s6_a2_chart_hash": "bcae7bc848a4716337c5df32717c1e6bec70f9193b5345d695d5386f7d485ada",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 146,
+          "key": "yapai-shenshu::legacy_forced",
+          "skill_id": "yapai-shenshu",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "d5f224b1e65f2bbec751080d5e540d054be094312002b4541e8590d27832d2d8",
+          "s6_a2_chart_hash": "bcae7bc848a4716337c5df32717c1e6bec70f9193b5345d695d5386f7d485ada",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 156,
+          "key": "yanqin::short",
+          "skill_id": "yanqin",
+          "scenario": "short",
+          "s6_review_chart_hash": "1eb82594ca540291ce68cd8d107e0f66d04ccceab6c16eb6baf6e686f5fb424e",
+          "s6_a2_chart_hash": "9d3057132cfe8ebfb11d77d8a9bf3a9902dfd9502ee14a6450034fbe327881c9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 157,
+          "key": "yanqin::general",
+          "skill_id": "yanqin",
+          "scenario": "general",
+          "s6_review_chart_hash": "1eb82594ca540291ce68cd8d107e0f66d04ccceab6c16eb6baf6e686f5fb424e",
+          "s6_a2_chart_hash": "9d3057132cfe8ebfb11d77d8a9bf3a9902dfd9502ee14a6450034fbe327881c9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 158,
+          "key": "yanqin::legacy_forced",
+          "skill_id": "yanqin",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "1eb82594ca540291ce68cd8d107e0f66d04ccceab6c16eb6baf6e686f5fb424e",
+          "s6_a2_chart_hash": "9d3057132cfe8ebfb11d77d8a9bf3a9902dfd9502ee14a6450034fbe327881c9",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 160,
+          "key": "cezi::short",
+          "skill_id": "cezi",
+          "scenario": "short",
+          "s6_review_chart_hash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+          "s6_a2_chart_hash": "e918015176c5c953b5da1ca28db290cad938216de962c3be05e7d8988efc4f1a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 161,
+          "key": "cezi::general",
+          "skill_id": "cezi",
+          "scenario": "general",
+          "s6_review_chart_hash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+          "s6_a2_chart_hash": "e918015176c5c953b5da1ca28db290cad938216de962c3be05e7d8988efc4f1a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        },
+        {
+          "index": 162,
+          "key": "cezi::legacy_forced",
+          "skill_id": "cezi",
+          "scenario": "legacy_forced",
+          "s6_review_chart_hash": "9ed72dd958a828a8538e3813a2a4deb2528ecbb5feafff2c0f6779ba82a6b3e0",
+          "s6_a2_chart_hash": "e918015176c5c953b5da1ca28db290cad938216de962c3be05e7d8988efc4f1a",
+          "system_prompt_changed": false,
+          "standalone_prompt_changed": true,
+          "standalone_length_delta": 70,
+          "actual_field_changes": [
+            {
+              "path": "cast_timezone",
+              "before": null,
+              "after": "Asia/Shanghai"
+            },
+            {
+              "path": "cast_utc_iso",
+              "before": null,
+              "after": "2026-12-28T02:30:00.000Z"
+            }
+          ],
+          "calculation_output_changed": false,
+          "reason": "S6-A.2 统一省略/显式起课时区路径并始终记录 cast_timezone 与 cast_utc_iso，同时在 deterministicFixtures 中显式固定 Asia/Shanghai 使 174 矩阵跨上海/纽约/UTC 宿主完全不变；该模块在 promptBuilder 走通用键值回退序列化，故独立提示词末尾新增 70 字符两行时区元数据，盘面推演结果与系统提示词零变化。"
+        }
+      ]
+    }
+  },
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "exit_code": 0
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 116,
+      "failed": 0,
+      "new_s6_a2_tests": 5,
+      "duration_ms": 7099
+    },
+    "regression_ny_tz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 116,
+      "failed": 0,
+      "duration_ms": 5772
+    },
+    "build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "exit_code": 0,
+      "duration_s": 5.58,
+      "advanced_cast_chunk_kb": 17.25,
+      "prashna_engine_chunk_kb": 8.46,
+      "ephemeris_chunk_kb": 55.75
+    },
+    "e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 38,
+      "failed": 0,
+      "new_s6_a2_e2e_tests": 2,
+      "duration_s": 35
+    },
+    "prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 3,
+      "failed": 0,
+      "duration_s": 18.2
+    }
+  },
+  "remaining_limitations": [
+    "中式起课引擎（六爻、奇门、梅花、大六壬、金口诀、小成图、演禽等）按本门通用流派规则以起课时区当地钟表定日柱与时辰、以真实 UTC+8 精确交节定年月柱与节气/中气月将，不叠加起课经度真太阳时换算（避免双重修正）；起课地点经纬度在印度即时盘（vedic-prashna）直接参与球面三角恒星上升点计算，在其余中式起课模块用于同步城市与对应 IANA 时区。",
+    "promptBuilder.ts 中 6 个走通用键值回退序列化的模块（lianshan-yi、liuren-skill、xiaochengtu、yapai-shenshu、yanqin、cezi）在独立提示词中会序列化出 `- cast_timezone：...` 与 `- cast_utc_iso：...` 两行元数据；本轮未擅自改写 promptBuilder 模板以免引入额外无关提示词漂移。",
+    "沿用 V5-S6 既有技术边界：西占/吠陀固定整宫制（Whole Sign）；人类图除太阳/地球四柱外其余 11 星体/36 通道仍为简化启发模型；奇门/大六壬/金口诀/七政/六爻离线流派深度边界不变；1900 年前含非整数秒偏移的历史 LMT 时区按整数分钟舍入。",
+    "命宇综合（mingyu）按指令保持暂缓未改。",
+    "浏览器 E2E 仅在 Playwright Chromium（含 America/New_York 时区上下文与 390px 移动端视口）验证，未在 Safari/WebKit、Firefox 或真机移动端实测；全程零付费模型调用。"
+  ]
+}

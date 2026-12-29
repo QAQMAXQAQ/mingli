@@ -18,6 +18,8 @@ import { calculateQizhengOffline } from "../../src/engines/qizhengEngine.ts";
 import { calculateBaziZiweiOffline, computeExactEquationOfTimeMinutes } from "../../src/engines/baziZiweiEngine.ts";
 import { calculateHumanDesignOffline } from "../../src/engines/world/humanDesignEngine.ts";
 import { castDivinationOffline } from "../../src/engines/divinationEngine.ts";
+import { resolveCastMoment, resolveEngineNow } from "../../src/utils/seededRandom.ts";
+import { resolveLocalDateTimeToUtc } from "../../src/utils/timezoneUtils.ts";
 import { castJinkoujueOffline } from "../../src/engines/chinese/jinkoujueEngine.ts";
 import { castLingqijingOffline } from "../../src/engines/chinese/lingqijingEngine.ts";
 import { castXiaochengtuOffline } from "../../src/engines/chinese/xiaochengtuEngine.ts";
@@ -619,4 +621,265 @@ test("S6 all 24 solar longitude crossings in 2024 within one minute", () => {
     1734772834, 1704487763, 1705759641, 1707035228, 1708315991, 1709605366,
   ];
   epochs.forEach((epoch, i) => assert.ok(Math.abs(findSolarTermUtcMs(2024, i * 15) / 1000 - epoch) < 60, String(i * 15)));
+});
+
+test("V5-S6-REVIEW-01: Full VSOP87D 2024 24 solar terms <= 5s, all 12 ZhongQi YueJiang ±15s cusps, and honest ephemeris metadata", () => {
+  // Independent reference: pyswisseph 2.10.3.2 solcross_ut(i * 15, julday(2024,1,1), FLG_MOSEPH)
+  const swisseph2024Epochs = [
+    1710903984, 1712214137, 1713535185, 1714867804, 1716209970, 1717560594,
+    1718916660, 1720275604, 1721634266, 1722989356, 1724338502, 1725678680,
+    1727009019, 1728327597, 1729635284, 1730931604, 1732218989, 1733498222,
+    1734772834, 1704487763, 1705759641, 1707035228, 1708315991, 1709605366,
+  ];
+  let maxErrSec = 0;
+  for (let i = 0; i < 24; i += 1) {
+    const errSec = Math.abs(findSolarTermUtcMs(2024, i * 15) / 1000 - swisseph2024Epochs[i]);
+    if (errSec > maxErrSec) maxErrSec = errSec;
+    assert.ok(errSec <= 5, `2024 solar term ${i * 15}° error ${errSec.toFixed(2)}s exceeds 5s`);
+  }
+  assert.ok(maxErrSec <= 5, `Max 2024 solar term error ${maxErrSec.toFixed(2)}s exceeds 5s`);
+
+  // Verify ALL 12 ZhongQi YueJiang switches within ±15s across computeZhongQiYueJiang, liuren-skill & jinkoujue!
+  const zhongQiPairs: Array<[number, string, string]> = [
+    [0, "亥", "戌"],   // 春分 0°
+    [2, "戌", "酉"],   // 谷雨 30°
+    [4, "酉", "申"],   // 小满 60°
+    [6, "申", "未"],   // 夏至 90°
+    [8, "未", "午"],   // 大暑 120°
+    [10, "午", "巳"],  // 处暑 150°
+    [12, "巳", "辰"],  // 秋分 180°
+    [14, "辰", "卯"],  // 霜降 210°
+    [16, "卯", "寅"],  // 小雪 240°
+    [18, "寅", "丑"],  // 冬至 270°
+    [20, "丑", "子"],  // 大寒 300°
+    [22, "子", "亥"],  // 雨水 330°
+  ];
+  for (const [termIdx, beforeBranch, afterBranch] of zhongQiPairs) {
+    const exactMs = swisseph2024Epochs[termIdx] * 1000;
+    const beforeIso = new Date(exactMs - 15000).toISOString();
+    const afterIso = new Date(exactMs + 15000).toISOString();
+
+    assert.equal(computeZhongQiYueJiang(exactMs - 15000).branch, beforeBranch, `ZhongQi idx ${termIdx} -15s`);
+    assert.equal(computeZhongQiYueJiang(exactMs + 15000).branch, afterBranch, `ZhongQi idx ${termIdx} +15s`);
+
+    for (const tz of ["Asia/Shanghai", "America/New_York"] as const) {
+      const lrB = castDivinationOffline({ skill_id: "liuren-skill", question: "交节前", cast_mode: "time", timestamp: beforeIso, cast_timezone: tz }).contextJson as any;
+      const lrA = castDivinationOffline({ skill_id: "liuren-skill", question: "交节后", cast_mode: "time", timestamp: afterIso, cast_timezone: tz }).contextJson as any;
+      assert.equal(lrB.yue_jiang, beforeBranch, `liuren ${tz} idx ${termIdx} -15s`);
+      assert.equal(lrA.yue_jiang, afterBranch, `liuren ${tz} idx ${termIdx} +15s`);
+
+      const jkB = castJinkoujueOffline({ question: "交节前", cast_mode: "time", timestamp: beforeIso, cast_timezone: tz }).contextJson as any;
+      const jkA = castJinkoujueOffline({ question: "交节后", cast_mode: "time", timestamp: afterIso, cast_timezone: tz }).contextJson as any;
+      assert.equal(jkB.yue_jiang, `${beforeBranch}将`, `jinkoujue ${tz} idx ${termIdx} -15s`);
+      assert.equal(jkA.yue_jiang, `${afterBranch}将`, `jinkoujue ${tz} idx ${termIdx} +15s`);
+    }
+  }
+
+  // Verify runtime metadata accurately reflects astronomy-engine + VSOP87D + ELP-2000/82 (no stale jpl2a)
+  const astroMeta = calculateWesternAstroOffline({
+    solar_date: "2000-01-01",
+    time_str: "12:00",
+    latitude: 51.477,
+    longitude: 0,
+    timezone: "UTC",
+    transit_date: "2026-12-28",
+  }).contextJson as any;
+  const qzMeta = calculateQizhengOffline({
+    solar_date: "2000-01-01",
+    time_str: "12:00",
+    latitude: 51.477,
+    longitude: 0,
+    timezone: "UTC",
+  }).contextJson as any;
+  const vedicMeta = calculateVedicChartOffline({
+    solar_date: "2000-01-01",
+    time_str: "12:00",
+    latitude: 51.477,
+    longitude: 0,
+    timezone: "UTC",
+  }).chart as any;
+  assert.ok(!String(astroMeta.ephemeris_engine).includes("jpl2a"), "astroEngine must not report stale jpl2a");
+  assert.ok(!String(qzMeta.ephemeris_engine).includes("jpl2a"), "qizhengEngine must not report stale jpl2a");
+  assert.ok(!String(vedicMeta.engine).includes("meeus_jpl"), "vedicEngine must not report stale meeus_jpl");
+});
+
+test("V5-S6-REVIEW-02: Qimen must NOT switch Yin/Yang Dun early on the solstice calendar day (exact astronomical instant across timezones)", () => {
+  const castQm = (timestamp: string, cast_timezone: string) =>
+    castDivinationOffline({
+      skill_id: "qimen-forecast",
+      question: "冬夏至交节校验",
+      cast_mode: "time",
+      timestamp,
+      cast_timezone,
+    }).contextJson as { jieqi: string; dun: string };
+
+  // 2024 Summer Solstice: 2024-06-20 20:51:00Z = 2024-06-21 04:51:00 UTC+8
+  // Same Beijing calendar day 00:30 (4h21m BEFORE solstice) MUST stay 芒种 / 阳遁 (prevents whole-day early switch!)
+  const bjSummerEarly = castQm("2024-06-21T00:30:00", "Asia/Shanghai");
+  assert.equal(bjSummerEarly.jieqi, "芒种");
+  assert.match(bjSummerEarly.dun, /^阳遁/);
+
+  const bjSummerJustBefore = castQm("2024-06-21T04:50:45", "Asia/Shanghai");
+  const bjSummerJustAfter = castQm("2024-06-21T04:51:15", "Asia/Shanghai");
+  assert.equal(bjSummerJustBefore.jieqi, "芒种");
+  assert.match(bjSummerJustBefore.dun, /^阳遁/);
+  assert.equal(bjSummerJustAfter.jieqi, "夏至");
+  assert.match(bjSummerJustAfter.dun, /^阴遁/);
+
+  // 2024 Winter Solstice: 2024-12-21 09:20:30Z = 2024-12-21 17:20:30 UTC+8
+  // Same Beijing calendar day 00:30 (16h50m BEFORE solstice) MUST stay 大雪 / 阴遁
+  const bjWinterEarly = castQm("2024-12-21T00:30:00", "Asia/Shanghai");
+  assert.equal(bjWinterEarly.jieqi, "大雪");
+  assert.match(bjWinterEarly.dun, /^阴遁/);
+
+  const bjWinterJustBefore = castQm("2024-12-21T17:20:15", "Asia/Shanghai");
+  const bjWinterJustAfter = castQm("2024-12-21T17:20:45", "Asia/Shanghai");
+  assert.equal(bjWinterJustBefore.jieqi, "大雪");
+  assert.match(bjWinterJustBefore.dun, /^阴遁/);
+  assert.equal(bjWinterJustAfter.jieqi, "冬至");
+  assert.match(bjWinterJustAfter.dun, /^阳遁/);
+
+  // Cross-timezone New York & London around both solstices
+  for (const tz of ["America/New_York", "Europe/London", "UTC"] as const) {
+    assert.match(castQm("2024-06-20T20:50:45Z", tz).dun, /^阳遁/);
+    assert.match(castQm("2024-06-20T20:51:15Z", tz).dun, /^阴遁/);
+    assert.match(castQm("2024-12-21T09:20:15Z", tz).dun, /^阴遁/);
+    assert.match(castQm("2024-12-21T09:20:45Z", tz).dun, /^阳遁/);
+  }
+
+  // Post-Winter-Solstice early January (must resolve previous year's 冬至 -> 阳遁)
+  const jan1 = castQm("2024-01-01T00:30:00", "Asia/Shanghai");
+  assert.equal(jan1.jieqi, "冬至");
+  assert.match(jan1.dun, /^阳遁/);
+});
+
+test("V5-S6-REVIEW-03: DST fall-back overlap & spring-forward gap handling across cast moments and birth engines", () => {
+  // 1. America/New_York 2024-11-03 01:30 (EDT UTC-4 vs EST UTC-5)
+  assert.throws(() => resolveCastMoment({ timestamp: "2024-11-03T01:30", castTimezone: "America/New_York" }), /重叠/);
+  const nyEarly = resolveCastMoment({ timestamp: "2024-11-03T01:30", castTimezone: "America/New_York", dstPreference: "earlier" });
+  const nyLate = resolveCastMoment({ timestamp: "2024-11-03T01:30", castTimezone: "America/New_York", dstPreference: "later" });
+  assert.equal(nyEarly.utcIso, "2024-11-03T05:30:00.000Z");
+  assert.equal(nyLate.utcIso, "2024-11-03T06:30:00.000Z");
+
+  // Explicit offset resolves unambiguously without dstPreference
+  const nyExplicitEdt = resolveCastMoment({ timestamp: "2024-11-03T01:30:00-04:00", castTimezone: "America/New_York" });
+  const nyExplicitEst = resolveCastMoment({ timestamp: "2024-11-03T01:30:00-05:00", castTimezone: "America/New_York" });
+  assert.equal(nyExplicitEdt.utcIso, "2024-11-03T05:30:00.000Z");
+  assert.equal(nyExplicitEst.utcIso, "2024-11-03T06:30:00.000Z");
+
+  // Divination engines reject unresolved overlap and support explicit dst_preference
+  assert.throws(
+    () => castDivinationOffline({ skill_id: "liuyao-divination", question: "重叠", timestamp: "2024-11-03T01:30", cast_timezone: "America/New_York", seed: 1 }),
+    /重叠/
+  );
+  const lyEarly = castDivinationOffline({ skill_id: "liuyao-divination", question: "重叠早", timestamp: "2024-11-03T01:30", cast_timezone: "America/New_York", dst_preference: "earlier", seed: 1 }).contextJson as any;
+  const lyLate = castDivinationOffline({ skill_id: "liuyao-divination", question: "重叠晚", timestamp: "2024-11-03T01:30", cast_timezone: "America/New_York", dst_preference: "later", seed: 1 }).contextJson as any;
+  assert.equal(lyEarly.cast_utc_iso, "2024-11-03T05:30:00.000Z");
+  assert.equal(lyLate.cast_utc_iso, "2024-11-03T06:30:00.000Z");
+
+  // 2. Historical Asia/Shanghai 1990-09-16 01:30 (UTC+9 vs UTC+8) in both cast & Bazi/Ziwei (different shichen!)
+  assert.throws(() => resolveCastMoment({ timestamp: "1990-09-16T01:30", castTimezone: "Asia/Shanghai" }), /重叠/);
+  const shCastEarly = resolveCastMoment({ timestamp: "1990-09-16T01:30", castTimezone: "Asia/Shanghai", dstPreference: "earlier" });
+  const shCastLate = resolveCastMoment({ timestamp: "1990-09-16T01:30", castTimezone: "Asia/Shanghai", dstPreference: "later" });
+  assert.equal(shCastEarly.utcIso, "1990-09-15T16:30:00.000Z");
+  assert.equal(shCastLate.utcIso, "1990-09-15T17:30:00.000Z");
+
+  const bzShEarly = calculateBaziZiweiOffline({
+    solar_date: "1990-09-16",
+    time_str: "01:30",
+    longitude: 116.4074,
+    timezone: "Asia/Shanghai",
+    dst_preference: "earlier",
+    gender: "male",
+    use_true_solar_time: true,
+  }).contextJson;
+  const bzShLate = calculateBaziZiweiOffline({
+    solar_date: "1990-09-16",
+    time_str: "01:30",
+    longitude: 116.4074,
+    timezone: "Asia/Shanghai",
+    dst_preference: "later",
+    gender: "male",
+    use_true_solar_time: true,
+  }).contextJson;
+  assert.notEqual(bzShEarly.bazi.pillars.hour.gan_zhi, bzShLate.bazi.pillars.hour.gan_zhi, "1990 Shanghai DST overlap earlier vs later must yield distinct Bazi hour pillars");
+
+  // 3. Europe/London 1h overlap & Australia/Lord_Howe 30-min DST overlap
+  const lhReject = resolveLocalDateTimeToUtc({ solarDate: "2024-04-07", timeStr: "01:45", timeZone: "Australia/Lord_Howe", disambiguation: "reject" });
+  assert.equal(lhReject.ok, false);
+  if (!lhReject.ok) assert.equal(lhReject.status, "ambiguous");
+  const lhEarly = resolveCastMoment({ timestamp: "2024-04-07T01:45", castTimezone: "Australia/Lord_Howe", dstPreference: "earlier" });
+  const lhLate = resolveCastMoment({ timestamp: "2024-04-07T01:45", castTimezone: "Australia/Lord_Howe", dstPreference: "later" });
+  assert.equal((lhLate.utcMs - lhEarly.utcMs) / 60000, 30, "Australia/Lord_Howe DST overlap must be exactly 30 minutes");
+
+  // 4. Spring-forward gaps MUST always throw even when dstPreference is supplied
+  for (const [tz, ts] of [
+    ["America/New_York", "2024-03-10T02:30"],
+    ["Asia/Shanghai", "1990-04-15T02:30"],
+    ["Australia/Lord_Howe", "2024-10-06T02:15"],
+  ] as const) {
+    assert.throws(() => resolveCastMoment({ timestamp: ts, castTimezone: tz }), /缺口/);
+    assert.throws(() => resolveCastMoment({ timestamp: ts, castTimezone: tz, dstPreference: "earlier" }), /缺口/);
+  }
+});
+
+test("V5-S6-REVIEW-04: Reject impossible calendar dates across all cast & birth engines (zero silent normalization)", async () => {
+  const invalidTimestamps = [
+    "2024-02-30T12:00:00",
+    "2024-02-30T12:00:00Z",
+    "2024-02-30T12:00:00+08:00",
+    "2023-02-29T10:30:00",
+    "2023-02-29T10:30:00Z",
+    "2024-04-31T08:00:00Z",
+    "2024-13-01T00:00:00Z",
+    "2024-02-04T25:00:00Z",
+    "2024-02-04T12:60:00Z",
+    "2024-02-04T12:00:00+25:00",
+    "",
+    "bad-date",
+  ];
+  for (const bad of invalidTimestamps) {
+    assert.throws(() => resolveEngineNow(bad), `resolveEngineNow must reject ${JSON.stringify(bad)}`);
+    assert.throws(() => resolveCastMoment({ timestamp: bad }), `resolveCastMoment(no tz) must reject ${JSON.stringify(bad)}`);
+    assert.throws(() => resolveCastMoment({ timestamp: bad, castTimezone: "Asia/Shanghai" }), `resolveCastMoment(Asia/Shanghai) must reject ${JSON.stringify(bad)}`);
+    assert.throws(() => castDivinationOffline({ skill_id: "qimen-forecast", question: "非法", timestamp: bad }), `qimen must reject ${JSON.stringify(bad)}`);
+    assert.throws(() => castJinkoujueOffline({ question: "非法", timestamp: bad }), `jinkoujue must reject ${JSON.stringify(bad)}`);
+  }
+
+  // Valid leap day 2024-02-29 MUST be accepted cleanly
+  const validLeap = resolveCastMoment({ timestamp: "2024-02-29T12:00:00Z", castTimezone: "UTC" });
+  assert.equal(validLeap.timeStr, "2024-02-29 12:00");
+
+  // Tarot timestamp must also reject silent date normalization
+  const env = installOfflineTestEnv(path.join(ROOT, "public"));
+  try {
+    await assert.rejects(() => drawTarotOffline("three", undefined, { seed: 7, timestamp: "2024-02-30T12:00:00Z" }));
+    await assert.rejects(() => drawTarotOffline("three", undefined, { seed: 7, timestamp: "2023-02-29T10:30:00" }));
+  } finally {
+    env.reset();
+  }
+
+  // Yanqin (both with & without cast_timezone) must reject invalid date/time instead of falling back to today
+  for (const [d, t] of [["2024-02-30", "12:00"], ["2023-02-29", "12:00"], ["bad-date", "12:00"], ["2024-02-04", "25:99"]] as const) {
+    assert.throws(() => castYanqinOffline({ question: "非法", target_date: d, time_str: t }));
+    assert.throws(() => castYanqinOffline({ question: "非法", target_date: d, time_str: t, cast_timezone: "Asia/Shanghai" }));
+  }
+
+  // Date-only birth engines (Mayan, Numerology, Xiuyao) must reject non-existent dates (never fallback to 1995-06-15)
+  for (const badDate of ["2023-02-29", "2024-02-30", "2024-04-31", "bad-date"]) {
+    const badProf = makeProfile({ solar_date: badDate });
+    const goodProf = makeProfile({ solar_date: "1992-05-18" });
+    assert.throws(() => calculateMayanTzolkinOffline({ profile: badProf, question: "非法" }));
+    assert.throws(() => calculateNumerologyOffline({ profile: badProf, question: "非法", target_year: 2026 }));
+    assert.throws(() => calculateXiuyaoHehunOffline({ profileA: badProf, profileB: goodProf, question: "非法" }));
+    assert.throws(() => calculateXiuyaoHehunOffline({ profileA: goodProf, profileB: badProf, question: "非法" }));
+    assert.throws(() => calculateBaziZiweiOffline({ solar_date: badDate, time_str: "10:30", longitude: 116.4, timezone: "Asia/Shanghai", gender: "male" }));
+    assert.throws(() => calculateWesternAstroOffline({ solar_date: badDate, time_str: "10:30", latitude: 39.9, longitude: 116.4, timezone: "Asia/Shanghai" }));
+    assert.throws(() => calculateVedicChartOffline({ solar_date: badDate, time_str: "10:30", latitude: 39.9, longitude: 116.4, timezone: "Asia/Shanghai" }));
+    assert.throws(() => calculateQizhengOffline({ solar_date: badDate, time_str: "10:30", latitude: 39.9, longitude: 116.4, timezone: "Asia/Shanghai" }));
+    assert.throws(() => calculateHumanDesignOffline({ profile: badProf, question: "非法" }));
+    assert.throws(() => calculateHeluoOffline({ profile: badProf, question: "非法", target_year: 2026 }));
+    assert.throws(() => calculateHuangjiGuiceOffline({ profile: badProf, question: "非法" }));
+    assert.throws(() => calculateZeriOffline({ question: "非法", event_type: "签约", start_date: badDate, days: 5, strict: true }));
+  }
 });

@@ -1,5 +1,7 @@
-import { Solar } from "lunar-javascript";
-import { resolveCastMoment } from "../../utils/seededRandom";
+import type { DstPreference } from "../../types";
+import { formatLocalDate } from "../../utils/dateTime";
+import { resolveCastMoment, resolveDeviceTimeZone } from "../../utils/seededRandom";
+import { isValidTimeZone } from "../../utils/timezoneUtils";
 import type { EngineResult } from "./jinkoujueEngine";
 
 export interface YanqinMansion {
@@ -86,55 +88,56 @@ export function castYanqinOffline(params: {
   question: string;
   target_date?: string; // YYYY-MM-DD
   time_str?: string; // HH:MM
+  timestamp?: string;
   cast_timezone?: string;
+  dst_preference?: DstPreference;
 }): EngineResult {
-  const hasExplicitDate = Boolean(params.target_date);
-  const hasExplicitTime = Boolean(params.time_str);
-  const explicitTs =
-    hasExplicitDate && hasExplicitTime
-      ? `${params.target_date}T${params.time_str}`
-      : hasExplicitDate
-      ? `${params.target_date}T12:00`
-      : undefined;
+  const hasExplicitDate = params.target_date !== undefined;
+  const hasExplicitTime = params.time_str !== undefined;
+  const trimmedDate = params.target_date?.trim();
+  const trimmedTime = params.time_str?.trim();
 
-  let sy: number;
-  let sm: number;
-  let sd: number;
-  let sh: number;
-  let smin: number;
-  let sizhu: string;
-  let castTimezone: string | null = null;
-  let castUtcIso: string | undefined;
-
-  if (params.cast_timezone !== undefined) {
-    const cm = resolveCastMoment({ timestamp: explicitTs, castTimezone: params.cast_timezone });
-    sy = cm.year;
-    sm = cm.month;
-    sd = cm.day;
-    sh = cm.hour;
-    smin = cm.minute;
-    sizhu = cm.sizhu;
-    castTimezone = cm.castTimezone;
-    castUtcIso = cm.utcIso;
-  } else {
-    const now = new Date();
-    const [y, m, d] = params.target_date
-      ? params.target_date.split("-").map(Number)
-      : [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-    const [hh, mm] = params.time_str
-      ? params.time_str.split(":").map(Number)
-      : [now.getHours(), now.getMinutes()];
-
-    sy = Number.isFinite(y) ? y : now.getFullYear();
-    sm = Number.isFinite(m) ? m : now.getMonth() + 1;
-    sd = Number.isFinite(d) ? d : now.getDate();
-    sh = Number.isFinite(hh) ? hh : now.getHours();
-    smin = Number.isFinite(mm) ? mm : now.getMinutes();
-
-    const solar = Solar.fromYmdHms(sy, sm, sd, sh, smin, 0);
-    const ec = solar.getLunar().getEightChar();
-    sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  if (hasExplicitDate && !trimmedDate) {
+    throw new Error("演禽起课日期无效（不能为空），请填写合法 YYYY-MM-DD 公历日期。");
   }
+  if (hasExplicitTime && !trimmedTime) {
+    throw new Error("演禽起课时刻无效（不能为空），请填写合法 HH:MM 时刻。");
+  }
+
+  if (params.cast_timezone !== undefined && !isValidTimeZone(params.cast_timezone)) {
+    throw new Error(
+      `起课/起卦时区无效（${params.cast_timezone || "空"}），请选择合法 IANA 时区，严禁静默猜测。`
+    );
+  }
+  const effectiveTz = params.cast_timezone !== undefined ? params.cast_timezone.trim() : resolveDeviceTimeZone();
+
+  let explicitTs: string | undefined;
+  if (trimmedDate && trimmedTime) {
+    explicitTs = `${trimmedDate}T${trimmedTime}`;
+  } else if (trimmedDate) {
+    explicitTs = `${trimmedDate}T12:00`;
+  } else if (trimmedTime) {
+    const todayInTz = formatLocalDate(new Date(), effectiveTz);
+    explicitTs = `${todayInTz}T${trimmedTime}`;
+  } else if (params.timestamp !== undefined) {
+    explicitTs = params.timestamp;
+  }
+
+  // Always route through unified resolveCastMoment so omitted cast_timezone matches explicit device IANA timezone,
+  // rejects impossible dates / DST gaps / unresolved overlaps, and computes exact solar-term Year/Month + local Day/Hour.
+  const cm = resolveCastMoment({
+    timestamp: explicitTs,
+    castTimezone: params.cast_timezone,
+    dstPreference: params.dst_preference,
+  });
+  const sy = cm.year;
+  const sm = cm.month;
+  const sd = cm.day;
+  const sh = cm.hour;
+  const smin = cm.minute;
+  const sizhu = cm.sizhu;
+  const castTimezone = cm.castTimezone;
+  const castUtcIso = cm.utcIso;
 
   // 1. 日禽（值日宿）
   const jdn = julianDayNumber(sy, sm, sd);

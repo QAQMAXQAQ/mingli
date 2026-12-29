@@ -1,4 +1,5 @@
-import { createSeededRng, resolveEngineNow } from "../utils/seededRandom";
+import type { DstPreference } from "../types";
+import { createSeededRng, resolveCastMoment } from "../utils/seededRandom";
 
 export interface TarotCard {
   id: string;
@@ -173,9 +174,14 @@ export async function revealSelfDrawOffline(commitment: string, picks: number[],
 export async function drawTarotOffline(
   spread: string,
   deckName?: string,
-  options?: { seed?: number; timestamp?: string }
+  options?: { seed?: number; timestamp?: string; castTimezone?: string; dstPreference?: DstPreference }
 ) {
   const cfg = SPREAD_CONFIG[spread] || SPREAD_CONFIG.three;
+  const cm = resolveCastMoment({
+    timestamp: options?.timestamp,
+    castTimezone: options?.castTimezone,
+    dstPreference: options?.dstPreference,
+  });
   const rng = typeof options?.seed === "number" ? createSeededRng(options.seed) : null;
   const pickedCards = rng
     ? rng.shuffle(FULL_TAROT_DECK).slice(0, cfg.positions.length)
@@ -202,7 +208,10 @@ export async function drawTarotOffline(
     spread,
     spread_name: cfg.name,
     seed,
-    time_factor: options?.timestamp ? resolveEngineNow(options.timestamp).toISOString() : new Date().toISOString(),
+    time_factor: cm.utcIso,
+    cast_time: cm.timeStr,
+    cast_timezone: cm.castTimezone,
+    cast_utc_iso: cm.utcIso,
     cards,
     imageBase64,
   };

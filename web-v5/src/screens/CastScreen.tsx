@@ -1,12 +1,26 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Compass, Loader2, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Compass, Loader2, Zap } from "lucide-react";
+import { AdvancedCastOptions } from "../components/AdvancedCastOptions";
 import { castDivinationOffline } from "../engines/divinationEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
+import {
+  createDefaultCastAdvancedState,
+  toEngineCastParams,
+  validateCastAdvancedState,
+} from "../utils/castAdvancedUtils";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
+import type {
+  BirthProfile,
+  CastAdvancedState,
+  ReportGuideContext,
+  ReportSession,
+  SkillMeta,
+  ToneMode,
+} from "../types";
 
 interface Props {
   skill: SkillMeta;
+  profile?: BirthProfile;
   defaultTone: ToneMode;
   initialQuestion?: string;
   guideContext?: ReportGuideContext;
@@ -16,12 +30,16 @@ interface Props {
 
 export const CastScreen: React.FC<Props> = ({
   skill,
+  profile,
   defaultTone,
   initialQuestion = "",
   guideContext,
   onBack,
   onComplete,
 }) => {
+  const defaultLoc = profile
+    ? { city: profile.city, latitude: profile.latitude, longitude: profile.longitude }
+    : undefined;
   const cached = loadSkillFormState<{
     question: string;
     subOption: string;
@@ -29,6 +47,7 @@ export const CastScreen: React.FC<Props> = ({
     manualInput: string;
     year: string;
     tone: ToneMode;
+    castAdvanced?: CastAdvancedState;
   }>(skill.id, initialQuestion);
   const [question, setQuestion] = useState(cached?.question ?? initialQuestion);
   const [subOption, setSubOption] = useState(cached?.subOption ?? (skill.sub_options[0] || ""));
@@ -36,6 +55,9 @@ export const CastScreen: React.FC<Props> = ({
   const [manualInput, setManualInput] = useState(cached?.manualInput ?? "");
   const [year, setYear] = useState(cached?.year ?? String(new Date().getFullYear()));
   const [tone, setTone] = useState<ToneMode>(cached?.tone ?? defaultTone);
+  const [castAdvanced, setCastAdvanced] = useState<CastAdvancedState>(
+    () => cached?.castAdvanced ?? createDefaultCastAdvancedState(defaultLoc)
+  );
 
   useEffect(() => {
     saveSkillFormState(skill.id, initialQuestion, {
@@ -45,8 +67,9 @@ export const CastScreen: React.FC<Props> = ({
       manualInput,
       year,
       tone,
+      castAdvanced,
     });
-  }, [skill.id, initialQuestion, question, subOption, timingMode, manualInput, year, tone]);
+  }, [skill.id, initialQuestion, question, subOption, timingMode, manualInput, year, tone, castAdvanced]);
   const [castingAnim, setCastingAnim] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -67,11 +90,27 @@ export const CastScreen: React.FC<Props> = ({
   }, []);
 
   const hasTimingModeSwitch = ["qimen-forecast", "xiaoliuren-divination", "liuren-skill"].includes(skill.id);
+  const supportsCastMoment = skill.id !== "taiyi-skill";
 
   const handleCast = async (withAi: boolean, forceRecast = false) => {
     setError("");
+    if (supportsCastMoment) {
+      const advCheck = validateCastAdvancedState(castAdvanced, { requireValidCoords: true });
+      if (!advCheck.ok) {
+        setError(advCheck.errors.join("；"));
+        return;
+      }
+    }
     const reqId = ++reqSeqRef.current;
-    const draftKey = `${skill.id}|${subOption}|${timingMode}|${manualInput}|${year}`;
+    const castParams = supportsCastMoment ? toEngineCastParams(castAdvanced) : null;
+    const draftKey = JSON.stringify({
+      skillId: skill.id,
+      subOption,
+      timingMode,
+      manualInput,
+      year,
+      castParams,
+    });
     if (forceRecast) {
       lockedDraftRef.current = null;
       setLockedSummary("");
@@ -105,6 +144,9 @@ export const CastScreen: React.FC<Props> = ({
                 : "auto",
             manual_input: manualInput.trim() || undefined,
             year: skill.id === "taiyi-skill" ? Number(year) || new Date().getFullYear() : undefined,
+            timestamp: castParams?.timestamp,
+            cast_timezone: castParams?.cast_timezone,
+            dst_preference: castParams?.dst_preference,
           }),
         };
         lockedDraftRef.current = draft;
@@ -286,6 +328,18 @@ export const CastScreen: React.FC<Props> = ({
               className="w-full rounded-xl bg-panel border border-white/10 px-3 py-2.5 text-sm text-ink outline-none focus:border-gold"
             />
           </div>
+        )}
+
+        {supportsCastMoment && (
+          <AdvancedCastOptions
+            value={castAdvanced}
+            onChange={(next) => {
+              lockedDraftRef.current = null;
+              setLockedSummary("");
+              setCastAdvanced(next);
+            }}
+            defaultLocation={defaultLoc}
+          />
         )}
 
         <div className="grid grid-cols-2 gap-2">

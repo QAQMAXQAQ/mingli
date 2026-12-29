@@ -1,3 +1,4 @@
+import type { DstPreference } from "../types";
 import { computeZhongQiYueJiang } from "./astronomy/ephemerisEngine";
 import { createSeededRng, resolveCastMoment } from "../utils/seededRandom";
 
@@ -66,13 +67,19 @@ export interface CastInput {
   timestamp?: string;
   /** S6: 可选起课/起卦 IANA 时区（如 America/New_York）；传入时按当地钟表定日时，按真实 UTC+8 定节气年月与月将 */
   cast_timezone?: string;
+  /** S6 复核：可选夏令时回拨重叠显式消歧（earlier=首次/夏令时，later=次次/标准时） */
+  dst_preference?: DstPreference;
   seed?: number;
 }
 
 export function castDivinationOffline(input: CastInput): { contextJson: Record<string, unknown>; offlineMarkdown: string } {
   const rng = typeof input.seed === "number" ? createSeededRng(input.seed) : null;
   const randInt = (maxExclusive: number): number => (rng ? rng.nextInt(maxExclusive) : secureRandomInt(maxExclusive));
-  const cm = resolveCastMoment({ timestamp: input.timestamp, castTimezone: input.cast_timezone });
+  const cm = resolveCastMoment({
+    timestamp: input.timestamp,
+    castTimezone: input.cast_timezone,
+    dstPreference: input.dst_preference,
+  });
   const lunar = cm.lunarLocal;
   const ec = cm.ecLocal;
   const dayGan = ec.getDayGan();

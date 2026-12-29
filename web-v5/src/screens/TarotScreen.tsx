@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Shuffle, Sparkles, Zap } from "lucide-react";
+import { AdvancedCastOptions } from "../components/AdvancedCastOptions";
 import {
   drawTarotOffline,
   prepareSelfDrawOffline,
@@ -7,11 +8,24 @@ import {
   SPREAD_CONFIG,
 } from "../engines/tarotEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
+import {
+  createDefaultCastAdvancedState,
+  toEngineCastParams,
+  validateCastAdvancedState,
+} from "../utils/castAdvancedUtils";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
+import type {
+  BirthProfile,
+  CastAdvancedState,
+  ReportGuideContext,
+  ReportSession,
+  SkillMeta,
+  ToneMode,
+} from "../types";
 
 interface Props {
   skill: SkillMeta;
+  profile?: BirthProfile;
   defaultTone: ToneMode;
   initialQuestion?: string;
   guideContext?: ReportGuideContext;
@@ -27,24 +41,32 @@ const TAROT_DECKS = [
 
 export const TarotScreen: React.FC<Props> = ({
   skill,
+  profile,
   defaultTone,
   initialQuestion = "",
   guideContext,
   onBack,
   onComplete,
 }) => {
+  const defaultLoc = profile
+    ? { city: profile.city, latitude: profile.latitude, longitude: profile.longitude }
+    : undefined;
   const cached = loadSkillFormState<{
     deckId: string;
     spread: string;
     drawMode: "auto" | "self";
     question: string;
     tone: ToneMode;
+    castAdvanced?: CastAdvancedState;
   }>(skill.id, initialQuestion);
   const [deckId, setDeckId] = useState(cached?.deckId ?? "rws_1909");
   const [spread, setSpread] = useState(cached?.spread ?? "three");
   const [drawMode, setDrawMode] = useState<"auto" | "self">(cached?.drawMode ?? "auto");
   const [question, setQuestion] = useState(cached?.question ?? initialQuestion);
   const [tone, setTone] = useState<ToneMode>(cached?.tone ?? defaultTone);
+  const [castAdvanced, setCastAdvanced] = useState<CastAdvancedState>(
+    () => cached?.castAdvanced ?? createDefaultCastAdvancedState(defaultLoc)
+  );
 
   useEffect(() => {
     saveSkillFormState(skill.id, initialQuestion, {
@@ -53,8 +75,9 @@ export const TarotScreen: React.FC<Props> = ({
       drawMode,
       question,
       tone,
+      castAdvanced,
     });
-  }, [skill.id, initialQuestion, deckId, spread, drawMode, question, tone]);
+  }, [skill.id, initialQuestion, deckId, spread, drawMode, question, tone, castAdvanced]);
 
   const [commitment, setCommitment] = useState("");
   const [expectedCount, setExpectedCount] = useState(3);
@@ -158,9 +181,15 @@ export const TarotScreen: React.FC<Props> = ({
 
   const handleAutoDraw = async (withAi: boolean, overrideSpread?: string, forceRedraw = false) => {
     setError("");
+    const advCheck = validateCastAdvancedState(castAdvanced, { requireValidCoords: true });
+    if (!advCheck.ok) {
+      setError(advCheck.errors.join("；"));
+      return;
+    }
+    const castParams = toEngineCastParams(castAdvanced);
     const reqId = ++reqSeqRef.current;
     const targetSpread = overrideSpread || spread;
-    const draftKey = `auto|${deckId}|${targetSpread}`;
+    const draftKey = JSON.stringify({ mode: "auto", deckId, targetSpread, castParams });
     if (forceRedraw) {
       lockedAutoDraftRef.current = null;
       setLockedSummary("");
@@ -176,7 +205,11 @@ export const TarotScreen: React.FC<Props> = ({
         await new Promise((r) => setTimeout(r, 950));
         if (!mountedRef.current || reqId !== reqSeqRef.current) return;
         const activeDeck = TAROT_DECKS.find((d) => d.id === deckId) || TAROT_DECKS[0];
-        const res = await drawTarotOffline(targetSpread, activeDeck.name);
+        const res = await drawTarotOffline(targetSpread, activeDeck.name, {
+          timestamp: castParams.timestamp,
+          castTimezone: castParams.cast_timezone,
+          dstPreference: castParams.dst_preference,
+        });
         if (!mountedRef.current || reqId !== reqSeqRef.current) return;
         draft = {
           key: draftKey,
@@ -228,6 +261,11 @@ export const TarotScreen: React.FC<Props> = ({
 
   const handleSelfReveal = async (withAi: boolean) => {
     setError("");
+    const advCheck = validateCastAdvancedState(castAdvanced, { requireValidCoords: true });
+    if (!advCheck.ok) {
+      setError(advCheck.errors.join("；"));
+      return;
+    }
     const picks = picksText
       .split(/[,，\s]+/)
       .map((s) => Number(s.trim()))
@@ -360,6 +398,15 @@ export const TarotScreen: React.FC<Props> = ({
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="心中默念的问题（选填）"
           className="w-full rounded-xl bg-panel border border-white/10 p-3 text-sm text-ink outline-none focus:border-gold"
+        />
+
+        <AdvancedCastOptions
+          value={castAdvanced}
+          onChange={(next) => {
+            clearLockedDraw();
+            setCastAdvanced(next);
+          }}
+          defaultLocation={defaultLoc}
         />
 
         <div className="grid grid-cols-2 gap-2">

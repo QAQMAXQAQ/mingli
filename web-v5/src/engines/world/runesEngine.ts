@@ -1,5 +1,6 @@
+import type { DstPreference } from "../../types";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
-import { createSeededRng } from "../../utils/seededRandom";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 
 export interface RuneStone {
   num: number;
@@ -68,10 +69,24 @@ export function castRunesOffline(params: {
   question: string;
   spread?: "single" | "three" | "five";
   seed?: number;
+  timestamp?: string;
+  cast_timezone?: string;
+  dst_preference?: DstPreference;
 }): EngineResult {
   const spreadKey = params.spread || "three";
   const meta = RUNE_SPREADS[spreadKey] || RUNE_SPREADS.three;
   const count = meta.positions.length;
+  const hasCastTime =
+    params.timestamp !== undefined ||
+    params.cast_timezone !== undefined ||
+    params.dst_preference !== undefined;
+  const cm = hasCastTime
+    ? resolveCastMoment({
+        timestamp: params.timestamp,
+        castTimezone: params.cast_timezone,
+        dstPreference: params.dst_preference,
+      })
+    : null;
 
   let drawn: Array<Omit<RuneStone, "reversed"> & { position: string; reversed: boolean; orientation: string; meaning: string }> = [];
 
@@ -113,6 +128,7 @@ export function castRunesOffline(params: {
   const contextJson: Record<string, unknown> = {
     system: "北欧卢恩符文（24 古弗萨克）",
     question: params.question,
+    ...(cm ? { cast_time: cm.timeStr, cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
     spread_key: spreadKey,
     spread: meta.label,
     runes: drawn,

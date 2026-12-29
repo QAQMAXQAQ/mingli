@@ -1,3 +1,4 @@
+import type { DstPreference } from "../../types";
 import { resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
@@ -131,8 +132,13 @@ export function castYapaiOffline(params: {
   seed?: number;
   timestamp?: string;
   cast_timezone?: string;
+  dst_preference?: DstPreference;
 }): EngineResult {
-  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const cm = resolveCastMoment({
+    timestamp: params.timestamp,
+    castTimezone: params.cast_timezone,
+    dstPreference: params.dst_preference,
+  });
   const sizhu = cm.sizhu;
 
   const shuffled = seededShuffle(YAPAI_32_DECK, params.seed);

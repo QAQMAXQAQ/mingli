@@ -1,3 +1,4 @@
+import type { DstPreference } from "../../types";
 import { computeZhongQiYueJiang } from "../astronomy/ephemerisEngine";
 import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 
@@ -77,11 +78,16 @@ export function castJinkoujueOffline(params: {
   manual_input?: string;
   timestamp?: string;
   cast_timezone?: string;
+  dst_preference?: DstPreference;
   seed?: number;
 }): EngineResult {
   const mode = params.cast_mode || "random";
   const rng = typeof params.seed === "number" ? createSeededRng(params.seed) : null;
-  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const cm = resolveCastMoment({
+    timestamp: params.timestamp,
+    castTimezone: params.cast_timezone,
+    dstPreference: params.dst_preference,
+  });
   const ec = cm.ecLocal;
 
   const dayGZ = ec.getDay();

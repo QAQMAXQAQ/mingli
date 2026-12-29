@@ -1,5 +1,6 @@
 import { Solar } from "lunar-javascript";
 import type { BirthProfile } from "../../types";
+import { parseStrictWallClock } from "../../utils/timezoneUtils";
 import type { EngineResult } from "./jinkoujueEngine";
 
 // 密教《宿曜经》二十七宿（不含牛宿，为经典宿曜合婚标准序列）
@@ -55,8 +56,11 @@ interface RelationMeta {
 }
 
 function getNatalMansion(profile: BirthProfile): { mansion: string; index: number; lunarLabel: string } {
-  const [y, m, d] = profile.solar_date.split("-").map(Number);
-  const solar = Solar.fromYmd(y || 1995, m || 6, d || 15);
+  const wall = parseStrictWallClock(profile.solar_date, "12:00");
+  if (!wall) {
+    throw new Error(`宿曜合婚出生公历日期无效（${profile.solar_date}），严禁静默归一化或回退默认日期。`);
+  }
+  const solar = Solar.fromYmd(wall.year, wall.month, wall.day);
   const lunar = solar.getLunar();
   const lunarMonth = Math.abs(lunar.getMonth());
   const lunarDay = lunar.getDay();

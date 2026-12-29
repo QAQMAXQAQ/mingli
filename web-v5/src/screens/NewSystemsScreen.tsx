@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Loader2, Sparkles, Zap } from "lucide-react";
+import { AdvancedCastOptions } from "../components/AdvancedCastOptions";
 import { castJinkoujueOffline, type EngineResult } from "../engines/chinese/jinkoujueEngine";
 import {
   calculateXuankongOffline,
@@ -28,9 +29,33 @@ import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
 import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
 import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
-import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
+import type {
+  BirthProfile,
+  CastAdvancedState,
+  ReportGuideContext,
+  ReportSession,
+  SkillMeta,
+  ToneMode,
+} from "../types";
+import {
+  createDefaultCastAdvancedState,
+  toEngineCastParams,
+  validateCastAdvancedState,
+} from "../utils/castAdvancedUtils";
 import { getDeviceToday } from "../utils/dateTime";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
+
+const CAST_MOMENT_SKILLS = new Set([
+  "jinkoujue",
+  "lingqijing",
+  "xiaochengtu",
+  "yapai-shenshu",
+  "yanqin",
+  "cezi",
+  "lenormand",
+  "runes",
+  "geomancy",
+]);
 
 interface Props {
   skill: SkillMeta;
@@ -82,9 +107,20 @@ export const NewSystemsScreen: React.FC<Props> = ({
     zeriStartDate: string;
     zeriEndDate: string;
     spread: string;
+    castAdvanced?: CastAdvancedState;
   }>(skill.id, initialQuestion);
   const [question, setQuestion] = useState(cached?.question ?? initialQuestion);
   const [tone, setTone] = useState<ToneMode>(cached?.tone ?? defaultTone);
+  const [castAdvanced, setCastAdvanced] = useState<CastAdvancedState>(
+    () =>
+      cached?.castAdvanced ??
+      createDefaultCastAdvancedState({
+        city: profile.city,
+        latitude: profile.latitude,
+        longitude: profile.longitude,
+      })
+  );
+  const supportsCastMoment = CAST_MOMENT_SKILLS.has(skill.id);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lockedSummary, setLockedSummary] = useState("");
@@ -146,6 +182,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
       zeriStartDate,
       zeriEndDate,
       spread,
+      castAdvanced,
     });
   }, [
     skill.id,
@@ -166,6 +203,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
     zeriStartDate,
     zeriEndDate,
     spread,
+    castAdvanced,
   ]);
 
   // Profile A / B (for Heluo, Xiuyao, Numerology, Mayan, Human Design)
@@ -189,9 +227,25 @@ export const NewSystemsScreen: React.FC<Props> = ({
   const needsYear = ["xuankong-feixing", "heluo-lishu", "numerology", "huangji-jingshi"].includes(skill.id);
 
   const runEngine = (q: string): EngineResult => {
+    const castParams = supportsCastMoment ? toEngineCastParams(castAdvanced) : null;
+    const optionalOracleTime =
+      castParams && castAdvanced.useCustomDateTime
+        ? {
+            timestamp: castParams.timestamp,
+            cast_timezone: castParams.cast_timezone,
+            dst_preference: castParams.dst_preference,
+          }
+        : {};
     switch (skill.id) {
       case "jinkoujue":
-        return castJinkoujueOffline({ question: q, cast_mode: jkMode, manual_input: jkNum });
+        return castJinkoujueOffline({
+          question: q,
+          cast_mode: jkMode,
+          manual_input: jkNum,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       case "xuankong-feixing":
         return calculateXuankongOffline({
           question: q,
@@ -201,7 +255,12 @@ export const NewSystemsScreen: React.FC<Props> = ({
           strict: true,
         });
       case "lingqijing":
-        return castLingqijingOffline({ question: q });
+        return castLingqijingOffline({
+          question: q,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       case "heluo-lishu":
         return calculateHeluoOffline({ profile: selectedProfileA, question: q, target_year: targetYear });
       case "xiuyao-hehun":
@@ -215,11 +274,22 @@ export const NewSystemsScreen: React.FC<Props> = ({
           strict: true,
         });
       case "lenormand":
-        return drawLenormandOffline({ question: q, spread: spread as "three" | "five" | "nine" });
+        return drawLenormandOffline({
+          question: q,
+          spread: spread as "three" | "five" | "nine",
+          ...optionalOracleTime,
+        });
       case "runes":
-        return castRunesOffline({ question: q, spread: spread as "single" | "three" | "five" });
+        return castRunesOffline({
+          question: q,
+          spread: spread as "single" | "three" | "five",
+          ...optionalOracleTime,
+        });
       case "geomancy":
-        return castGeomancyOffline({ question: q });
+        return castGeomancyOffline({
+          question: q,
+          ...optionalOracleTime,
+        });
       case "numerology":
         return calculateNumerologyOffline({ profile: selectedProfileA, question: q, target_year: targetYear });
       case "mayan-tzolkin":
@@ -227,19 +297,49 @@ export const NewSystemsScreen: React.FC<Props> = ({
       case "human-design":
         return calculateHumanDesignOffline({ profile: selectedProfileA, question: q });
       case "xiaochengtu":
-        return castXiaochengtuOffline({ question: q, cast_mode: xctMode, manual_input: xctManual });
+        return castXiaochengtuOffline({
+          question: q,
+          cast_mode: xctMode,
+          manual_input: xctManual,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       case "yapai-shenshu":
-        return castYapaiOffline({ question: q });
+        return castYapaiOffline({
+          question: q,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       case "huangji-jingshi":
         return calculateHuangjiJingshiOffline({ target_year: targetYear, question: q });
       case "huangji-guice":
         return calculateHuangjiGuiceOffline({ profile: selectedProfileA, question: q });
       case "yanqin":
-        return castYanqinOffline({ question: q });
+        return castYanqinOffline({
+          question: q,
+          target_date: castParams?.castDate,
+          time_str: castParams?.castTime,
+          timestamp: !castParams?.castDate && !castParams?.castTime ? castParams?.timestamp : undefined,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       case "cezi":
-        return castCeziOffline({ characters: ceziChars, question: q });
+        return castCeziOffline({
+          characters: ceziChars,
+          question: q,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
       default:
-        return castLingqijingOffline({ question: q });
+        return castLingqijingOffline({
+          question: q,
+          timestamp: castParams?.timestamp,
+          cast_timezone: castParams?.cast_timezone,
+          dst_preference: castParams?.dst_preference,
+        });
     }
   };
 
@@ -260,6 +360,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
     zeriEvent,
     zeriStartDate,
     zeriEndDate,
+    castAdvanced: supportsCastMoment ? castAdvanced : null,
     profileA: {
       id: selectedProfileA.id,
       name: selectedProfileA.name,
@@ -314,6 +415,13 @@ export const NewSystemsScreen: React.FC<Props> = ({
       });
       if (!zrCheck.ok) {
         setError(zrCheck.errors.join("；"));
+        return;
+      }
+    }
+    if (supportsCastMoment) {
+      const advCheck = validateCastAdvancedState(castAdvanced, { requireValidCoords: true });
+      if (!advCheck.ok) {
+        setError(advCheck.errors.join("；"));
         return;
       }
     }
@@ -712,6 +820,19 @@ export const NewSystemsScreen: React.FC<Props> = ({
             className="w-full rounded-xl bg-obsidian border border-line p-3 text-sm text-ink outline-none focus:border-gold resize-none"
           />
         </div>
+
+        {/* Default-collapsed Advanced Cast Settings for divination/cast systems */}
+        {supportsCastMoment && (
+          <AdvancedCastOptions
+            value={castAdvanced}
+            onChange={(next) => setCastAdvanced(next)}
+            defaultLocation={{
+              city: profile.city,
+              latitude: profile.latitude,
+              longitude: profile.longitude,
+            }}
+          />
+        )}
 
         {/* Tone */}
         <div className="grid grid-cols-2 gap-2">

@@ -183,6 +183,7 @@ export async function buildDeterministicChartForSkill(
       const drawn = await drawTarotOffline("three", "莱德·韦特（1909 公版）", {
         seed,
         timestamp: FIXED_TIMESTAMP,
+        castTimezone: FIXED_ANON_PROFILE.timezone,
       });
       return {
         deck_name: "莱德·韦特（1909 公版）",
@@ -206,6 +207,7 @@ export async function buildDeterministicChartForSkill(
         question: "下周沟通进展",
         year: FIXED_ANCHOR_YEAR,
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         seed,
       }).contextJson;
     case "jinkoujue":
@@ -213,6 +215,7 @@ export async function buildDeterministicChartForSkill(
         question: "合作成败",
         cast_mode: "random",
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         seed,
       }).contextJson;
     case "xuankong-feixing":
@@ -226,6 +229,7 @@ export async function buildDeterministicChartForSkill(
       return castLingqijingOffline({
         question: "近期计划",
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         seed,
       }).contextJson;
     case "heluo-lishu":
@@ -285,12 +289,14 @@ export async function buildDeterministicChartForSkill(
         question: "近期机会",
         cast_mode: "random",
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         seed,
       }).contextJson;
     case "yapai-shenshu":
       return castYapaiOffline({
         question: "出行合作",
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         seed,
       }).contextJson;
     case "huangji-jingshi":
@@ -307,6 +313,7 @@ export async function buildDeterministicChartForSkill(
       return castYanqinOffline({
         target_date: FIXED_DATE,
         time_str: "10:30",
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
         question: "谈判进展",
       }).contextJson;
     case "cezi":
@@ -314,6 +321,7 @@ export async function buildDeterministicChartForSkill(
         characters: "明",
         question: "岗位调整",
         timestamp: FIXED_TIMESTAMP,
+        cast_timezone: FIXED_ANON_PROFILE.timezone,
       }).contextJson;
     default:
       return {};

@@ -13,7 +13,7 @@ import { castDivinationOffline } from "../engines/divinationEngine";
 import { calculateQizhengOffline } from "../engines/qizhengEngine";
 import { drawTarotOffline } from "../engines/tarotEngine";
 import { calculateVedicChartOffline } from "../engines/vedicEngine";
-import { buildKp249Ascendant, lookupKp249 } from "../engines/vedic/kp249Engine";
+import { castVedicPrashnaOffline } from "../engines/vedic/prashnaEngine";
 import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
 import { drawLenormandOffline } from "../engines/world/lenormandEngine";
 import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
@@ -30,10 +30,12 @@ import type {
   CrossSystemEvidenceCard,
   CrossSystemMode,
   CrossSystemSlotSpec,
+  DstPreference,
   SmartCrossSystemPlan,
 } from "../types";
+import { toEngineCastParams } from "../utils/castAdvancedUtils";
 import { getDeviceToday } from "../utils/dateTime";
-import { formatInstantForTimeZone, isValidTimeZone } from "../utils/timezoneUtils";
+import { resolveDeviceTimeZone } from "../utils/seededRandom";
 
 const CROSS_MODE_LABELS: Record<CrossSystemMode, string> = {
   independent_then_compare: "先分章再对照",
@@ -54,6 +56,8 @@ export interface ExecuteCrossSystemParams {
   activeSlots?: CrossSystemSlotSpec[];
   todayOverride?: string;
   nowTimeOverride?: string;
+  castTimezoneOverride?: string;
+  dstPreferenceOverride?: DstPreference;
   seedOverride?: number;
   minSystems?: number;
 }
@@ -87,6 +91,8 @@ export async function executeCrossSystemOffline(
     activeSlots = [],
     todayOverride,
     nowTimeOverride,
+    castTimezoneOverride,
+    dstPreferenceOverride,
     seedOverride,
     minSystems = 2,
   } = params;
@@ -111,7 +117,19 @@ export async function executeCrossSystemOffline(
   const nowHHMM =
     nowTimeOverride ||
     `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const timestampOpt = todayOverride ? `${today}T${nowHHMM}:00` : undefined;
+
+  // Unified cast moment parameters shared identically with standalone screens
+  const castAdvancedNorm = calcInputs.castAdvanced ? toEngineCastParams(calcInputs.castAdvanced) : null;
+  const effectiveCastTimezone =
+    castTimezoneOverride ?? castAdvancedNorm?.cast_timezone ?? resolveDeviceTimeZone();
+  const effectiveDstPreference =
+    dstPreferenceOverride ?? castAdvancedNorm?.dst_preference;
+  const timestampOpt =
+    castAdvancedNorm?.timestamp ??
+    (todayOverride || nowTimeOverride ? `${today}T${nowHHMM}:00` : undefined);
+  const castCity = castAdvancedNorm?.city || profileA.city;
+  const castLatitude = castAdvancedNorm?.latitude ?? profileA.latitude;
+  const castLongitude = castAdvancedNorm?.longitude ?? profileA.longitude;
 
   const slotBySkill = new Map(activeSlots.map((s) => [s.skillId, s]));
   const evidenceCards: CrossSystemEvidenceCard[] = [];
@@ -213,58 +231,33 @@ export async function executeCrossSystemOffline(
           : "印度吠陀占星（Lahiri）";
       pushCard(sid, label, formatChartDataChinese(sid, subCtx), subCtx);
     } else if (sid === "vedic-prashna") {
-      const prashnaTz = isValidTimeZone(profileA.timezone) ? profileA.timezone : "UTC";
-      const castNow = !todayOverride && !nowTimeOverride ? formatInstantForTimeZone(now, prashnaTz) : null;
-      const prashnaDate = castNow ? castNow.solarDate : today;
-      const prashnaTime = castNow ? castNow.timeStr : nowHHMM;
-      const r = calculateVedicChartOffline({
-        solar_date: prashnaDate,
-        time_str: prashnaTime,
-        latitude: profileA.latitude,
-        longitude: profileA.longitude,
-        timezone: prashnaTz,
-        dst_preference: castNow ? castNow.dstPreference : profileA.dst_preference ?? "earlier",
+      const prashnaRes = castVedicPrashnaOffline({
+        mode: calcInputs.vedicPrashna.mode,
+        kp_number: calcInputs.vedicPrashna.mode === "kp249" ? validation.normalized!.kpNumber! : null,
+        question: q,
+        city: castCity,
+        latitude: castLatitude,
+        longitude: castLongitude,
+        timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
       });
-      if (calcInputs.vedicPrashna.mode === "kp249") {
-        const kpNum = validation.normalized!.kpNumber!;
-        const kpEntry = lookupKp249(kpNum);
-        const subCtx: Record<string, unknown> = {
-          school: "vedic-prashna",
-          prashna_mode: `KP 1-249 报数卜卦（第 ${kpNum} 号）`,
-          cast_time: `${prashnaDate} ${prashnaTime}`,
-          cast_timezone: prashnaTz,
-          ...(castNow ? { cast_utc_iso: castNow.utcIso, cast_offset_label: castNow.offsetLabel } : {}),
-          kp_number: kpNum,
-          kp_mapping: kpEntry,
-          instant_ascendant: r.chart.lagna_ascendant,
-          tajika_contact: null,
-          chart_a: {
-            ...r.chart,
-            lagna_ascendant: buildKp249Ascendant(kpEntry),
-            vimshottari_dasha: [],
-          },
-        };
-        pushCard(sid, "印度 KP 1–249 报数卜卦", formatChartDataChinese(sid, subCtx), subCtx);
-      } else {
-        const subCtx: Record<string, unknown> = {
-          school: "vedic-prashna",
-          prashna_mode: "古典即时提问盘 (Shatpanchasika + Tajika)",
-          cast_time: `${prashnaDate} ${prashnaTime}`,
-          cast_timezone: prashnaTz,
-          ...(castNow ? { cast_utc_iso: castNow.utcIso, cast_offset_label: castNow.offsetLabel } : {}),
-          kp_number: null,
-          kp_mapping: null,
-          chart_a: { ...r.chart, vimshottari_dasha: [] },
-        };
-        pushCard(sid, "印度古典 Prashna 即时卜卦", formatChartDataChinese(sid, subCtx), subCtx);
-      }
+      pushCard(
+        sid,
+        calcInputs.vedicPrashna.mode === "kp249" ? "印度 KP 1–249 报数卜卦" : "印度古典 Prashna 即时卜卦",
+        formatChartDataChinese(sid, prashnaRes.contextJson),
+        prashnaRes.contextJson
+      );
     } else if (sid === "qimen-forecast") {
       const r = castDivinationOffline({
         skill_id: sid,
         question: q,
+        purpose: calcInputs.qimen.purpose,
         cast_mode: calcInputs.qimen.mode,
         manual_input: calcInputs.qimen.mode === "number" ? calcInputs.qimen.manualInput : undefined,
         timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
         seed: seedOverride,
       });
       pushCard(sid, "奇门遁甲", formatChartDataChinese(sid, r.contextJson), r.contextJson);
@@ -272,8 +265,11 @@ export async function executeCrossSystemOffline(
       const r = castDivinationOffline({
         skill_id: sid,
         question: q,
+        intent: calcInputs.liuyao.intent,
         manual_input: calcInputs.liuyao.mode === "manual" ? calcInputs.liuyao.manualInput : undefined,
         timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
         seed: seedOverride,
       });
       pushCard(sid, "六爻纳甲", formatChartDataChinese(sid, r.contextJson), r.contextJson);
@@ -287,20 +283,24 @@ export async function executeCrossSystemOffline(
             ? calcInputs.meihua.manualInput
             : undefined,
         timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
         seed: seedOverride,
       });
       pushCard(sid, "梅花易数", formatChartDataChinese(sid, r.contextJson), r.contextJson);
     } else if (sid === "tarot") {
-      const r = await drawTarotOffline(
-        calcInputs.tarot.spread,
-        undefined,
-        seedOverride !== undefined || timestampOpt
-          ? { seed: seedOverride, timestamp: timestampOpt }
-          : undefined
-      );
+      const r = await drawTarotOffline(calcInputs.tarot.spread, undefined, {
+        seed: seedOverride,
+        timestamp: timestampOpt,
+        castTimezone: effectiveCastTimezone,
+        dstPreference: effectiveDstPreference,
+      });
       const subCtx = {
         spread: r.spread_name,
         seed: r.seed,
+        cast_time: r.cast_time,
+        cast_timezone: r.cast_timezone,
+        cast_utc_iso: r.cast_utc_iso,
         cards: r.cards,
       };
       pushCard(sid, "塔罗牌阵", formatChartDataChinese("tarot", subCtx), subCtx);
@@ -375,6 +375,8 @@ export async function executeCrossSystemOffline(
         cast_mode: calcInputs.jinkoujue.mode,
         manual_input: calcInputs.jinkoujue.mode === "number" ? calcInputs.jinkoujue.manualInput : undefined,
         timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
         seed: seedOverride,
       });
       pushCard(sid, "大六壬金口诀", formatChartDataChinese(sid, r.contextJson), r.contextJson);
@@ -383,6 +385,13 @@ export async function executeCrossSystemOffline(
         question: q,
         spread: calcInputs.lenormand.spread,
         seed: seedOverride,
+        ...(timestampOpt || calcInputs.castAdvanced?.useCustomDateTime
+          ? {
+              timestamp: timestampOpt,
+              cast_timezone: effectiveCastTimezone,
+              dst_preference: effectiveDstPreference,
+            }
+          : {}),
       });
       pushCard(sid, "雷诺曼三牌", formatChartDataChinese(sid, r.contextJson), r.contextJson);
     } else if (sid === "numerology") {
@@ -400,6 +409,8 @@ export async function executeCrossSystemOffline(
         cast_mode: calcInputs.xiaochengtu.mode,
         manual_input: calcInputs.xiaochengtu.mode === "manual" ? calcInputs.xiaochengtu.manualInput : undefined,
         timestamp: timestampOpt,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
         seed: seedOverride,
       });
       pushCard(sid, "周易小成图九宫", formatChartDataChinese(sid, r.contextJson), r.contextJson);
@@ -410,10 +421,15 @@ export async function executeCrossSystemOffline(
       });
       pushCard(sid, "皇极经世", formatChartDataChinese(sid, r.contextJson), r.contextJson);
     } else if (sid === "yanqin") {
+      const yqDate = calcInputs.yanqin.targetDate.trim() || undefined;
+      const yqTime = calcInputs.yanqin.timeStr.trim() || undefined;
       const r = castYanqinOffline({
         question: q,
-        target_date: calcInputs.yanqin.targetDate.trim() || today,
-        time_str: calcInputs.yanqin.timeStr.trim() || nowHHMM,
+        target_date: yqDate,
+        time_str: yqTime,
+        timestamp: !yqDate && !yqTime ? timestampOpt : undefined,
+        cast_timezone: effectiveCastTimezone,
+        dst_preference: effectiveDstPreference,
       });
       pushCard(sid, "演禽（二十八宿）", formatChartDataChinese(sid, r.contextJson), r.contextJson);
     }

@@ -67,7 +67,7 @@ export function calculateQizhengOffline(input: {
 
   const data = {
     school: "qizheng-siyu",
-    ephemeris_engine: "meeus_vsop87_jpl2a_offline",
+    ephemeris_engine: "astronomy_engine_vsop87d_elp2000_offline",
     ascendant_rule: "天文实测上升安命（回归黄道等分十二宫与二十八宿均分参考；紫气按传统28年周天推演，月孛按Meeus月球远地点）",
     birth: { ...input, latitude, timezone: effectiveTz, utc_iso: resolved.utcIso },
     ming_branch: BRANCHES[mingBranchIdx],

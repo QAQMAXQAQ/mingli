@@ -18,7 +18,12 @@ import {
   isValidTimeZone,
   resolveLocalDateTimeToUtc,
 } from "../utils/timezoneUtils";
-import type { BirthProfile, CrossSystemMode } from "../types";
+import {
+  createDefaultCastAdvancedState,
+  validateCastAdvancedState,
+  type CastLocationSeed,
+} from "../utils/castAdvancedUtils";
+import type { BirthProfile, CastAdvancedState, CrossSystemMode } from "../types";
 
 export type CrossSystemSupportScope =
   | "smart_and_manual"
@@ -548,8 +553,8 @@ export interface CrossSystemCalcInputs {
   xuankong: XuankongFormInput;
   zeri: ZeriFormInput;
   vedicPrashna: { mode: "classical" | "kp249"; kpNumber: string };
-  liuyao: { mode: "random" | "manual"; manualInput: string };
-  qimen: { mode: "random" | "time" | "number"; manualInput: string };
+  liuyao: { mode: "random" | "manual"; manualInput: string; intent?: string };
+  qimen: { mode: "random" | "time" | "number"; manualInput: string; purpose?: string };
   meihua: { mode: "random" | "time" | "number" | "text"; manualInput: string };
   tarot: { spread: "single" | "three" | "diamond" };
   lenormand: { spread: "three" | "five" | "nine" };
@@ -557,9 +562,14 @@ export interface CrossSystemCalcInputs {
   xiaochengtu: { mode: "random" | "time" | "manual"; manualInput: string };
   huangjiJingshi: { targetYear: string };
   yanqin: { targetDate: string; timeStr: string };
+  /** 统一的高级起课地点 / 日期时间 / 时区 / 夏令时重叠消歧（独立与合参严格等价） */
+  castAdvanced: CastAdvancedState;
 }
 
-export function createInitialCrossSystemCalcInputs(currentYear = new Date().getFullYear()): CrossSystemCalcInputs {
+export function createInitialCrossSystemCalcInputs(
+  currentYear = new Date().getFullYear(),
+  location?: CastLocationSeed
+): CrossSystemCalcInputs {
   return {
     // 严格要求：玄空元运与坐向初始为空，绝不默认九运或午向！
     xuankong: {
@@ -585,6 +595,7 @@ export function createInitialCrossSystemCalcInputs(currentYear = new Date().getF
     xiaochengtu: { mode: "random", manualInput: "" },
     huangjiJingshi: { targetYear: String(currentYear) },
     yanqin: { targetDate: "", timeStr: "" },
+    castAdvanced: createDefaultCastAdvancedState(location),
   };
 }
 
@@ -1027,6 +1038,34 @@ export function validateCrossSystemInputs(params: {
       if (params.calcInputs.yanqin.timeStr.trim() && !isValidTimeStr(params.calcInputs.yanqin.timeStr)) {
         errors.push("演禽占断时刻格式无效，请使用 HH:MM。");
       }
+      if (
+        params.calcInputs.yanqin.targetDate.trim() &&
+        params.calcInputs.yanqin.timeStr.trim() &&
+        parseStrictCalendarDate(params.calcInputs.yanqin.targetDate) &&
+        isValidTimeStr(params.calcInputs.yanqin.timeStr) &&
+        params.calcInputs.castAdvanced?.castTimezone &&
+        isValidTimeZone(params.calcInputs.castAdvanced.castTimezone)
+      ) {
+        const yqTzRes = resolveLocalDateTimeToUtc({
+          solarDate: params.calcInputs.yanqin.targetDate.trim(),
+          timeStr: params.calcInputs.yanqin.timeStr.trim(),
+          timeZone: params.calcInputs.castAdvanced.castTimezone.trim(),
+          disambiguation: params.calcInputs.castAdvanced.dstPreference ?? "reject",
+        });
+        if (!yqTzRes.ok) {
+          errors.push(`演禽起课时区校验未通过：${yqTzRes.error}`);
+        }
+      }
+    }
+  }
+
+  const selReqs = getSelectionInputRequirements(params.selectedIds);
+  if (selReqs.needsCastMoment && params.calcInputs.castAdvanced) {
+    const castCheck = validateCastAdvancedState(params.calcInputs.castAdvanced, {
+      requireValidCoords: true,
+    });
+    if (!castCheck.ok) {
+      errors.push(...castCheck.errors);
     }
   }
 
@@ -1109,6 +1148,7 @@ export function buildCrossSystemDraftFingerprint(params: {
   const usesPartner = params.selectedIds.some((id) => Boolean(CROSS_SYSTEM_MODULE_CONTRACTS[id]?.usesPartner));
 
   const calcSlice: Record<string, unknown> = {};
+  const reqs = getSelectionInputRequirements(params.selectedIds);
   for (const id of params.selectedIds) {
     if (id === "xuankong-feixing") calcSlice.xuankong = params.calcInputs.xuankong;
     if (id === "zeri-huangli") calcSlice.zeri = params.calcInputs.zeri;
@@ -1122,6 +1162,9 @@ export function buildCrossSystemDraftFingerprint(params: {
     if (id === "xiaochengtu") calcSlice.xiaochengtu = params.calcInputs.xiaochengtu;
     if (id === "huangji-jingshi") calcSlice.huangjiJingshi = params.calcInputs.huangjiJingshi;
     if (id === "yanqin") calcSlice.yanqin = params.calcInputs.yanqin;
+  }
+  if (reqs.needsCastMoment && params.calcInputs.castAdvanced) {
+    calcSlice.castAdvanced = params.calcInputs.castAdvanced;
   }
 
   return JSON.stringify({
@@ -1150,6 +1193,15 @@ export function getSelectionInputRequirements(selectedIds: string[]) {
     if (c.usesPartner) usesPartner = true;
     if (c.usesPartnerTimeAndCoords) usesPartnerTimeCoords = true;
   }
+  const needsPrashna = selectedIds.includes("vedic-prashna");
+  const needsLiuyao = selectedIds.includes("liuyao-divination");
+  const needsQimen = selectedIds.includes("qimen-forecast");
+  const needsMeihua = selectedIds.includes("meihua-yishu");
+  const needsTarot = selectedIds.includes("tarot");
+  const needsLenormand = selectedIds.includes("lenormand");
+  const needsJinkoujue = selectedIds.includes("jinkoujue");
+  const needsXiaochengtu = selectedIds.includes("xiaochengtu");
+  const needsYanqin = selectedIds.includes("yanqin");
   return {
     usesBirthDate,
     usesBirthTime,
@@ -1158,15 +1210,25 @@ export function getSelectionInputRequirements(selectedIds: string[]) {
     usesPartnerTimeCoords,
     needsXuankong: selectedIds.includes("xuankong-feixing"),
     needsZeri: selectedIds.includes("zeri-huangli"),
-    needsPrashna: selectedIds.includes("vedic-prashna"),
-    needsLiuyao: selectedIds.includes("liuyao-divination"),
-    needsQimen: selectedIds.includes("qimen-forecast"),
-    needsMeihua: selectedIds.includes("meihua-yishu"),
-    needsTarot: selectedIds.includes("tarot"),
-    needsLenormand: selectedIds.includes("lenormand"),
-    needsJinkoujue: selectedIds.includes("jinkoujue"),
-    needsXiaochengtu: selectedIds.includes("xiaochengtu"),
+    needsPrashna,
+    needsLiuyao,
+    needsQimen,
+    needsMeihua,
+    needsTarot,
+    needsLenormand,
+    needsJinkoujue,
+    needsXiaochengtu,
     needsHuangjiJingshi: selectedIds.includes("huangji-jingshi"),
-    needsYanqin: selectedIds.includes("yanqin"),
+    needsYanqin,
+    needsCastMoment:
+      needsPrashna ||
+      needsLiuyao ||
+      needsQimen ||
+      needsMeihua ||
+      needsTarot ||
+      needsLenormand ||
+      needsJinkoujue ||
+      needsXiaochengtu ||
+      needsYanqin,
   };
 }

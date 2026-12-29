@@ -775,6 +775,7 @@ export function App() {
           <CastScreen
             key={`${selectedSkill.id}:${skillLaunchQuestion}`}
             skill={selectedSkill}
+            profile={activeProfile}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
             guideContext={skillGuideContext}
@@ -788,6 +789,7 @@ export function App() {
           <TarotScreen
             key={`${selectedSkill.id}:${skillLaunchQuestion}`}
             skill={selectedSkill}
+            profile={activeProfile}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
             guideContext={skillGuideContext}

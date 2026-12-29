@@ -1,5 +1,6 @@
+import type { DstPreference } from "../../types";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
-import { createSeededRng } from "../../utils/seededRandom";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 
 export interface GeomancyFigure {
   bits: [number, number, number, number]; // 1 = 单点(奇), 0 = 双点(偶)
@@ -61,7 +62,24 @@ function renderDots(bits: [number, number, number, number]): string {
 
 let lastGeoSig = "";
 
-export function castGeomancyOffline(params: { question: string; seed?: number }): EngineResult {
+export function castGeomancyOffline(params: {
+  question: string;
+  seed?: number;
+  timestamp?: string;
+  cast_timezone?: string;
+  dst_preference?: DstPreference;
+}): EngineResult {
+  const hasCastTime =
+    params.timestamp !== undefined ||
+    params.cast_timezone !== undefined ||
+    params.dst_preference !== undefined;
+  const cm = hasCastTime
+    ? resolveCastMoment({
+        timestamp: params.timestamp,
+        castTimezone: params.cast_timezone,
+        dstPreference: params.dst_preference,
+      })
+    : null;
   // 1. 生成四母（Mothers 1..4），传 seed 时严格确定性，未传时带防连续重复
   let mBits: Array<[number, number, number, number]> = [];
   if (typeof params.seed === "number") {
@@ -136,6 +154,7 @@ export function castGeomancyOffline(params: { question: string; seed?: number })
   const contextJson: Record<string, unknown> = {
     system: "中世纪地占术（15 位完整盾牌盘）",
     question: params.question,
+    ...(cm ? { cast_time: cm.timeStr, cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
     shield,
   };
 

@@ -105,7 +105,7 @@ export function calculateVedicChartOffline(input: VedicBirthInput) {
   }
 
   const chart = {
-    engine: "local_lahiri_sidereal_meeus_jpl",
+    engine: "local_lahiri_sidereal_astronomy_engine_meeus",
     ayanamsa_model: "Lahiri Chitrapaksha (IAE / SE_SIDM_LAHIRI)",
     node_mode: "Mean Node (Parashara)",
     birth: { ...input, utc_iso: resolved.utcIso },
