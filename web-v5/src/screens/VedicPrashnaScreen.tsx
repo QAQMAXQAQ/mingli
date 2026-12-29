@@ -4,7 +4,7 @@ import { calculateVedicChartOffline } from "../engines/vedicEngine";
 import { buildKp249Ascendant, lookupKp249, parseKp249Input } from "../engines/vedic/kp249Engine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
 const SIGNS_ZH = [
   "白羊", "金牛", "双子", "巨蟹", "狮子", "处女",
@@ -16,6 +16,7 @@ interface Props {
   profile: BirthProfile;
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -31,6 +32,7 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
   profile,
   defaultTone,
   initialQuestion = "",
+  guideContext,
   onBack,
   onComplete,
 }) => {
@@ -220,6 +222,7 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
         readingMarkdown: md,
         aiInterpreted: aiDone,
         imagesBase64: [],
+        guideContext,
         history: [],
       });
     } catch (e) {
@@ -328,23 +331,28 @@ export const VedicPrashnaScreen: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <button
-            onClick={() => handleCast(false)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press"
-          >
-            <Zap className="w-4 h-4" />
-            仅离线起盘
-          </button>
-          <button
-            onClick={() => handleCast(true)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
-            {loading ? "AI 断盘中..." : "起盘 + AI 深解"}
-          </button>
+        <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => handleCast(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm btn-press shadow-md"
+            >
+              <Zap className="w-4 h-4" />
+              仅离线起盘
+            </button>
+            <button
+              onClick={() => handleCast(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-sm disabled:opacity-60 btn-press shadow-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
+              {loading ? "AI 断盘中..." : "起盘 + AI 深解"}
+            </button>
+          </div>
+          <p className="text-[11px] text-inkMuted text-center">
+            优先离线起盘预览并复制提示词；古典 Prashna 与 KP 1–249 严格隔离，内置 AI 仅按需手动触发。
+          </p>
         </div>
       </div>
     </div>

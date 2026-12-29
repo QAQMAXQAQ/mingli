@@ -1,11 +1,18 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   ChevronRight,
   Layers,
+  RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 import type { SettingsGroup } from "../../screens/SettingsModal";
 import type { AppSettings } from "../../types";
+import {
+  getOfflineCacheSnapshot,
+  retryOfflineCachePreparation,
+  subscribeOfflineCacheStatus,
+  type OfflineCacheSnapshot,
+} from "../../utils/offlineCache";
 
 interface Props {
   settings: AppSettings;
@@ -31,6 +38,26 @@ export const GuideMeView: React.FC<Props> = ({
   onOpenSettingsGroup,
   onSwitchToPro,
 }) => {
+  const [offlineSnap, setOfflineSnap] = useState<OfflineCacheSnapshot>(() =>
+    getOfflineCacheSnapshot()
+  );
+
+  useEffect(() => {
+    setOfflineSnap(getOfflineCacheSnapshot());
+    return subscribeOfflineCacheStatus(setOfflineSnap);
+  }, []);
+
+  const offlineStatusText =
+    offlineSnap.status === "ready"
+      ? `已就绪（${offlineSnap.version || "v5"} · ${offlineSnap.verifiedCount} 项核心资源已校验）`
+      : offlineSnap.status === "failed"
+        ? `缓存未就绪（${offlineSnap.lastError || "部分核心资源拉取失败"}）`
+        : offlineSnap.status === "unsupported"
+          ? "当前浏览器不支持离线缓存"
+          : offlineSnap.status === "retrying"
+            ? `重试缓存中（第 ${offlineSnap.attempts}/${offlineSnap.maxAttempts} 次）…`
+            : "正在校验离线核心资源…";
+
   return (
     <div className="space-y-5 animate-fade-up" data-testid="v5-guide-me">
       {/* Local Privacy & Mode Overview Card */}
@@ -42,12 +69,33 @@ export const GuideMeView: React.FC<Props> = ({
               <span>本地离线网页版 · 无需登录</span>
             </div>
             <p className="text-xs text-inkMuted leading-relaxed">
-              当前为 V5 导游模式（S0–S1）。所有档案（{profileCount} 份）、记录（{historyCount} 条）与个人密钥均仅存于当前浏览器 `shushu_v5_*` 空间。
+              当前为 V5 导游模式（离线排盘 · 动态提示词 · 双通道）。所有档案（{profileCount} 份）、记录（{historyCount} 条）与个人密钥均仅存于当前浏览器 `shushu_v5_*` 空间。
             </p>
           </div>
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-obsidian border border-line text-inkMuted shrink-0">
             v5.0.0
           </span>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/70 text-xs"
+          data-testid="v5-me-offline-status"
+          data-status={offlineSnap.status}
+        >
+          <span className={offlineSnap.status === "failed" ? "text-cinnabar" : "text-inkMuted"}>
+            离线核心缓存：{offlineStatusText}
+          </span>
+          {(offlineSnap.status === "failed" || offlineSnap.status === "ready") && (
+            <button
+              type="button"
+              data-testid="v5-me-offline-retry"
+              onClick={() => void retryOfflineCachePreparation()}
+              className="min-h-[32px] px-2.5 py-1 rounded-lg bg-obsidian border border-line text-inkMuted hover:border-gold/50 hover:text-gold text-[11px] inline-flex items-center gap-1 btn-press"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>{offlineSnap.status === "failed" ? "重试缓存" : "重新校验"}</span>
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line/70">

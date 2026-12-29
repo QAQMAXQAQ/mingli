@@ -86,6 +86,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   visionApiKey: "",
   visionModel: "",
   defaultTone: "balanced",
+  preferredAiChannel: "external_copy",
 };
 
 export const DEFAULT_PROFILES: BirthProfile[] = [
@@ -110,6 +111,9 @@ export function loadSettings(): AppSettings {
     const merged = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } as AppSettings;
     if (!merged.fontSize || !VALID_FONT_SIZES.has(merged.fontSize)) {
       merged.fontSize = "md";
+    }
+    if (merged.preferredAiChannel !== "external_copy" && merged.preferredAiChannel !== "builtin_key") {
+      merged.preferredAiChannel = "external_copy";
     }
     return merged;
   } catch {

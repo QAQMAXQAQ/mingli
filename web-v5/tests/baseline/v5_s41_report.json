@@ -1,0 +1,123 @@
+{
+  "stage": "V5-S4.1",
+  "title": "生产环境首访离线缓存闭环修复、真实就绪校验、失败重试、版本切换与安全隔离",
+  "generated_at": "2026-12-29T12:18:00+08:00",
+  "base_state": "Uncommitted V5-S4 working tree on top of main 7a868d2",
+  "scope_compliance": {
+    "modified_directory_only": "web-v5/",
+    "untouched": [
+      "mobile/",
+      "mobile-v2/",
+      "mobile-v3/",
+      "mobile-v4/",
+      ".github/",
+      "docs/",
+      "mingyu (命宇综合 48 项子体系仍维持暂缓)",
+      "public/classics/classics_db.json"
+    ],
+    "git_commit_or_push_performed": false,
+    "s5_features_implemented": false,
+    "auto_paid_requests_blocked": true
+  },
+  "root_causes_fixed": [
+    "生产首次访问白屏根因：旧 public/sw.js 仅预缓存 5 个静态路径，未包含 Vite 生产构建生成的带哈希入口 JS/CSS、vendor 分包（react-vendor / calendar-vendor / ui-icons）及懒加载模块；首访加载这些资源时 SW 尚未安装接管，等 data-offline-cache=ready 后不预先在线刷新直接断网刷新时，SW 命中缓存缺失并返回 503 白屏。",
+    "静默假就绪与错误路径根因：旧 sw.js 在 install 中使用 .catch(() => {}) 静默吞错且引用了不存在的 ./classics/knowledge_index.json（实际路径为 ./skills/knowledge_index.json）；旧 offlineCache.ts 使用 Promise.allSettled 后无条件写入 data-offline-cache=ready，未校验 Cache Storage 内是否真实存在且 HTTP 200 / MIME 合法。",
+    "快速失败安装竞态根因：当核心资源（如 SPA text/html 污染 .js）导致新 SW 在 register 后极快 install 失败并变为 redundant 时，reg.installing/waiting/active 均为空，旧逻辑回退等待永不 reject 的 navigator.serviceWorker.ready 导致永久卡在 warming；已改为先拉取清单、同步捕获 installing/updatefound 并彻底移除无界 ready 等待。",
+    "版本切换一致性与旧缓存清理根因：生产 navigate 响应不再覆写旧版本缓存中的 ./index.html，确保每个 shushu-v5-offline-<version> 缓存自洽；激活新版本后仅删除前缀为 shushu-v5-offline- 且非当前版本的旧缓存，绝不误删外部/无关缓存；若新版本安装失败则仅回滚自身半成品缓存，保留旧版本可用缓存。",
+    "激活消息重复校验根因：记录 pendingActivatedVersion，仅当已就绪版本与激活版本不一致时触发重验，消除重试成功后 attempts 被多余重验覆写的现象。"
+  ],
+  "deliverables": {
+    "new_files": [
+      "web-v5/src/utils/offlineCachePolicy.ts",
+      "web-v5/tests/regression/v5-s41-offline-cache-policy.test.ts",
+      "web-v5/playwright.prod-offline.config.ts",
+      "web-v5/tests/e2e-prod/v5-s41-prod-offline.spec.ts",
+      "web-v5/tests/baseline/v5_s41_report.json"
+    ],
+    "modified_files": [
+      "web-v5/vite.config.ts",
+      "web-v5/public/sw.js",
+      "web-v5/src/utils/offlineCache.ts",
+      "web-v5/src/components/v5/GuideMeView.tsx",
+      "web-v5/package.json"
+    ],
+    "built_manifest_snapshot": {
+      "file": "web-v5/dist/offline-manifest.json",
+      "version": "v5-b48fd04c7c21",
+      "cachePrefix": "shushu-v5-offline-",
+      "cacheName": "shushu-v5-offline-v5-b48fd04c7c21",
+      "coreUrlCount": 54,
+      "includes": [
+        "./ 与 ./index.html",
+        "全部 27 个 dist/assets/*.{js,css}（含入口 index-*.js、index-*.css、react-vendor、calendar-vendor、ui-icons 及全部懒加载界面与引擎分包）",
+        "./classics/classics_db.json、./skills/knowledge_index.json、./books/catalog.json",
+        "全部 21 部公版全本古籍 ./books/*.json（确保首访离线排盘生成提示词与古籍藏书阁全程零 503）",
+        "./offline-manifest.json"
+      ]
+    },
+    "security_and_isolation_guarantees": [
+      "严格仅处理同源 GET 静态资源，彻底绕过所有非 GET 请求（POST/PUT/DELETE 等）与所有跨域外部大模型 API。",
+      "同源敏感/API 路径（/api/、/v1/、/v1beta/、/chat/completions、/generateContent、/auth/、/user/、/profile、/history、/private/、/billing/、/payment/、sw.js）、认证请求头（Authorization / x-api-key / x-goog-api-key / x-auth-token）及敏感查询参数（api_key / token / secret / birth / question / prompt 等）一律不拦截、不缓存。",
+      "响应入缓存前强制校验 HTTP 200、basic/default 类型、无 Set-Cookie、Cache-Control 不含 no-store/private、Vary 不含 Authorization/Cookie，且严格校验 Content-Type 防止 SPA text/html 污染 .js/.css/.json。",
+      "版本切换清理严格限定 k.startsWith('shushu-v5-offline-') && k !== CACHE_NAME，保留所有其他外部/第三方缓存。"
+    ]
+  },
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration_s": 5.09,
+      "warnings": [
+        "Vite main/calendar-vendor chunk >500kB non-blocking warning (deferred to V5-S9)"
+      ]
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 87,
+      "failed": 0,
+      "duration_ms": 4769.68,
+      "new_s41_tests": [
+        "V5-S4.1-REG-01: API/私人数据/敏感头与参数/跨域 URL 严格隔离与静态白名单校验",
+        "V5-S4.1-REG-02: 5xx/4xx、no-store/private、Set-Cookie、Vary 与 SPA text/html 污染 JS/CSS/JSON 响应拦截",
+        "V5-S4.1-REG-03: 按前缀 shushu-v5-offline- 清理旧版本缓存且保留外置缓存 + offline-manifest.json 结构校验",
+        "V5-S4.1-REG-04: public/sw.js 占位符与核心数据文件真实存在校验 + dist/offline-manifest.json & dist/sw.js 100% 资产覆盖一致性"
+      ],
+      "existing_tests_preserved": 83
+    },
+    "production_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "server": "vite preview --host 127.0.0.1 --port 4176 + in-process controlled dist HTTP server",
+      "status": "PASS",
+      "passed": 3,
+      "failed": 0,
+      "duration_s": 16.9,
+      "specs": [
+        "V5-S4.1-PROD-01 (4.3s): 生产 vite preview 全新浏览器首访 -> 仅等待 data-offline-cache=ready（不预先在线刷新）-> 立即 setOffline(true) 刷新 -> 零 503 / 零 pageerror / 非白屏 / CSS 正常加载 -> 离线完成六爻与八字起盘、古籍匹配、编辑与固定底栏复制 + 离线内置 AI 拦截",
+        "V5-S4.1-PROD-02 (5.2s): 生产核心资源 HTTP 500 故障不假就绪（落入 failed）+ 「我的」页点击「重试缓存」恢复就绪并离线零 503；SPA text/html 污染 .js 拒绝假就绪并随 online 事件自动恢复；瞬时 503 触发有界自动重试（attempts >= 2）成功就绪并离线零 503",
+        "V5-S4.1-PROD-03 (5.4s): 生产版本更新 v1 -> v2（重命名哈希入口 JS/CSS + 新版本号），验证自动删除旧 shushu-v5-offline-v5-e2e-ver1、激活新 shushu-v5-offline-v5-e2e-ver2、完整保留外置缓存 unrelated-foreign-cache-keep、隔离同源 API/敏感参数/个人 Key、v2 立即断网刷新零 503 并离线起卦复制、以及损坏 v3 发布（500）不假就绪且不破坏可用 v2 与外置缓存"
+      ]
+    },
+    "dev_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 30,
+      "failed": 0,
+      "duration_s": 25.8,
+      "existing_specs_preserved": 30
+    }
+  },
+  "unverified_items_and_known_gaps": [
+    "未在真实物理 Android / iOS 手机或 Safari / WebKit / Firefox 浏览器中实测 Service Worker 首访安装、离线刷新与版本切换（当前仅在 Windows 本地 Playwright Edge/Chromium 环境下验证；真机与跨浏览器验证排期在 V5-S9）。",
+    "生产首访预缓存当前纳入全部 27 个 JS/CSS 分包与 21 部公版全本古籍（未压缩约 8.2 MB，HTTPS gzip 约 2.2 MB），未包含 78 张塔罗牌面图（tarot/*.webp 按访问动态运行时缓存，未在首访前访问过的塔罗牌面图在断网后不会显示图片但不影响离线抽牌与提示词复制）；如后续弱网环境对首访流量敏感，可在 V5-S9 评估将大体积古籍分片与按需分包进一步优化。",
+    "未在子路径部署（如 https://example.com/v5/）的真实反向代理环境下执行端到端验证（代码已基于 registration.scope 与相对 ./ 路径编写，但本次自动化测试均运行在根路径 http://127.0.0.1:*）。",
+    "未调用真实付费大模型 API，内置 AI 通道仍仅通过本地模拟路由验证。",
+    "命宇综合（mingyu）仍按要求明确暂缓，未开发 48 项子体系。",
+    "Vite 生产构建仍存在 >500kB 单包体积提示（index / calendar-vendor），按路线图留待 V5-S9 拆包优化。"
+  ]
+}

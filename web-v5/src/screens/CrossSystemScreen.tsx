@@ -18,7 +18,7 @@ import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngin
 import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { formatChartDataChinese } from "../services/promptBuilder";
-import type { BirthProfile, ReportSession, ToneMode } from "../types";
+import type { BirthProfile, ReportGuideContext, ReportSession, ToneMode } from "../types";
 import { getDeviceToday } from "../utils/dateTime";
 
 const SYSTEMS = [
@@ -50,6 +50,8 @@ const PRESETS = [
 interface Props {
   profile: BirthProfile;
   defaultTone: ToneMode;
+  initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -57,11 +59,13 @@ interface Props {
 export const CrossSystemScreen: React.FC<Props> = ({
   profile,
   defaultTone,
+  initialQuestion = "",
+  guideContext,
   onBack,
   onComplete,
 }) => {
   const [selected, setSelected] = useState<string[]>(PRESETS[0].ids);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [tone, setTone] = useState<ToneMode>(defaultTone);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -321,6 +325,7 @@ export const CrossSystemScreen: React.FC<Props> = ({
         imagesBase64: [],
         analysisDate: draft.today,
         analysisScope: "single_day",
+        guideContext,
         history: [],
       });
     } catch (e) {
@@ -435,23 +440,28 @@ export const CrossSystemScreen: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <button
-            onClick={() => handleRun(false)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press"
-          >
-            <Zap className="w-4 h-4" />
-            离线生成证据包
-          </button>
-          <button
-            onClick={() => handleRun(true)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? "合参推演中..." : "AI 深度合参解读"}
-          </button>
+        <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => handleRun(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm btn-press shadow-md"
+            >
+              <Zap className="w-4 h-4" />
+              离线生成证据包
+            </button>
+            <button
+              onClick={() => handleRun(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-sm disabled:opacity-60 btn-press shadow-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {loading ? "合参推演中..." : "AI 深度合参解读"}
+            </button>
+          </div>
+          <p className="text-[11px] text-inkMuted text-center">
+            推荐先离线生成分体系证据包，在报告页按模式预览并复制或预览后发送内置 AI。
+          </p>
         </div>
       </div>
     </div>

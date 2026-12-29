@@ -61,6 +61,7 @@ import type {
   GuideTab,
   PromptAttachedItem,
   QuestionDraft,
+  ReportGuideContext,
   ReportSession,
   SkillMeta,
   UserMaterialChecklist,
@@ -181,6 +182,7 @@ export function App() {
   const [draft, setDraft] = useState<QuestionDraft>(() => loadQuestionDraft());
   const [favoriteSkills, setFavoriteSkills] = useState<string[]>(() => loadFavoriteSkills());
   const [skillLaunchQuestion, setSkillLaunchQuestion] = useState<string>("");
+  const [skillGuideContext, setSkillGuideContext] = useState<ReportGuideContext | undefined>(undefined);
   const [showClarifier, setShowClarifier] = useState(false);
   const [clarifyStep, setClarifyStep] = useState(0);
   const [showRecommendation, setShowRecommendation] = useState(false);
@@ -519,7 +521,27 @@ export function App() {
     setFavoriteSkills(res.list);
   };
 
-  const openSkill = (skill: SkillMeta, carriedQuestion = "") => {
+  const openSkill = (
+    skill: SkillMeta,
+    carriedQuestion = "",
+    guideCtx?: ReportGuideContext
+  ) => {
+    const resolvedCtx: ReportGuideContext | undefined =
+      guideCtx ??
+      (appMode === "guide" && (draft.clarified || carriedQuestion.trim())
+        ? {
+            source: "manual_explore",
+            originalQuestion: draft.clarified?.originalQuestion || draft.text || carriedQuestion,
+            confirmedQuestion: carriedQuestion || draft.clarified?.confirmedQuestion || draft.text,
+            track: draft.clarified?.track,
+            timeHorizon: draft.clarified?.timeHorizon,
+            subjectType: draft.clarified?.subjectType,
+            negatedTopics: draft.clarified?.negatedTopics,
+            excludedSkillIds: draft.clarified?.moduleConstraints?.excludedSkillIds,
+            confirmedAt: draft.clarified?.confirmedAt,
+          }
+        : undefined);
+    setSkillGuideContext(resolvedCtx);
     commitRoute(
       buildRouteSnapshot({
         selectedSkillId: skill.id,
@@ -639,6 +661,7 @@ export function App() {
       onUpdateSession={handleUpdateReport}
       onBack={closeActiveReport}
       onOpenClassicsReader={(onAttach, jumpTarget) => setReportClassicsAttach({ onAttach, jumpTarget })}
+      onOpenAiSettings={() => openSettings("settings", "ai")}
     />
   );
 
@@ -652,6 +675,21 @@ export function App() {
         <CrossSystemScreen
           profile={activeProfile}
           defaultTone={settings.defaultTone}
+          initialQuestion={appMode === "guide" ? effectiveDraftQuestion : ""}
+          guideContext={
+            appMode === "guide" && (draft.clarified || effectiveDraftQuestion)
+              ? {
+                  source: "manual_explore",
+                  originalQuestion: draft.clarified?.originalQuestion || draft.text || effectiveDraftQuestion,
+                  confirmedQuestion: effectiveDraftQuestion,
+                  track: draft.clarified?.track,
+                  timeHorizon: draft.clarified?.timeHorizon,
+                  subjectType: draft.clarified?.subjectType,
+                  negatedTopics: draft.clarified?.negatedTopics,
+                  confirmedAt: draft.clarified?.confirmedAt,
+                }
+              : undefined
+          }
           onBack={closeCrossSystem}
           onComplete={(sess) => {
             handleReportReady(sess);
@@ -681,6 +719,7 @@ export function App() {
             profile={activeProfile}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -695,6 +734,7 @@ export function App() {
             profiles={profiles}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -707,6 +747,7 @@ export function App() {
             skill={selectedSkill}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -719,6 +760,7 @@ export function App() {
             skill={selectedSkill}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -733,6 +775,7 @@ export function App() {
             profiles={profiles}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -745,6 +788,7 @@ export function App() {
             skill={selectedSkill}
             defaultTone={settings.defaultTone}
             initialQuestion={skillLaunchQuestion}
+            guideContext={skillGuideContext}
             onBack={closeSelectedSkill}
             onComplete={handleReportReady}
           />
@@ -758,7 +802,7 @@ export function App() {
           clarified={draft.clarified}
           materialOverrides={draft.materialOverrides}
           onUpdateMaterials={handleUpdateMaterialOverrides}
-          onSelectSkill={(skill, confirmedQ) => openSkill(skill, confirmedQ)}
+          onSelectSkill={(skill, confirmedQ, guideCtx) => openSkill(skill, confirmedQ, guideCtx)}
           onOpenClassics={() => commitRoute(buildRouteSnapshot({ showClassicsLibrary: true }))}
           onManualExplore={() =>
             commitRoute(

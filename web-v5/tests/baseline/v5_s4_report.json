@@ -1,0 +1,124 @@
+{
+  "stage": "V5-S4",
+  "title": "动态提示词与 AI 双通道（九步核验 · 发送前预览 · 离线缓存 · 一致性闭环）",
+  "generated_at": "2026-12-29T10:02:00+08:00",
+  "base_commit": "7a868d2",
+  "scope_compliance": {
+    "modified_directory_only": "web-v5/",
+    "untouched": [
+      "mobile/",
+      "mobile-v2/",
+      "mobile-v3/",
+      "mobile-v4/",
+      ".github/",
+      "docs/",
+      "public/classics/classics_db.json"
+    ],
+    "git_commit_or_push_performed": false,
+    "s5_features_implemented": false,
+    "commercialization_or_login_added": false,
+    "auto_paid_requests_blocked": true
+  },
+  "mingyu_deferred_record": {
+    "status": "deferred_as_requested",
+    "code_changes_to_mingyu_subitems": 0,
+    "regression_verified": true,
+    "known_issues": [
+      "mingyu（命宇综合）按要求明确暂缓，未开发 48 项独立子体系引擎与子项界面；底层仍复用八字/紫微离线排盘结构与子体系标签。",
+      "mingyu 仍归类于 22 项未适配自动推荐模块（仅探索页手动选用），不会在 S3/S3.1 中自动推荐。",
+      "非本命子项（奇门择日、居家风水、老黄历择吉、卢恩符文等）已通过能力白名单屏蔽通用六领域、五年运限与人生建议，但在独立引擎补齐前不承诺子体系算法覆盖。"
+    ]
+  },
+  "deliverables": {
+    "new_files": [
+      "web-v5/src/services/promptNineStep.ts",
+      "web-v5/src/components/AiSendPreviewModal.tsx",
+      "web-v5/src/utils/offlineCache.ts",
+      "web-v5/public/sw.js",
+      "web-v5/tests/regression/v5-s4-nine-step-and-dual-channel.test.ts",
+      "web-v5/tests/e2e/v5-s4-prompt-dual-channel-offline.spec.ts",
+      "web-v5/tests/baseline/v5_s4_report.json"
+    ],
+    "modified_files": [
+      "web-v5/src/types.ts",
+      "web-v5/src/storage.ts",
+      "web-v5/src/main.tsx",
+      "web-v5/src/App.tsx",
+      "web-v5/src/services/promptBuilder.ts",
+      "web-v5/src/services/llmClient.ts",
+      "web-v5/src/components/PromptExportSheet.tsx",
+      "web-v5/src/components/v5/GuideRecommendationView.tsx",
+      "web-v5/src/components/v5/GuideMeView.tsx",
+      "web-v5/src/screens/ReportChatScreen.tsx",
+      "web-v5/src/screens/ChartFormScreen.tsx",
+      "web-v5/src/screens/CastScreen.tsx",
+      "web-v5/src/screens/TarotScreen.tsx",
+      "web-v5/src/screens/VedicPrashnaScreen.tsx",
+      "web-v5/src/screens/NewSystemsScreen.tsx",
+      "web-v5/src/screens/CrossSystemScreen.tsx",
+      "web-v5/src/screens/KanxiangScreen.tsx"
+    ],
+    "key_capabilities_implemented": [
+      "贯通 S2 确认问题 + S3 推荐/改选来源（ReportGuideContext）至全部排盘/起卦表单、ReportSession、九步核验与报告恢复。",
+      "显式九步提示词核验器（promptNineStep.ts，1:1 对齐 docs/v5/README.md 第 75–85 行）与可展开九步核验状态条，完整保留 174 份提示词 SHA-256 基线字节一致。",
+      "提示词工作区状态（promptWorkspace，含手动编辑稿、立场/表达/深度/古籍策略、专属方向多选、附加盘面/古籍引用）持久化至 shushu_v5_history，刷新与档案重开完整恢复不重排。",
+      "修复 PromptExportSheet 中「附带古籍原典」勾选框未联动 citationMode 及编辑稿禁用判定的真实缺陷。",
+      "首要体验强化：各表单视觉主按钮优先本地离线出盘/起卦；提示词页底部固定拇指可达「复制完整提示词」主按钮 + 「预览并内置 AI」次级入口。",
+      "内置 AI 发送前预览弹窗（AiSendPreviewModal）：支持解读与追问双场景发送前预览、明确展示个人 API Key 目标通道与指纹、无 Key 或断网时禁用发送并提供一键复制/配置 Key 引导，严禁静默或自动付费请求。",
+      "预览 / 复制 / 内置 AI 发送三端逐字一致（resolveBuiltinAiSendPayload + resolveBuiltinFollowupPayload + 64位 FNV 指纹校验），失败重试锁定原盘、报告 ID 与编辑稿，退出报告时中止并拦截迟到响应。",
+      "浏览器 Service Worker（public/sw.js）+ 核心资源预热（offlineCache.ts），严格绕过 POST 与外部 LLM API；无账号、无 Key、断网重载后仍可完成排盘、匹配古籍、编辑与复制提示词。"
+    ]
+  },
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 83,
+      "failed": 0,
+      "duration_ms": 7358.7,
+      "highlights": {
+        "deterministic_174_matrix_sha256": "1e8a1686f30919b0bf2978d76ce9c470d64bc5813e568f4181b2488fc14914fc",
+        "v5_s4_reg_01_41x4_nine_step": "164/164 PASS (short, general, legacy_forced, empty_chart + mingyu deferred check)",
+        "v5_s4_reg_02_bazi_and_prashna": "PASS (Bazi full dayun vs short-term & 7 abnormal intervals; Vedic Prashna Classical Tajika vs KP #1/#42/#249 strict isolation)",
+        "v5_s4_reg_03_preview_copy_send_parity": "PASS (auto, edited, ruleMode full/matched, includeSkillQuotes, attachedItems, cross-system 4 modes, OpenAI-compat + Gemini + followup mocked parity, 0 network calls on empty key, static zero-auto-paid-request audit)",
+        "v5_s4_reg_04_s2_s3_persistence_and_legacy": "PASS (S2->S3->ReportGuideContext->promptWorkspace reload + legacy shushu_v5_settings compatibility)",
+        "s31_40_counterexamples_preserved": "PASS",
+        "v3_font_04_submenu_only_preserved": "PASS"
+      }
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration_s": 7.5,
+      "warnings": [
+        "Vite main/vendor chunk >500kB non-blocking warning (deferred to V5-S9)"
+      ]
+    },
+    "browser_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 30,
+      "failed": 0,
+      "duration_s": 27.8,
+      "new_s4_specs": [
+        "V5-S4-E2E-01: S2 -> S3 -> Liuyao offline cast, 9-step bar (9/9), editable prompt, thumb-reachable fixed copy at 320px/390px/1280px, no-key pre-send preview block (0 external calls), reload & Archive full restoration",
+        "V5-S4-E2E-02: Dual-channel mocked built-in AI (preview-before-send, preview=copy=sent byte parity, HTTP 500 failure retry locking chart/reportId/editedPrompt, follow-up preview & send, late-response non-hijack on leave)",
+        "V5-S4-E2E-03: True browser offline (context.setOffline=true) with zero account & zero API key — SW cached reload, Bazi full dayun, Vedic Prashna Classical & KP #42 isolation, Cross-System independent_only, fixed copy & offline AI guard"
+      ],
+      "existing_specs_preserved": 27
+    }
+  },
+  "unverified_items_and_known_gaps": [
+    "未在真实物理 Android / iOS 手机及 Safari / WebKit 浏览器中实测软键盘弹起、Service Worker 离线缓存与系统分享弹窗（当前仅在 Playwright Chromium 多视口仿真环境验证，真机验证排期在 V5-S9）。",
+    "未调用任何真实付费外部大模型 API（DeepSeek / Gemini / 千问 / 智谱），内置 AI 双通道仅通过本地模拟 HTTP 路由与单测 mock 验证。",
+    "命宇综合（mingyu）按要求明确暂缓，48 项子体系未开发独立离线引擎与专项校验。",
+    "生产构建仍存在 Vite 单包 >500kB 体积提示（calendar-vendor / index），按路线图留待 V5-S9 统一拆包与缓存优化。",
+    "塔罗、雷诺曼、卢恩、地占仍无本地公版逐字原书全文（public/books/），已按分层规则标注为体系整理词条/项目整理规则，未伪造古籍原典。",
+    "V5-S5（智能合参推荐）至 V5-S9 尚未开发，本阶段严格止步于 S4。"
+  ]
+}

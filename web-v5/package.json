@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 0.0.0.0 --port 4175",
     "test:regression": "node tests/run-regression.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:prod-offline": "playwright test --config=playwright.prod-offline.config.ts"
   },
   "dependencies": {
     "iztro": "^2.7.1",

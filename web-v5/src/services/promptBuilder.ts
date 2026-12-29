@@ -19,6 +19,7 @@ import type {
   PromptDepth,
   PromptExpression,
   PromptStance,
+  ReportGuideContext,
   ToneMode,
 } from "../types";
 import { formatByLocale } from "../utils/i18nScript";
@@ -28,6 +29,7 @@ import {
   buildStructuredOutputFormatExtras,
   resolvePromptCapabilities,
 } from "./promptEnhancements";
+import { evaluateNineStepPrompt, type NineStepAuditReport } from "./promptNineStep";
 import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 
 export type RuleInjectionMode = "matched" | "full";
@@ -59,6 +61,8 @@ export interface BuildPromptOptions {
   citationMode?: ClassicCitationMode;
   /** U10 & U11: 用户从命盘点选的要素或从古籍选取的真实原文引用（自动去重） */
   attachedItems?: PromptAttachedItem[];
+  /** V5 S4: S2/S3 导游溯源上下文（仅用于九步核验元数据，不改变标准提示词正文基线） */
+  guideContext?: ReportGuideContext;
 }
 
 export interface CrossSystemPromptSegment {
@@ -77,6 +81,8 @@ export interface BuiltPromptResult {
   projectRules?: ProjectRuleNote[];
   crossSystemSegments?: CrossSystemPromptSegment[];
   stats: PromptTextStats;
+  /** V5 S4: 九步提示词核验报告（对齐 docs/v5/README.md 第 75–85 行） */
+  nineStepCheck: NineStepAuditReport;
 }
 
 const WX_MAP: Record<string, string> = {
@@ -1331,6 +1337,21 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     }
   }
 
+  const nineStepCheck = evaluateNineStepPrompt({
+    skillId: opts.skillId,
+    skillName: opts.skillName,
+    question: opts.question,
+    contextJson: opts.contextJson,
+    fullStandalonePrompt,
+    anchorYear,
+    selectedDirections: opts.selectedDirections,
+    crossSystemMode: crossMode,
+    classics,
+    fullBookExcerpts: fullBookExcerptsAll,
+    projectRules,
+    guideContext: opts.guideContext,
+  });
+
   return {
     systemPrompt,
     userPrompt,
@@ -1341,6 +1362,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     projectRules,
     crossSystemSegments,
     stats: estimatePromptStats(fullStandalonePrompt),
+    nineStepCheck,
   };
 }
 

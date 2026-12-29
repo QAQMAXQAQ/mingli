@@ -4,12 +4,13 @@ import { annotateKanxiangOnCanvas } from "../engines/kanxiangCanvas";
 import { compressImageFile } from "../imageCompress";
 import { analyzeKanxiangDirect, resolveVisionTarget } from "../services/llmClient";
 import { loadSettings } from "../storage";
-import type { ReportSession, SkillMeta, ToneMode } from "../types";
+import type { ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
   skill: SkillMeta;
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -32,7 +33,14 @@ async function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-export const KanxiangScreen: React.FC<Props> = ({ skill, defaultTone, initialQuestion = "", onBack, onComplete }) => {
+export const KanxiangScreen: React.FC<Props> = ({
+  skill,
+  defaultTone,
+  initialQuestion = "",
+  guideContext,
+  onBack,
+  onComplete,
+}) => {
   const [kxType, setKxType] = useState("face");
   const [files, setFiles] = useState<File[]>([]);
   const [previews, setPreviews] = useState<string[]>([]);
@@ -113,6 +121,7 @@ export const KanxiangScreen: React.FC<Props> = ({ skill, defaultTone, initialQue
         imagesBase64: annotatedList,
         features: res.annotations,
         isPrivatePhoto: true,
+        guideContext,
         history: [],
       });
     } catch (e) {

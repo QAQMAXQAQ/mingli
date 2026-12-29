@@ -21,6 +21,7 @@ import {
 } from "../../services/moduleRecommender";
 import type {
   ClarifiedQuestionResult,
+  ReportGuideContext,
   SkillMeta,
   UserMaterialChecklist,
 } from "../../types";
@@ -29,7 +30,11 @@ interface Props {
   clarified: ClarifiedQuestionResult;
   materialOverrides?: UserMaterialChecklist | null;
   onUpdateMaterials: (next: UserMaterialChecklist | null) => void;
-  onSelectSkill: (skill: SkillMeta, confirmedQuestion: string) => void;
+  onSelectSkill: (
+    skill: SkillMeta,
+    confirmedQuestion: string,
+    guideContext?: ReportGuideContext
+  ) => void;
   onOpenClassics: () => void;
   onManualExplore: () => void;
   onEditQuestion: () => void;
@@ -79,10 +84,28 @@ export const GuideRecommendationView: React.FC<Props> = ({
     [clarified, materialOverrides]
   );
 
-  const handleOpenRecommendedSkill = (skillId: string) => {
-    const skill = SKILL_CATALOG.find((s) => s.id === skillId);
+  const handleOpenRecommendedSkill = (
+    card: RecommendedModuleCard,
+    role: "s3_primary" | "s3_alternative"
+  ) => {
+    const skill = SKILL_CATALOG.find((s) => s.id === card.skillId);
     if (!skill) return;
-    onSelectSkill(skill, result.confirmedQuestion);
+    const guideContext: ReportGuideContext = {
+      source: role,
+      originalQuestion: result.originalQuestion,
+      confirmedQuestion: result.confirmedQuestion,
+      track: result.track,
+      timeHorizon: clarified.timeHorizon,
+      subjectType: clarified.subjectType,
+      recommendationReason: card.reason,
+      requiredMaterials: card.requiredMaterials,
+      scopeAndLimits: card.scopeAndLimits,
+      missingMaterials: result.missingMaterials,
+      negatedTopics: clarified.negatedTopics,
+      excludedSkillIds: result.excludedSkillIds,
+      confirmedAt: clarified.confirmedAt,
+    };
+    onSelectSkill(skill, result.confirmedQuestion, guideContext);
   };
 
   const effMat = result.effectiveMaterials;
@@ -527,7 +550,7 @@ export const GuideRecommendationView: React.FC<Props> = ({
               <button
                 type="button"
                 data-testid="v5-s3-use-primary"
-                onClick={() => handleOpenRecommendedSkill(result.primary!.skillId)}
+                onClick={() => handleOpenRecommendedSkill(result.primary!, "s3_primary")}
                 className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-gold text-btnInk font-semibold text-sm shadow-sm flex items-center justify-center gap-2 btn-press hover:shadow-md"
               >
                 <span>带入已确认问题，使用「{result.primary.skillName}」</span>
@@ -574,7 +597,7 @@ export const GuideRecommendationView: React.FC<Props> = ({
                     <button
                       type="button"
                       data-testid={`v5-s3-use-alt-${alt.skillId}`}
-                      onClick={() => handleOpenRecommendedSkill(alt.skillId)}
+                      onClick={() => handleOpenRecommendedSkill(alt, "s3_alternative")}
                       className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-obsidian border border-gold/45 hover:border-gold text-gold text-xs font-semibold flex items-center justify-center gap-1.5 btn-press"
                     >
                       <span>改选此术数</span>

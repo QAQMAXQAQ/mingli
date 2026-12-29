@@ -1,5 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Maximize2, MessageSquarePlus, RotateCcw, Share2, Sparkles, X } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Maximize2,
+  MessageSquarePlus,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  X,
+} from "lucide-react";
 import type { TransitScope } from "./DailyTransitBar";
 import { ExternalFollowupModal } from "./ExternalFollowupModal";
 import { PromptFullscreenEditor } from "./PromptFullscreenEditor";
@@ -14,6 +26,10 @@ import {
   detectDomainsFromQuestion,
   resolvePromptCapabilities,
 } from "../services/promptEnhancements";
+import {
+  computePromptFingerprint,
+  type NineStepAuditReport,
+} from "../services/promptNineStep";
 import { estimatePromptStats, mapToneToDefaults } from "../services/promptWorkspaceUtils";
 import { useBackHandler } from "../utils/backHandler";
 import {
@@ -21,6 +37,7 @@ import {
   loadModuleDirections,
   loadSettings,
   loadUserPromptTemplates,
+  patchSettings,
   saveModuleDirections,
   saveUserPromptTemplate,
 } from "../storage";
@@ -32,6 +49,7 @@ import type {
   PromptDepth,
   PromptExpression,
   PromptStance,
+  ReportGuideContext,
   ToneMode,
   UserPromptTemplate,
 } from "../types";
@@ -72,8 +90,11 @@ interface Props {
   transitDate?: string;
   transitScope?: TransitScope;
   initialState?: Partial<PromptDraftState>;
+  guideContext?: ReportGuideContext;
+  externalEditedSync?: { seq: number; text: string } | null;
   onStateChange?: (state: PromptDraftState) => void;
-  onSendPromptToAi?: (editedPrompt: string) => void;
+  onActivePromptChange?: (prompt: string, isEdited: boolean, nineStep?: NineStepAuditReport) => void;
+  onSendPromptToAi?: (editedPrompt: string, isEdited: boolean) => void;
   attachedItems?: PromptAttachedItem[];
   onRemoveAttachedItem?: (id: string) => void;
 }
@@ -87,7 +108,10 @@ export const PromptExportSheet: React.FC<Props> = ({
   transitDate,
   transitScope = "single_day",
   initialState,
+  guideContext,
+  externalEditedSync,
   onStateChange,
+  onActivePromptChange,
   onSendPromptToAi,
   attachedItems = [],
   onRemoveAttachedItem,
@@ -179,6 +203,8 @@ export const PromptExportSheet: React.FC<Props> = ({
   const [segments, setSegments] = useState<CrossSystemPromptSegment[]>([]);
   const [copiedSegId, setCopiedSegId] = useState<string>("");
   const [promptText, setPromptText] = useState("");
+  const [nineStepReport, setNineStepReport] = useState<NineStepAuditReport | undefined>(undefined);
+  const [showNineStepDetail, setShowNineStepDetail] = useState(false);
   const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState({ classics: 0, quotes: 0 });
   const [copied, setCopied] = useState(false);
@@ -254,10 +280,12 @@ export const PromptExportSheet: React.FC<Props> = ({
       includeFiveYearTrend: effectiveIncludeFiveYear,
       includeCoreAdvice: effectiveIncludeCoreAdvice,
       attachedItems,
+      guideContext,
     })
       .then((res) => {
         if (!active) return;
         setPromptText(res.fullStandalonePrompt);
+        setNineStepReport(res.nineStepCheck);
         setSegments(res.crossSystemSegments ?? []);
         setCounts({ classics: res.classics.length, quotes: res.matchedEntries.length });
         setLoading(false);
@@ -265,6 +293,7 @@ export const PromptExportSheet: React.FC<Props> = ({
       .catch(() => {
         if (!active) return;
         setPromptText("");
+        setNineStepReport(undefined);
         setSegments([]);
         setLoading(false);
         setNotice("提示词生成失败，点击重试");
@@ -274,13 +303,27 @@ export const PromptExportSheet: React.FC<Props> = ({
     };
   }, [
     retry, skillId, skillName, question, contextJson, tone, ruleMode,
-    includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode,
+    includeClassics, includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode,
     selectedDirections, capabilities.allowLifeDomains, manualDomains,
-    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, attachedItems,
+    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, attachedItems, guideContext,
   ]);
 
   const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
   const activeStats = useMemo(() => estimatePromptStats(activePrompt), [activePrompt]);
+  const activeFingerprint = useMemo(
+    () => (activePrompt ? computePromptFingerprint(activePrompt) : ""),
+    [activePrompt]
+  );
+
+  useEffect(() => {
+    if (externalEditedSync && externalEditedSync.seq > 0) {
+      setEditedPrompt(externalEditedSync.text);
+    }
+  }, [externalEditedSync]);
+
+  useEffect(() => {
+    onActivePromptChange?.(activePrompt, editedPrompt !== null, nineStepReport);
+  }, [activePrompt, editedPrompt, nineStepReport, onActivePromptChange]);
 
   const guardOptionChange = (fn: () => void) => {
     if (editedPrompt !== null) {
@@ -323,12 +366,13 @@ export const PromptExportSheet: React.FC<Props> = ({
   };
 
   const handleCopy = async () => {
-    if (!activePrompt) return;
+    if (!activePrompt.trim()) return;
     const ok = await copyPlainText(activePrompt);
     if (!ok) {
       setNotice("剪贴板受限，请长按上方预览文字手动复制");
       return;
     }
+    patchSettings({ preferredAiChannel: "external_copy" });
     setNotice("");
     setCopied(true);
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
@@ -336,7 +380,7 @@ export const PromptExportSheet: React.FC<Props> = ({
   };
 
   const handleShare = async () => {
-    if (!activePrompt) return;
+    if (!activePrompt.trim()) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: `${skillName} · AI 解盘提示词`, text: activePrompt });
@@ -359,8 +403,48 @@ export const PromptExportSheet: React.FC<Props> = ({
         </div>
 
         <p className="text-xs text-inkMuted leading-relaxed">
-          按需选择解盘风格、流运范围与典籍出处，点击底部按钮即可复制到任意 AI 应用。
+          按需选择解盘风格、流运范围与典籍出处，预览稿可直接编辑；点击底部主按钮即可复制到任意外部 AI，也可预览后发给内置个人 Key 模型。
         </p>
+
+        {/* V5-S4: 九步核验状态折叠条（对齐 docs/v5/README.md 第 75–85 行） */}
+        {nineStepReport && (
+          <div
+            data-testid="v5-s4-nine-step-bar"
+            data-all-passed={nineStepReport.allPassed ? "true" : "false"}
+            data-fingerprint={activeFingerprint}
+            className="rounded-2xl bg-panel border border-gold/30 p-3 space-y-2"
+          >
+            <button
+              type="button"
+              onClick={() => setShowNineStepDetail((v) => !v)}
+              className="w-full flex items-center justify-between gap-2 text-left text-xs"
+            >
+              <span className="flex items-center gap-1.5 font-semibold text-ink min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-[#2e7d47] shrink-0" />
+                <span className="truncate">
+                  九步提示词核验：{nineStepReport.steps.filter((s) => s.ok).length}/9 通过
+                  {editedPrompt !== null ? " · 已手动微调" : ""}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-gold shrink-0">
+                <span>#{activeFingerprint.slice(0, 8)}</span>
+                {showNineStepDetail ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </span>
+            </button>
+            {showNineStepDetail && (
+              <ol className="space-y-1 pt-1.5 border-t border-line/70 text-[11px] text-inkMuted">
+                {nineStepReport.steps.map((item) => (
+                  <li key={item.key} className="flex items-start justify-between gap-2">
+                    <span className="text-ink font-medium shrink-0">
+                      {item.step}. {item.title}
+                    </span>
+                    <span className="text-right break-words">{item.summary}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
 
         {skillId === "cross-system" && (
           <div className="space-y-2 rounded-2xl bg-panel border border-line p-3">
@@ -543,7 +627,13 @@ export const PromptExportSheet: React.FC<Props> = ({
             <input
               type="checkbox"
               checked={includeClassics}
-              onChange={(e) => setIncludeClassics(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                guardOptionChange(() => {
+                  setIncludeClassics(checked);
+                  setCitationMode(checked ? (citationMode === "none" ? "moderate" : citationMode) : "none");
+                });
+              }}
               className="w-4 h-4 accent-[#b85a3a]"
             />
             <span className="text-ink">附带古籍原典</span>
@@ -552,14 +642,14 @@ export const PromptExportSheet: React.FC<Props> = ({
             <input
               type="checkbox"
               checked={includeSkillQuotes}
-              onChange={(e) => setIncludeSkillQuotes(e.target.checked)}
+              onChange={(e) => guardOptionChange(() => setIncludeSkillQuotes(e.target.checked))}
               className="w-4 h-4 accent-[#b85a3a]"
             />
             <span className="text-ink">附带知识库原话</span>
           </label>
           <button
             type="button"
-            onClick={() => setRuleMode(ruleMode === "matched" ? "full" : "matched")}
+            onClick={() => guardOptionChange(() => setRuleMode(ruleMode === "matched" ? "full" : "matched"))}
             className="min-h-[40px] px-3 py-1.5 rounded-xl bg-panel border border-gold/35 text-gold text-xs font-medium btn-press"
           >
             {ruleMode === "matched" ? "模式：精准命中（省字数）" : "模式：完整规则"}
@@ -675,15 +765,25 @@ export const PromptExportSheet: React.FC<Props> = ({
               <MessageSquarePlus className="w-3.5 h-3.5" />
               外部 AI 追问
             </button>
+            <button
+              type="button"
+              disabled={!activePrompt.trim() || loading}
+              onClick={handleShare}
+              className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-panel border border-line text-xs text-ink disabled:opacity-45 btn-press"
+            >
+              <Share2 className="w-3.5 h-3.5 text-gold" />
+              分享
+            </button>
             {onSendPromptToAi && (
               <button
                 type="button"
-                disabled={!activePrompt || loading}
-                onClick={() => onSendPromptToAi(activePrompt)}
+                data-testid="v5-s4-toolbar-ai-btn"
+                disabled={!activePrompt.trim() || loading}
+                onClick={() => onSendPromptToAi(activePrompt, editedPrompt !== null)}
                 className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gold/15 border border-gold/40 text-xs text-gold font-semibold disabled:opacity-45 btn-press"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                发给内置 AI
+                预览并发给内置 AI
               </button>
             )}
           </div>
@@ -710,7 +810,7 @@ export const PromptExportSheet: React.FC<Props> = ({
             setDraftGuardNotice("");
           }}
           onCopy={handleCopy}
-          onSendToAi={onSendPromptToAi ? () => onSendPromptToAi(activePrompt) : undefined}
+          onSendToAi={onSendPromptToAi ? () => onSendPromptToAi(activePrompt, editedPrompt !== null) : undefined}
           onClose={() => setShowFullscreen(false)}
         />
       )}
@@ -739,22 +839,36 @@ export const PromptExportSheet: React.FC<Props> = ({
         )}
         <button
           type="button"
-          disabled={!promptText || loading}
+          data-testid="v5-s4-fixed-copy-btn"
+          disabled={!activePrompt.trim() || loading}
           onClick={handleCopy}
           className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-gold text-btnInk font-semibold text-sm disabled:opacity-50 btn-press"
         >
           {copied ? <Check className="w-4 h-4 shrink-0" /> : <Copy className="w-4 h-4 shrink-0" />}
           <span>{copied ? "已复制" : "复制完整提示词"}</span>
         </button>
-        <button
-          type="button"
-          disabled={!promptText || loading}
-          onClick={handleShare}
-          className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-panel border border-line text-ink font-medium text-sm disabled:opacity-50 btn-press"
-        >
-          <Share2 className="w-4 h-4 text-gold shrink-0" />
-          <span>分享</span>
-        </button>
+        {onSendPromptToAi ? (
+          <button
+            type="button"
+            data-testid="v5-s4-open-ai-preview-btn"
+            disabled={!activePrompt.trim() || loading}
+            onClick={() => onSendPromptToAi(activePrompt, editedPrompt !== null)}
+            className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-panel border border-gold/45 text-gold font-semibold text-sm disabled:opacity-50 btn-press"
+          >
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span>预览并内置 AI</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!activePrompt.trim() || loading}
+            onClick={handleShare}
+            className="flex items-center justify-center gap-1.5 py-3 rounded-xl bg-panel border border-line text-ink font-medium text-sm disabled:opacity-50 btn-press"
+          >
+            <Share2 className="w-4 h-4 text-gold shrink-0" />
+            <span>分享</span>
+          </button>
+        )}
       </div>
     </div>
   );

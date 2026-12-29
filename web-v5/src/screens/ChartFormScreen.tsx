@@ -9,7 +9,7 @@ import { compressImageFile } from "../imageCompress";
 import { analyzeVedicImageDirect, interpretChartOrCastDirect } from "../services/llmClient";
 import { getDeviceToday } from "../utils/dateTime";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
   skill: SkillMeta;
@@ -17,6 +17,7 @@ interface Props {
   profiles: BirthProfile[];
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -39,6 +40,7 @@ export const ChartFormScreen: React.FC<Props> = ({
   profiles,
   defaultTone,
   initialQuestion = "",
+  guideContext,
   onBack,
   onComplete,
 }) => {
@@ -128,6 +130,7 @@ export const ChartFormScreen: React.FC<Props> = ({
           readingMarkdown: md,
           aiInterpreted: true,
           imagesBase64: [],
+          guideContext,
           history: [],
         });
         return;
@@ -264,6 +267,7 @@ export const ChartFormScreen: React.FC<Props> = ({
         imagesBase64: [],
         analysisDate: getDeviceToday(),
         analysisScope: "single_day",
+        guideContext,
         history: [],
       });
     } catch (e) {
@@ -425,23 +429,28 @@ export const ChartFormScreen: React.FC<Props> = ({
             {loading ? "正在直连视觉模型解析..." : "上传识图并解读"}
           </button>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              onClick={() => handleRun(false)}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-sm"
-            >
-              <Zap className="w-4 h-4" />
-              仅离线秒出盘
-            </button>
-            <button
-              onClick={() => handleRun(true)}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-obsidian font-semibold text-sm disabled:opacity-60"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? "AI 解读中..." : "排盘 + AI 深解"}
-            </button>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => handleRun(false)}
+                disabled={loading}
+                className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-gold text-btnInk font-bold text-sm shadow-sm btn-press"
+              >
+                <Zap className="w-4 h-4" />
+                仅离线秒出盘
+              </button>
+              <button
+                onClick={() => handleRun(true)}
+                disabled={loading}
+                className="flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-panel border border-gold/45 text-gold font-semibold text-sm disabled:opacity-60 btn-press"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {loading ? "AI 解读中..." : "排盘 + AI 深解"}
+              </button>
+            </div>
+            <p className="text-[11px] text-inkMuted text-center">
+              推荐先「仅离线秒出盘」：免账号免密钥生成可编辑提示词并一键复制；右侧直连仅在已配置个人 API Key 时调用。
+            </p>
           </div>
         )}
       </div>

@@ -10,8 +10,11 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  Compass,
   Copy,
   Download,
+  Eye,
+  KeyRound,
   Loader2,
   Plus,
   RotateCcw,
@@ -21,6 +24,7 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
+import { AiSendPreviewModal } from "../components/AiSendPreviewModal";
 import { DailyTransitBar, type TransitScope } from "../components/DailyTransitBar";
 import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
 import { PromptExportSheet, type PromptDraftState } from "../components/PromptExportSheet";
@@ -48,9 +52,17 @@ import {
   type KnowledgeEntry,
   type ProjectRuleNote,
 } from "../services/knowledgeIndex";
-import { interpretChartOrCastDirect, sendFollowupDirect } from "../services/llmClient";
+import {
+  getBuiltinAiChannelStatus,
+  interpretChartOrCastDirect,
+  resolveBuiltinAiSendPayload,
+  resolveBuiltinFollowupPayload,
+  sendFollowupDirect,
+} from "../services/llmClient";
 import { buildOneClickSummaryCopy } from "../services/promptBuilder";
-import type { ChatMessage, PromptAttachedItem, ReportSession, ToneMode } from "../types";
+import { computePromptFingerprint } from "../services/promptNineStep";
+import { patchSettings } from "../storage";
+import type { ChatMessage, PromptAttachedItem, PromptWorkspaceSnapshot, ReportSession, ToneMode } from "../types";
 import { useBackHandler } from "../utils/backHandler";
 import { getDeviceToday, subscribeDeviceDateChange } from "../utils/dateTime";
 
@@ -59,6 +71,7 @@ interface Props {
   onUpdateSession: (next: ReportSession) => void;
   onBack: () => void;
   onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void, jumpTarget?: ClassicJumpTarget) => void;
+  onOpenAiSettings?: () => void;
 }
 
 const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
@@ -109,9 +122,13 @@ export const ReportChatScreen: React.FC<Props> = ({
   onUpdateSession,
   onBack,
   onOpenClassicsReader,
+  onOpenAiSettings,
 }) => {
   const initialSnap = reportViewStateCache.get(session.id);
-  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(initialSnap?.attachedItems ?? []);
+  const persistedWs = session.promptWorkspace;
+  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(
+    initialSnap?.attachedItems ?? persistedWs?.attachedItems ?? []
+  );
   const attachedIdSet = useMemo(() => new Set(attachedItems.map((i) => i.id)), [attachedItems]);
   const quickChartFactors = useMemo(() => {
     const terms = extractChartTerms(session.skillId, session.contextJson);
@@ -148,7 +165,15 @@ export const ReportChatScreen: React.FC<Props> = ({
     source: "interpret" | "followup";
     message: string;
     retryMessage?: string;
+    retryPrompt?: string;
   } | null>(null);
+  const [aiPreviewModal, setAiPreviewModal] = useState<{
+    mode: "interpret" | "followup";
+    promptText: string;
+    isEdited: boolean;
+    rawFollowupMessage?: string;
+  } | null>(null);
+  const [externalEditedSync, setExternalEditedSync] = useState<{ seq: number; text: string } | null>(null);
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
   const [page, setPage] = useState<number>(initialSnap?.page ?? (session.aiInterpreted ? 2 : 0));
@@ -171,7 +196,20 @@ export const ReportChatScreen: React.FC<Props> = ({
   const scrollTopsRef = useRef<[number, number, number, number]>(
     initialSnap?.scrollTops ? [...initialSnap.scrollTops] : [0, 0, 0, 0]
   );
-  const promptDraftRef = useRef<PromptDraftState | undefined>(initialSnap?.promptDraft);
+  const promptDraftRef = useRef<PromptDraftState | undefined>(
+    initialSnap?.promptDraft ?? persistedWs
+  );
+  const livePromptRef = useRef<{ text: string; isEdited: boolean }>({
+    text: (initialSnap?.promptDraft?.editedPrompt ?? persistedWs?.editedPrompt ?? "") || "",
+    isEdited: Boolean(initialSnap?.promptDraft?.editedPrompt ?? persistedWs?.editedPrompt),
+  });
+  const sessionLatestRef = useRef<ReportSession>(session);
+  sessionLatestRef.current = session;
+  const lastPersistedWsJsonRef = useRef<string>(
+    persistedWs ? JSON.stringify(persistedWs) : ""
+  );
+  const wsPersistTimerRef = useRef<number | null>(null);
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   const mountedRef = useRef(true);
   const sessionIdRef = useRef(session.id);
@@ -187,13 +225,60 @@ export const ReportChatScreen: React.FC<Props> = ({
   const isBusy = interpreting || sending;
   sessionIdRef.current = session.id;
 
+  const schedulePersistWorkspace = (
+    draft?: PromptDraftState,
+    items: PromptAttachedItem[] = attachedItems
+  ) => {
+    if (!draft) return;
+    const nextWs: PromptWorkspaceSnapshot = {
+      tone: draft.tone,
+      ruleMode: draft.ruleMode,
+      tScope: draft.tScope,
+      includeClassics: draft.includeClassics,
+      includeSkillQuotes: draft.includeSkillQuotes,
+      question: draft.question,
+      crossSystemMode: draft.crossSystemMode,
+      stance: draft.stance,
+      expression: draft.expression,
+      depth: draft.depth,
+      citationMode: draft.citationMode,
+      selectedDirections: draft.selectedDirections,
+      selectedDomains: draft.selectedDomains,
+      isAutoDomains: draft.isAutoDomains,
+      includeFiveYearTrend: draft.includeFiveYearTrend,
+      includeCoreAdvice: draft.includeCoreAdvice,
+      editedPrompt: draft.editedPrompt ?? null,
+      attachedItems: items,
+    };
+    const serialized = JSON.stringify(nextWs);
+    if (serialized === lastPersistedWsJsonRef.current) return;
+    if (wsPersistTimerRef.current !== null) {
+      window.clearTimeout(wsPersistTimerRef.current);
+    }
+    wsPersistTimerRef.current = window.setTimeout(() => {
+      if (!mountedRef.current) return;
+      if (serialized === lastPersistedWsJsonRef.current) return;
+      lastPersistedWsJsonRef.current = serialized;
+      onUpdateSession({
+        ...sessionLatestRef.current,
+        promptWorkspace: nextWs,
+      });
+    }, 180);
+  };
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      aiAbortRef.current?.abort();
+      aiAbortRef.current = null;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = null;
+      }
+      if (wsPersistTimerRef.current !== null) {
+        window.clearTimeout(wsPersistTimerRef.current);
+        wsPersistTimerRef.current = null;
       }
     };
   }, []);
@@ -217,13 +302,17 @@ export const ReportChatScreen: React.FC<Props> = ({
 
   useEffect(() => {
     persistSnapshot();
+    schedulePersistWorkspace(promptDraftRef.current, attachedItems);
   }, [session.id, page, scale, chartTab, transitDate, transitScope, input, tone, showRaw, attachedItems]);
 
   useEffect(() => {
     setLocalImages(session.imagesBase64);
     if (prevSessionIdRef.current !== session.id) {
       prevSessionIdRef.current = session.id;
+      aiAbortRef.current?.abort();
+      aiAbortRef.current = null;
       const snap = reportViewStateCache.get(session.id);
+      const savedWs = session.promptWorkspace;
       setPage(snap?.page ?? (session.aiInterpreted ? 2 : 0));
       setTabDir("none");
       setScale(snap?.scale ?? 1);
@@ -235,10 +324,16 @@ export const ReportChatScreen: React.FC<Props> = ({
       setTone(snap?.tone ?? session.tone);
       setShowRaw(snap?.showRaw ?? false);
       scrollTopsRef.current = snap?.scrollTops ? [...snap.scrollTops] : [0, 0, 0, 0];
-      promptDraftRef.current = snap?.promptDraft;
-      setAttachedItems(snap?.attachedItems ?? []);
+      promptDraftRef.current = snap?.promptDraft ?? savedWs;
+      lastPersistedWsJsonRef.current = savedWs ? JSON.stringify(savedWs) : "";
+      livePromptRef.current = {
+        text: (promptDraftRef.current?.editedPrompt ?? "") || "",
+        isEdited: Boolean(promptDraftRef.current?.editedPrompt),
+      };
+      setAttachedItems(snap?.attachedItems ?? savedWs?.attachedItems ?? []);
       setFlippedCards({});
       setErrState(null);
+      setAiPreviewModal(null);
       setPendingFollowup(null);
       setFull(false);
       setDetails(null);
@@ -518,24 +613,135 @@ export const ReportChatScreen: React.FC<Props> = ({
     onUpdateSession({ ...session, imagesBase64: [] });
   };
 
+  const copyTextToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+  };
+
+  const openInterpretPreview = async (overridePrompt?: string, overrideIsEdited?: boolean) => {
+    if (isBusy) return;
+    const direct = overridePrompt?.trim();
+    if (direct) {
+      setAiPreviewModal({
+        mode: "interpret",
+        promptText: direct,
+        isEdited: Boolean(overrideIsEdited),
+      });
+      return;
+    }
+    const edited = promptDraftRef.current?.editedPrompt?.trim();
+    if (edited) {
+      setAiPreviewModal({
+        mode: "interpret",
+        promptText: edited,
+        isEdited: true,
+      });
+      return;
+    }
+    if (livePromptRef.current.text.trim()) {
+      setAiPreviewModal({
+        mode: "interpret",
+        promptText: livePromptRef.current.text,
+        isEdited: livePromptRef.current.isEdited,
+      });
+      return;
+    }
+    const draft = promptDraftRef.current;
+    const prepared = await resolveBuiltinAiSendPayload({
+      skillId: session.skillId,
+      skillName: session.skillName,
+      question: draft?.question?.trim() || session.question,
+      contextJson: session.contextJson,
+      tone,
+      ruleMode: draft?.ruleMode ?? "matched",
+      includeClassics: draft?.includeClassics,
+      includeSkillQuotes: draft?.includeSkillQuotes,
+      transitDate,
+      transitScope: draft?.tScope ?? transitScope,
+      stance: draft?.stance,
+      expression: draft?.expression,
+      depth: draft?.depth,
+      citationMode: draft?.citationMode,
+      selectedDirections: draft?.selectedDirections,
+      selectedDomains: draft?.isAutoDomains === false ? draft?.selectedDomains : undefined,
+      includeFiveYearTrend: draft?.includeFiveYearTrend,
+      includeCoreAdvice: draft?.includeCoreAdvice,
+      crossSystemMode: draft?.crossSystemMode,
+      attachedItems,
+      guideContext: session.guideContext,
+    });
+    if (!mountedRef.current || sessionIdRef.current !== session.id) return;
+    setAiPreviewModal({
+      mode: "interpret",
+      promptText: prepared.previewText,
+      isEdited: prepared.isEdited,
+    });
+  };
+
+  const openFollowupPreview = async () => {
+    const msg = input.trim();
+    if (!msg || isBusy) return;
+    const targetSession = sessionLatestRef.current;
+    const prepared = await resolveBuiltinFollowupPayload({
+      skillId: targetSession.skillId,
+      contextJson: targetSession.contextJson,
+      history: targetSession.history,
+      message: msg,
+      tone,
+      originalQuestion: targetSession.question,
+      readingSummary: targetSession.readingMarkdown,
+      transitDate,
+      transitScope,
+    });
+    if (!mountedRef.current || sessionIdRef.current !== targetSession.id) return;
+    setAiPreviewModal({
+      mode: "followup",
+      promptText: prepared.previewText,
+      isEdited: false,
+      rawFollowupMessage: msg,
+    });
+  };
+
   const handleOneClickAiInterpret = async (customEditedPrompt?: string) => {
     if (requestLockRef.current || interpreting || sending) return;
     const seq = ++aiReqSeqRef.current;
-    const targetSession = session;
+    const targetSession = sessionLatestRef.current;
     const targetTone = tone;
+    const draft = promptDraftRef.current;
+    const exactPrompt =
+      customEditedPrompt?.trim() ||
+      draft?.editedPrompt?.trim() ||
+      livePromptRef.current.text.trim() ||
+      undefined;
+
     requestLockRef.current = true;
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
     setErrState(null);
     setInterpreting(true);
     try {
-      const draft = promptDraftRef.current;
-      const md = await interpretChartOrCastDirect({
+      patchSettings({ preferredAiChannel: "builtin_key" });
+      const channelInfo = getBuiltinAiChannelStatus();
+      const prepared = await resolveBuiltinAiSendPayload({
         skillId: targetSession.skillId,
         skillName: targetSession.skillName,
         question: draft?.question?.trim() || targetSession.question,
         contextJson: targetSession.contextJson,
         tone: targetTone,
+        ruleMode: draft?.ruleMode ?? "matched",
+        includeClassics: draft?.includeClassics,
+        includeSkillQuotes: draft?.includeSkillQuotes,
         transitDate,
-        transitScope,
+        transitScope: draft?.tScope ?? transitScope,
         stance: draft?.stance,
         expression: draft?.expression,
         depth: draft?.depth,
@@ -546,27 +752,46 @@ export const ReportChatScreen: React.FC<Props> = ({
         includeCoreAdvice: draft?.includeCoreAdvice,
         crossSystemMode: draft?.crossSystemMode,
         attachedItems,
-        customEditedPrompt,
+        guideContext: targetSession.guideContext,
+        customEditedPrompt: exactPrompt,
       });
-      // App.tsx 已安全保护：历史记录始终持久化，仅当仍停留在同一报告时刷新前台视图
+      const md = await interpretChartOrCastDirect({
+        skillId: targetSession.skillId,
+        skillName: targetSession.skillName,
+        question: draft?.question?.trim() || targetSession.question,
+        contextJson: targetSession.contextJson,
+        tone: targetTone,
+        transitDate,
+        transitScope: draft?.tScope ?? transitScope,
+        customEditedPrompt: prepared.previewText,
+        signal: controller.signal,
+      });
+      // V5-S4: 退出当前报告或已发起更新请求后，迟到响应严禁抢回界面或覆写状态
+      if (!mountedRef.current || aiReqSeqRef.current !== seq || sessionIdRef.current !== targetSession.id) {
+        return;
+      }
       onUpdateSession({
-        ...targetSession,
+        ...sessionLatestRef.current,
         tone: targetTone,
         analysisDate: transitDate,
         analysisScope: transitScope,
         readingMarkdown: md,
         aiInterpreted: true,
+        lastAiPromptHash: computePromptFingerprint(prepared.previewText),
+        lastAiModelLabel: channelInfo.channelLabel,
       });
     } catch (e) {
       if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id) {
         setErrState({
           source: "interpret",
           message: (e as Error).message || "AI 解读请求失败，请检查网络或 API 设置。",
+          retryPrompt: exactPrompt,
         });
       }
     } finally {
       if (aiReqSeqRef.current === seq) {
         requestLockRef.current = false;
+        aiAbortRef.current = null;
       }
       if (mountedRef.current && aiReqSeqRef.current === seq) {
         setInterpreting(false);
@@ -579,9 +804,12 @@ export const ReportChatScreen: React.FC<Props> = ({
     const msg = (isRetry ? overrideMsg : input).trim();
     if (!msg || requestLockRef.current || sending || interpreting) return;
     const seq = ++aiReqSeqRef.current;
-    const targetSession = session;
+    const targetSession = sessionLatestRef.current;
     const targetTone = tone;
     requestLockRef.current = true;
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
     setErrState(null);
     setSending(true);
     setPendingFollowup(msg);
@@ -590,6 +818,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       setInput("");
     }
     try {
+      patchSettings({ preferredAiChannel: "builtin_key" });
       const reply = await sendFollowupDirect({
         skillId: targetSession.skillId,
         contextJson: targetSession.contextJson,
@@ -600,12 +829,16 @@ export const ReportChatScreen: React.FC<Props> = ({
         readingSummary: targetSession.readingMarkdown,
         transitDate,
         transitScope,
+        signal: controller.signal,
       });
-      if (mountedRef.current && aiReqSeqRef.current === seq && sessionIdRef.current === targetSession.id && isRetry) {
+      if (!mountedRef.current || aiReqSeqRef.current !== seq || sessionIdRef.current !== targetSession.id) {
+        return;
+      }
+      if (isRetry) {
         setInput((old) => (old.trim() === msg ? "" : old));
       }
       onUpdateSession({
-        ...targetSession,
+        ...sessionLatestRef.current,
         history: [...optimisticHistory, { role: "assistant", content: reply }],
       });
     } catch (e) {
@@ -623,6 +856,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     } finally {
       if (aiReqSeqRef.current === seq) {
         requestLockRef.current = false;
+        aiAbortRef.current = null;
       }
       if (mountedRef.current && aiReqSeqRef.current === seq) {
         setPendingFollowup(null);
@@ -750,7 +984,47 @@ export const ReportChatScreen: React.FC<Props> = ({
             persistSnapshot();
           }}
         >
-          <div className="space-y-4" style={{ zoom: scale }}>
+        <div className="space-y-4" style={{ zoom: scale }}>
+            {session.guideContext && (
+              <section
+                data-testid="v5-s4-guide-context-card"
+                aria-label="本次导游问题与选术依据"
+                className="rounded-2xl bg-panel border border-gold/35 p-3.5 space-y-1.5 text-xs shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-gold inline-flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {session.guideContext.source === "s3_primary"
+                        ? "导游首选推荐 · 已贯通原问题"
+                        : session.guideContext.source === "s3_alternative"
+                        ? "导游备选改选 · 已贯通原问题"
+                        : "探索手选 · 已贯通原问题"}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => switchPage(1)}
+                    className="text-gold underline font-medium shrink-0"
+                  >
+                    去预览/复制提示词
+                  </button>
+                </div>
+                <p className="text-ink leading-relaxed break-words">
+                  已确认问题：「{session.guideContext.confirmedQuestion || session.question}」
+                </p>
+                {session.guideContext.recommendationReason && (
+                  <p className="text-inkMuted leading-relaxed">
+                    选术理由：{session.guideContext.recommendationReason}
+                  </p>
+                )}
+                {session.guideContext.missingMaterials && session.guideContext.missingMaterials.length > 0 && (
+                  <p className="text-[11px] text-gold/95 leading-relaxed">
+                    资料提示：{session.guideContext.missingMaterials.join("；")}
+                  </p>
+                )}
+              </section>
+            )}
             <div className="chart-stage space-y-4">
         {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
         <DailyTransitBar
@@ -1085,15 +1359,20 @@ export const ReportChatScreen: React.FC<Props> = ({
           transitDate={transitDate}
           transitScope={transitScope}
           initialState={promptDraftRef.current}
+          guideContext={session.guideContext}
+          externalEditedSync={externalEditedSync}
           onStateChange={(st) => {
             promptDraftRef.current = st;
             persistSnapshot({ promptDraft: st });
+            schedulePersistWorkspace(st, attachedItems);
+          }}
+          onActivePromptChange={(prompt, isEdited) => {
+            livePromptRef.current = { text: prompt, isEdited };
           }}
           attachedItems={attachedItems}
           onRemoveAttachedItem={removeAttachedItem}
-          onSendPromptToAi={(edited) => {
-            switchPage(2);
-            void handleOneClickAiInterpret(edited);
+          onSendPromptToAi={(edited, isEdited) => {
+            void openInterpretPreview(edited, isEdited);
           }}
         />
       </section>
@@ -1106,9 +1385,41 @@ export const ReportChatScreen: React.FC<Props> = ({
             persistSnapshot();
           }}
         >
+          {(() => {
+            const ch = getBuiltinAiChannelStatus();
+            return (
+              <div
+                data-testid="v5-s4-ai-channel-bar"
+                className="rounded-2xl bg-panel border border-line p-3 space-y-1.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    data-testid="v5-s4-ai-status-badge"
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      session.aiInterpreted
+                        ? "bg-[#2e7d47]/15 text-[#2e7d47] border-[#2e7d47]/30"
+                        : "bg-gold/12 text-gold border-gold/30"
+                    }`}
+                  >
+                    {session.aiInterpreted ? "已由内置 AI 解读" : "已生成提示词 · 未调用内置 AI"}
+                  </span>
+                  {session.lastAiPromptHash && (
+                    <span className="text-[11px] text-inkMuted">
+                      发送稿指纹 #{session.lastAiPromptHash.slice(0, 8)}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-inkMuted leading-relaxed">
+                  内置通道：{ch.channelLabel}（发送前可预览完整提示词，禁止自动付费请求）
+                </div>
+              </div>
+            );
+          })()}
+
           <button
             type="button"
-            onClick={() => void handleOneClickAiInterpret()}
+            data-testid="v5-s4-ai-interpret-btn"
+            onClick={() => void openInterpretPreview()}
             disabled={isBusy}
             className="w-full min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-gold text-btnInk font-semibold text-base disabled:opacity-60 shadow-sm btn-press"
           >
@@ -1123,8 +1434,8 @@ export const ReportChatScreen: React.FC<Props> = ({
                 : sending
                 ? "追问中..."
                 : session.aiInterpreted
-                ? "重新生成 AI 深度解读"
-                : "AI 深度解读"}
+                ? "预览并重新生成 AI 解读"
+                : "预览并调用内置 AI 解读"}
             </span>
           </button>
         {interpreting && (
@@ -1172,6 +1483,17 @@ export const ReportChatScreen: React.FC<Props> = ({
                 <BookOpen className="w-3.5 h-3.5 text-gold" />
                 先看本盘古籍出处
               </button>
+              {onOpenAiSettings && (
+                <button
+                  type="button"
+                  data-testid="v5-s4-ai-tab-open-settings"
+                  onClick={onOpenAiSettings}
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-panelLight border border-line text-ink text-xs font-medium btn-press"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-gold" />
+                  配置个人 API Key
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1274,10 +1596,11 @@ export const ReportChatScreen: React.FC<Props> = ({
               </button>
               <button
                 type="button"
+                data-testid="v5-s4-ai-retry-btn"
                 disabled={isBusy}
                 onClick={() => {
                   if (errState.source === "interpret") {
-                    void handleOneClickAiInterpret();
+                    void handleOneClickAiInterpret(errState.retryPrompt);
                   } else if (errState.retryMessage) {
                     void handleSend(errState.retryMessage);
                   }
@@ -1328,6 +1651,17 @@ export const ReportChatScreen: React.FC<Props> = ({
               }
               className="flex-1 min-w-0 min-h-[44px] rounded-xl bg-panel border border-line px-3.5 py-2.5 text-sm text-ink outline-none focus:border-gold"
             />
+            <button
+              type="button"
+              data-testid="v5-s4-followup-preview-btn"
+              onClick={() => void openFollowupPreview()}
+              disabled={isBusy || !input.trim()}
+              aria-label="发送前预览追问"
+              title="发送前预览追问内容"
+              className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-panel border border-line text-gold font-medium flex items-center justify-center disabled:opacity-45 shrink-0 btn-press"
+            >
+              <Eye className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={() => void handleSend()}
@@ -1565,6 +1899,45 @@ export const ReportChatScreen: React.FC<Props> = ({
           onClose={() => setCitationModal(null)}
           onAttachToPrompt={toggleAttachedItem}
           attachedIds={attachedIdSet}
+        />
+      )}
+
+      {aiPreviewModal && (
+        <AiSendPreviewModal
+          mode={aiPreviewModal.mode}
+          skillName={session.skillName}
+          initialPrompt={aiPreviewModal.promptText}
+          isEdited={aiPreviewModal.isEdited}
+          allowEdit={aiPreviewModal.mode === "interpret"}
+          onConfirmSend={(finalPrompt) => {
+            const modalMode = aiPreviewModal.mode;
+            const rawFollowup = aiPreviewModal.rawFollowupMessage;
+            setAiPreviewModal(null);
+            if (modalMode === "interpret") {
+              if (finalPrompt !== livePromptRef.current.text) {
+                livePromptRef.current = { text: finalPrompt, isEdited: true };
+                setExternalEditedSync((prev) => ({ seq: (prev?.seq ?? 0) + 1, text: finalPrompt }));
+                if (promptDraftRef.current) {
+                  promptDraftRef.current = {
+                    ...promptDraftRef.current,
+                    editedPrompt: finalPrompt,
+                  };
+                  persistSnapshot({ promptDraft: promptDraftRef.current });
+                  schedulePersistWorkspace(promptDraftRef.current, attachedItems);
+                }
+              }
+              switchPage(2);
+              void handleOneClickAiInterpret(finalPrompt);
+            } else if (rawFollowup) {
+              void handleSend(rawFollowup);
+            }
+          }}
+          onCopyInstead={async (text) => {
+            await copyTextToClipboard(text);
+            patchSettings({ preferredAiChannel: "external_copy" });
+          }}
+          onOpenAiSettings={onOpenAiSettings}
+          onClose={() => setAiPreviewModal(null)}
         />
       )}
 

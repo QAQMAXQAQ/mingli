@@ -3,17 +3,25 @@ import { ArrowLeft, Compass, Loader2, Sparkles, Zap } from "lucide-react";
 import { castDivinationOffline } from "../engines/divinationEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { ReportSession, SkillMeta, ToneMode } from "../types";
+import type { ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
   skill: SkillMeta;
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
 
-export const CastScreen: React.FC<Props> = ({ skill, defaultTone, initialQuestion = "", onBack, onComplete }) => {
+export const CastScreen: React.FC<Props> = ({
+  skill,
+  defaultTone,
+  initialQuestion = "",
+  guideContext,
+  onBack,
+  onComplete,
+}) => {
   const cached = loadSkillFormState<{
     question: string;
     subOption: string;
@@ -129,6 +137,7 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, initialQuestio
         readingMarkdown: md,
         aiInterpreted: aiDone,
         imagesBase64: [],
+        guideContext,
         history: [],
       });
     } catch (e) {
@@ -319,23 +328,28 @@ export const CastScreen: React.FC<Props> = ({ skill, defaultTone, initialQuestio
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <button
-            onClick={() => handleCast(false)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
-          >
-            <Zap className="w-4 h-4" />
-            仅离线起卦
-          </button>
-          <button
-            onClick={() => handleCast(true)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
-            {loading ? "起卦断语中..." : "起卦 + AI 深解"}
-          </button>
+        <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              onClick={() => handleCast(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm btn-press shadow-md"
+            >
+              <Zap className="w-4 h-4" />
+              仅离线起卦
+            </button>
+            <button
+              onClick={() => handleCast(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-sm disabled:opacity-60 btn-press shadow-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Compass className="w-4 h-4" />}
+              {loading ? "起卦断语中..." : "起卦 + AI 深解"}
+            </button>
+          </div>
+          <p className="text-[11px] text-inkMuted text-center">
+            优先离线起卦：本地锁定卦象并生成可编辑提示词，零密钥可复制；内置 AI 仅在手动点击且配置个人 Key 时触发。
+          </p>
         </div>
       </div>
     </div>

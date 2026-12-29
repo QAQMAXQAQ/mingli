@@ -8,12 +8,13 @@ import {
 } from "../engines/tarotEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
-import type { ReportSession, SkillMeta, ToneMode } from "../types";
+import type { ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 
 interface Props {
   skill: SkillMeta;
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -24,7 +25,14 @@ const TAROT_DECKS = [
   { id: "visconti", name: "维斯康蒂古典体系", desc: "文艺复兴原型象征与宫廷视角" },
 ];
 
-export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, initialQuestion = "", onBack, onComplete }) => {
+export const TarotScreen: React.FC<Props> = ({
+  skill,
+  defaultTone,
+  initialQuestion = "",
+  guideContext,
+  onBack,
+  onComplete,
+}) => {
   const cached = loadSkillFormState<{
     deckId: string;
     spread: string;
@@ -143,6 +151,7 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, initialQuesti
       readingMarkdown: md,
       aiInterpreted: aiDone,
       imagesBase64: res.imageBase64 ? [res.imageBase64] : [],
+      guideContext,
       history: [],
     });
   };
@@ -380,23 +389,28 @@ export const TarotScreen: React.FC<Props> = ({ skill, defaultTone, initialQuesti
         )}
 
         {drawMode === "auto" ? (
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
-            <button
-              onClick={() => handleAutoDraw(false)}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
-            >
-              <Zap className="w-4 h-4" />
-              离线抽牌出图
-            </button>
-            <button
-              onClick={() => handleAutoDraw(true)}
-              disabled={loading}
-              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? "洗牌解牌中..." : "抽牌 + AI 深解"}
-            </button>
+          <div className="space-y-2 pt-1">
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => handleAutoDraw(false)}
+                disabled={loading}
+                className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm btn-press shadow-md"
+              >
+                <Zap className="w-4 h-4" />
+                离线抽牌出图
+              </button>
+              <button
+                onClick={() => handleAutoDraw(true)}
+                disabled={loading}
+                className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-sm disabled:opacity-60 btn-press shadow-sm"
+              >
+                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {loading ? "洗牌解牌中..." : "抽牌 + AI 深解"}
+              </button>
+            </div>
+            <p className="text-[11px] text-inkMuted text-center">
+              推荐先离线抽牌并复制提示词；内置 AI 仅在手动点击且配置个人 API Key 时发起请求。
+            </p>
           </div>
         ) : !commitment ? (
           <button

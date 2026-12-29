@@ -19,7 +19,7 @@ import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
 import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
 import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine";
 import { interpretChartOrCastDirect } from "../services/llmClient";
-import type { BirthProfile, ReportSession, SkillMeta, ToneMode } from "../types";
+import type { BirthProfile, ReportGuideContext, ReportSession, SkillMeta, ToneMode } from "../types";
 import { getDeviceToday } from "../utils/dateTime";
 import { loadSkillFormState, saveSkillFormState } from "../utils/viewStateCache";
 
@@ -29,6 +29,7 @@ interface Props {
   profiles: BirthProfile[];
   defaultTone: ToneMode;
   initialQuestion?: string;
+  guideContext?: ReportGuideContext;
   onBack: () => void;
   onComplete: (session: ReportSession) => void;
 }
@@ -51,6 +52,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
   profiles,
   defaultTone,
   initialQuestion = "",
+  guideContext,
   onBack,
   onComplete,
 }) => {
@@ -268,6 +270,7 @@ export const NewSystemsScreen: React.FC<Props> = ({
         imagesBase64: [],
         analysisDate: getDeviceToday(),
         analysisScope: "natal_only",
+        guideContext,
         history: [],
       });
     } catch (e) {
@@ -608,25 +611,30 @@ export const NewSystemsScreen: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => handleSubmit(false)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border-2 border-gold/50 text-gold font-bold text-sm btn-press shadow-sm"
-          >
-            <Zap className="w-4 h-4" />
-            仅离线秒出盘
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSubmit(true)}
-            disabled={loading}
-            className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm disabled:opacity-60 btn-press shadow-md"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? "推演中..." : "起盘 + AI 深解"}
-          </button>
+        <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => handleSubmit(false)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-gold text-btnInk font-bold text-sm btn-press shadow-md"
+            >
+              <Zap className="w-4 h-4" />
+              仅离线秒出盘
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSubmit(true)}
+              disabled={loading}
+              className="flex items-center justify-center gap-1.5 py-4 rounded-2xl bg-panel border border-gold/50 text-gold font-semibold text-sm disabled:opacity-60 btn-press shadow-sm"
+            >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {loading ? "推演中..." : "起盘 + AI 深解"}
+            </button>
+          </div>
+          <p className="text-[11px] text-inkMuted text-center">
+            优先离线秒出盘并复制提示词；内置 AI 仅在手动点击且配置个人 API Key 时发起请求。
+          </p>
         </div>
       </div>
     </div>

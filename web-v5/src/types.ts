@@ -2,6 +2,7 @@ export type ToneMode = "balanced" | "brutal_honest" | "academic_cited";
 export type ScriptLocale = "zh-CN" | "zh-TW";
 export type FontSizeScale = "sm" | "md" | "lg" | "xl";
 export type AppMode = "guide" | "pro";
+export type PreferredAiChannel = "external_copy" | "builtin_key";
 export type GuideTab = "home" | "explore" | "archive" | "me";
 export type GuideQuestionCategoryId =
   | "love"
@@ -272,6 +273,8 @@ export interface AppSettings {
   visionModel: string;
 
   defaultTone: ToneMode;
+  /** V5 S4: 记住用户偏好的 AI 使用通道（外部复制 / 个人 Key 内置 AI），禁止静默切换 */
+  preferredAiChannel?: PreferredAiChannel;
   /** U12: 排盘与提示词默认偏好（旧设置无损兼容） */
   defaultUseTrueSolarTime?: boolean;
   defaultPromptStance?: PromptStance;
@@ -292,6 +295,45 @@ export interface KanxiangFeature {
   detail: string;
 }
 
+/** V5 S4: 贯通 S2 确认问题与 S3 术数选择来源的只读溯源上下文 */
+export interface ReportGuideContext {
+  source: "s3_primary" | "s3_alternative" | "manual_explore" | "pro_direct";
+  originalQuestion: string;
+  confirmedQuestion: string;
+  track?: ClarifyTrackType;
+  timeHorizon?: ClarifyTimeHorizon;
+  subjectType?: ClarifySubjectType;
+  recommendationReason?: string;
+  requiredMaterials?: string[];
+  scopeAndLimits?: string;
+  missingMaterials?: string[];
+  negatedTopics?: string[];
+  excludedSkillIds?: string[];
+  confirmedAt?: string;
+}
+
+/** V5 S4: 持久化的提示词工作区状态，确保刷新、返回与档案重开完整恢复编辑稿与选项 */
+export interface PromptWorkspaceSnapshot {
+  tone: ToneMode;
+  ruleMode: "matched" | "full";
+  tScope: AnalysisScope;
+  includeClassics: boolean;
+  includeSkillQuotes: boolean;
+  question: string;
+  crossSystemMode?: CrossSystemMode;
+  stance?: PromptStance;
+  expression?: PromptExpression;
+  depth?: PromptDepth;
+  citationMode?: ClassicCitationMode;
+  selectedDirections?: string[];
+  selectedDomains?: LifeDomainKey[];
+  isAutoDomains?: boolean;
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
+  editedPrompt?: string | null;
+  attachedItems?: PromptAttachedItem[];
+}
+
 export interface ReportSession {
   id: string;
   createdAt: string;
@@ -308,5 +350,10 @@ export interface ReportSession {
   /** B09: 持久化的报告分析基准日期与流运范围 */
   analysisDate?: string;
   analysisScope?: AnalysisScope;
+  /** V5 S4: 贯通 S2 确认问题、S3 推荐来源与可恢复的提示词工作区状态 */
+  guideContext?: ReportGuideContext;
+  promptWorkspace?: PromptWorkspaceSnapshot;
+  lastAiPromptHash?: string;
+  lastAiModelLabel?: string;
   history: ChatMessage[];
 }

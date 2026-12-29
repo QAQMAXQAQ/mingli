@@ -1,6 +1,8 @@
 import { loadSettings } from "../storage";
-import { buildUnifiedPrompt } from "./promptBuilder";
+import { buildUnifiedPrompt, type RuleInjectionMode } from "./promptBuilder";
 import { buildStructuredEnhancementBlock, resolvePromptCapabilities } from "./promptEnhancements";
+import { computePromptFingerprint, type NineStepAuditReport } from "./promptNineStep";
+import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 import { loadSkillSystemPrompt } from "./skillLoader";
 import type {
   AppSettings,
@@ -9,10 +11,12 @@ import type {
   CrossSystemMode,
   KanxiangFeature,
   LifeDomainKey,
+  PreferredAiChannel,
   PromptAttachedItem,
   PromptDepth,
   PromptExpression,
   PromptStance,
+  ReportGuideContext,
   ToneMode,
 } from "../types";
 
@@ -59,10 +63,11 @@ async function callOpenAiCompat(
   model: string,
   systemPrompt: string,
   userContent: string | Array<Record<string, unknown>>,
-  jsonMode = false
+  jsonMode = false,
+  externalSignal?: AbortSignal
 ): Promise<string> {
   if (!apiKey.trim()) {
-    throw new Error("请先点击右上角 ⚙️ 设置，填入你的 DeepSeek 或其他大模型 API Key");
+    throw new Error("未配置个人 API Key：请先复制完整提示词使用外部 AI，或前往「我的 → AI 模型」填入个人 API Key");
   }
   const url = `${baseUrl.replace(/\/+$/, "")}/chat/completions`;
   const body: Record<string, unknown> = {
@@ -78,6 +83,19 @@ async function callOpenAiCompat(
   }
 
   const controller = new AbortController();
+  let abortedByExternal = false;
+  const onExternalAbort = () => {
+    abortedByExternal = true;
+    controller.abort();
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      abortedByExternal = true;
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
   const timer = setTimeout(() => controller.abort(), 120000);
   try {
     const resp = await fetch(url, {
@@ -97,11 +115,17 @@ async function callOpenAiCompat(
     return parsed?.choices?.[0]?.message?.content || "";
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") {
+      if (abortedByExternal) {
+        throw new Error("请求已取消");
+      }
       throw new Error("大模型响应超时（120 秒），请检查网络后重试");
     }
     throw e;
   } finally {
     clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
 }
 
@@ -111,10 +135,11 @@ async function callGeminiDirect(
   model: string,
   systemPrompt: string,
   parts: Array<Record<string, unknown>>,
-  jsonMode = false
+  jsonMode = false,
+  externalSignal?: AbortSignal
 ): Promise<string> {
   if (!apiKey.trim()) {
-    throw new Error("请先点击右上角 ⚙️ 设置，填入你的 Gemini API Key");
+    throw new Error("未配置个人 Gemini API Key：请先复制完整提示词使用外部 AI，或前往「我的 → AI 模型」填入个人密钥");
   }
   const root = (baseUrl || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
   const url = `${root}/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
@@ -126,6 +151,19 @@ async function callGeminiDirect(
   };
 
   const controller = new AbortController();
+  let abortedByExternal = false;
+  const onExternalAbort = () => {
+    abortedByExternal = true;
+    controller.abort();
+  };
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      abortedByExternal = true;
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
   const timer = setTimeout(() => controller.abort(), 120000);
   try {
     const resp = await fetch(url, {
@@ -141,9 +179,166 @@ async function callGeminiDirect(
     const parsed = JSON.parse(text);
     const outParts = parsed?.candidates?.[0]?.content?.parts || [];
     return outParts.map((p: { text?: string }) => p.text || "").join("");
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      if (abortedByExternal) {
+        throw new Error("请求已取消");
+      }
+      throw new Error("Gemini 响应超时（120 秒），请检查网络后重试");
+    }
+    throw e;
   } finally {
     clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
   }
+}
+
+export interface BuiltinAiChannelStatus {
+  configured: boolean;
+  isOffline: boolean;
+  provider: "openai_compat" | "gemini";
+  model: string;
+  host: string;
+  channelLabel: string;
+  preferredChannel: PreferredAiChannel;
+  blockedReason?: string;
+}
+
+/**
+ * V5-S4: 透明标识内置个人 Key 通道状态（绝不静默切换计费方或自动发送）
+ */
+export function getBuiltinAiChannelStatus(overrideSettings?: Partial<AppSettings>): BuiltinAiChannelStatus {
+  const s: AppSettings = { ...loadSettings(), ...overrideSettings };
+  const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const host =
+    extractUrlHost(s.llmBaseUrl) ||
+    (s.llmProvider === "gemini" ? "generativelanguage.googleapis.com" : "未设置域名");
+  const model = (s.llmModel || "deepseek-chat").trim();
+  const configured = Boolean(s.llmApiKey && s.llmApiKey.trim().length > 0);
+  const preferredChannel: PreferredAiChannel =
+    s.preferredAiChannel === "builtin_key" ? "builtin_key" : "external_copy";
+
+  let blockedReason: string | undefined;
+  if (isOffline) {
+    blockedReason = "当前浏览器处于离线状态，无法直连内置 AI；可一键复制完整提示词，联网后粘贴到任意外部 AI。";
+  } else if (!configured) {
+    blockedReason = "尚未配置个人 API Key。你无需密钥即可一键复制提示词给外部 AI，或前往「设置 → AI 模型」填入个人密钥后使用内置解读。";
+  }
+
+  return {
+    configured,
+    isOffline,
+    provider: s.llmProvider,
+    model,
+    host,
+    channelLabel: configured
+      ? `个人 API Key · ${model}（${host}）`
+      : "未配置个人 API Key（推荐先复制给外部 AI）",
+    preferredChannel,
+    blockedReason,
+  };
+}
+
+export const BUILTIN_EXACT_PROMPT_SYSTEM =
+  "你是资深中文命理与术数分析师。请严格按照用户下方提供的固定盘面数据、适用章节边界与指令要求作答，严禁重排、不得篡改盘面、严禁编造古文，缺失数据必须明确标缺。";
+
+export interface InterpretDirectParams {
+  skillId: string;
+  skillName?: string;
+  question: string;
+  contextJson: Record<string, unknown>;
+  tone: ToneMode;
+  ruleMode?: RuleInjectionMode;
+  includeClassics?: boolean;
+  includeSkillQuotes?: boolean;
+  transitDate?: string;
+  transitScope?: "natal_only" | "single_day" | "next_7_days";
+  stance?: PromptStance;
+  expression?: PromptExpression;
+  depth?: PromptDepth;
+  citationMode?: ClassicCitationMode;
+  selectedDirections?: string[];
+  perSystemDirections?: Record<string, string[]>;
+  selectedDomains?: LifeDomainKey[];
+  includeFiveYearTrend?: boolean;
+  includeCoreAdvice?: boolean;
+  crossSystemMode?: CrossSystemMode;
+  attachedItems?: PromptAttachedItem[];
+  guideContext?: ReportGuideContext;
+  /** U08 & V5-S4: 预览区/编辑区确认后的完整提示词稿件，保证预览 = 复制 = 内置发送 100% 一致 */
+  customEditedPrompt?: string;
+  signal?: AbortSignal;
+}
+
+export interface PreparedBuiltinSendPayload {
+  systemPrompt: string;
+  userPrompt: string;
+  /** 面向用户展示与校验的完整提示词（与预览、复制逐字一致） */
+  previewText: string;
+  fingerprint: string;
+  stats: PromptTextStats;
+  isEdited: boolean;
+  channel: BuiltinAiChannelStatus;
+  nineStepCheck?: NineStepAuditReport;
+}
+
+/**
+ * V5-S4: 统一解析内置 AI 发送前载荷，确保预览、复制与内置发送文本逐字一致
+ */
+export async function resolveBuiltinAiSendPayload(
+  params: InterpretDirectParams
+): Promise<PreparedBuiltinSendPayload> {
+  const channel = getBuiltinAiChannelStatus();
+  const edited = params.customEditedPrompt?.trim();
+  if (edited) {
+    return {
+      systemPrompt: BUILTIN_EXACT_PROMPT_SYSTEM,
+      userPrompt: edited,
+      previewText: edited,
+      fingerprint: computePromptFingerprint(edited),
+      stats: estimatePromptStats(edited),
+      isEdited: true,
+      channel,
+    };
+  }
+
+  const built = await buildUnifiedPrompt({
+    skillId: params.skillId,
+    skillName: params.skillName || params.skillId,
+    question: params.question,
+    contextJson: params.contextJson,
+    tone: params.tone,
+    ruleMode: params.ruleMode ?? "matched",
+    includeClassics: params.includeClassics,
+    includeSkillQuotes: params.includeSkillQuotes,
+    transitDate: params.transitDate,
+    transitScope: params.transitScope,
+    stance: params.stance,
+    expression: params.expression,
+    depth: params.depth,
+    citationMode: params.citationMode,
+    selectedDirections: params.selectedDirections,
+    perSystemDirections: params.perSystemDirections,
+    selectedDomains: params.selectedDomains,
+    includeFiveYearTrend: params.includeFiveYearTrend,
+    includeCoreAdvice: params.includeCoreAdvice,
+    crossSystemMode: params.crossSystemMode,
+    attachedItems: params.attachedItems,
+    guideContext: params.guideContext,
+  });
+
+  return {
+    systemPrompt: BUILTIN_EXACT_PROMPT_SYSTEM,
+    userPrompt: built.fullStandalonePrompt,
+    previewText: built.fullStandalonePrompt,
+    fingerprint: computePromptFingerprint(built.fullStandalonePrompt),
+    stats: built.stats,
+    isEdited: false,
+    channel,
+    nineStepCheck: built.nineStepCheck,
+  };
 }
 
 export async function testLlmConnection(overrideSettings?: Partial<AppSettings>): Promise<string> {
@@ -169,65 +364,29 @@ export async function testLlmConnection(overrideSettings?: Partial<AppSettings>)
   return `${s.llmModel} 连通成功：${reply.trim().slice(0, 30)}`;
 }
 
-export async function interpretChartOrCastDirect(params: {
-  skillId: string;
-  skillName?: string;
-  question: string;
-  contextJson: Record<string, unknown>;
-  tone: ToneMode;
-  transitDate?: string;
-  transitScope?: "natal_only" | "single_day" | "next_7_days";
-  stance?: PromptStance;
-  expression?: PromptExpression;
-  depth?: PromptDepth;
-  citationMode?: ClassicCitationMode;
-  selectedDirections?: string[];
-  perSystemDirections?: Record<string, string[]>;
-  selectedDomains?: LifeDomainKey[];
-  includeFiveYearTrend?: boolean;
-  includeCoreAdvice?: boolean;
-  crossSystemMode?: CrossSystemMode;
-  attachedItems?: PromptAttachedItem[];
-  /** U08: 用户在提示词工作区编辑后的稿件，直接原样发送给内置 AI */
-  customEditedPrompt?: string;
-}): Promise<string> {
+export async function interpretChartOrCastDirect(params: InterpretDirectParams): Promise<string> {
   const s = loadSettings();
-  const edited = params.customEditedPrompt?.trim();
-  if (edited) {
-    const sys =
-      "你是资深中文命理与术数分析师。严格按照用户下方提供的固定盘面数据与指令要求作答，严禁重排、不得篡改盘面、严禁编造古文。";
-    if (s.llmProvider === "gemini") {
-      return callGeminiDirect(s.llmBaseUrl, s.llmApiKey, s.llmModel, sys, [{ text: edited }]);
-    }
-    return callOpenAiCompat(s.llmBaseUrl, s.llmApiKey, s.llmModel, sys, edited);
-  }
-
-  const built = await buildUnifiedPrompt({
-    skillId: params.skillId,
-    skillName: params.skillName || params.skillId,
-    question: params.question,
-    contextJson: params.contextJson,
-    tone: params.tone,
-    ruleMode: "matched",
-    transitDate: params.transitDate,
-    transitScope: params.transitScope,
-    stance: params.stance,
-    expression: params.expression,
-    depth: params.depth,
-    citationMode: params.citationMode,
-    selectedDirections: params.selectedDirections,
-    perSystemDirections: params.perSystemDirections,
-    selectedDomains: params.selectedDomains,
-    includeFiveYearTrend: params.includeFiveYearTrend,
-    includeCoreAdvice: params.includeCoreAdvice,
-    crossSystemMode: params.crossSystemMode,
-    attachedItems: params.attachedItems,
-  });
-
+  const payload = await resolveBuiltinAiSendPayload(params);
   if (s.llmProvider === "gemini") {
-    return callGeminiDirect(s.llmBaseUrl, s.llmApiKey, s.llmModel, built.systemPrompt, [{ text: built.userPrompt }]);
+    return callGeminiDirect(
+      s.llmBaseUrl,
+      s.llmApiKey,
+      s.llmModel,
+      payload.systemPrompt,
+      [{ text: payload.userPrompt }],
+      false,
+      params.signal
+    );
   }
-  return callOpenAiCompat(s.llmBaseUrl, s.llmApiKey, s.llmModel, built.systemPrompt, built.userPrompt);
+  return callOpenAiCompat(
+    s.llmBaseUrl,
+    s.llmApiKey,
+    s.llmModel,
+    payload.systemPrompt,
+    payload.userPrompt,
+    false,
+    params.signal
+  );
 }
 
 export interface ResolvedVisionTarget {
@@ -322,7 +481,7 @@ function getFollowupToneConstraint(tone: ToneMode): string {
   return "【追问风格约束：平衡客观】结合原盘依据兼顾优势与风险，给出务实、克制、可核实落地的现实建议。";
 }
 
-export async function sendFollowupDirect(params: {
+export interface FollowupDirectParams {
   skillId: string;
   contextJson: Record<string, unknown>;
   history: ChatMessage[];
@@ -332,8 +491,14 @@ export async function sendFollowupDirect(params: {
   readingSummary?: string;
   transitDate?: string;
   transitScope?: "natal_only" | "single_day" | "next_7_days";
-}): Promise<string> {
+  signal?: AbortSignal;
+}
+
+export async function resolveBuiltinFollowupPayload(
+  params: FollowupDirectParams
+): Promise<PreparedBuiltinSendPayload> {
   const s = loadSettings();
+  const channel = getBuiltinAiChannelStatus(s);
   const baseSysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
   const toneConstraint = getFollowupToneConstraint(params.tone);
   const anchorYear = Number((params.transitDate || "").slice(0, 4)) || new Date().getFullYear();
@@ -379,10 +544,40 @@ export async function sendFollowupDirect(params: {
     .filter(Boolean)
     .join("\n");
 
+  return {
+    systemPrompt: sysPrompt,
+    userPrompt,
+    previewText: userPrompt,
+    fingerprint: computePromptFingerprint(userPrompt),
+    stats: estimatePromptStats(userPrompt),
+    isEdited: false,
+    channel,
+  };
+}
+
+export async function sendFollowupDirect(params: FollowupDirectParams): Promise<string> {
+  const s = loadSettings();
+  const payload = await resolveBuiltinFollowupPayload(params);
   if (s.llmProvider === "gemini") {
-    return callGeminiDirect(s.llmBaseUrl, s.llmApiKey, s.llmModel, sysPrompt, [{ text: userPrompt }]);
+    return callGeminiDirect(
+      s.llmBaseUrl,
+      s.llmApiKey,
+      s.llmModel,
+      payload.systemPrompt,
+      [{ text: payload.userPrompt }],
+      false,
+      params.signal
+    );
   }
-  return callOpenAiCompat(s.llmBaseUrl, s.llmApiKey, s.llmModel, sysPrompt, userPrompt);
+  return callOpenAiCompat(
+    s.llmBaseUrl,
+    s.llmApiKey,
+    s.llmModel,
+    payload.systemPrompt,
+    payload.userPrompt,
+    false,
+    params.signal
+  );
 }
 
 export interface KanxiangApiResult {
