@@ -1,4 +1,5 @@
 import { Solar } from "lunar-javascript";
+import { resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
 export interface YanqinMansion {
@@ -76,32 +77,64 @@ function julianDayNumber(year: number, month: number, day: number): number {
   );
 }
 
-// 传统七政二十八宿值日历法：2000-01-01（周六，土曜）为「氐土貉」（index=2），每 7 日曜循环与星期严格一致（日曜=房/虚/昴/星）
+// 传统七政二十八宿值日历法（《协纪辨方书》/《御定星历考原》/通用通书，与 lunar-javascript getXiu() 严格一致）：
+// 2000-01-01（周六，土曜）为「胃土雉」（index=16），每 7 日曜循环与星期严格同步（日曜=房/虚/昴/星，土曜=氐/女/胃/柳）
 const REF_JDN_2000_01_01 = julianDayNumber(2000, 1, 1);
-const REF_MANSION_IDX = 2; // 氐土貉 (土 = Saturday)
+const REF_MANSION_IDX = 16; // 胃土雉 (土 = Saturday)
 
 export function castYanqinOffline(params: {
   question: string;
   target_date?: string; // YYYY-MM-DD
   time_str?: string; // HH:MM
+  cast_timezone?: string;
 }): EngineResult {
-  const now = new Date();
-  const [y, m, d] = params.target_date
-    ? params.target_date.split("-").map(Number)
-    : [now.getFullYear(), now.getMonth() + 1, now.getDate()];
-  const [hh, mm] = params.time_str
-    ? params.time_str.split(":").map(Number)
-    : [now.getHours(), now.getMinutes()];
+  const hasExplicitDate = Boolean(params.target_date);
+  const hasExplicitTime = Boolean(params.time_str);
+  const explicitTs =
+    hasExplicitDate && hasExplicitTime
+      ? `${params.target_date}T${params.time_str}`
+      : hasExplicitDate
+      ? `${params.target_date}T12:00`
+      : undefined;
 
-  const sy = Number.isFinite(y) ? y : now.getFullYear();
-  const sm = Number.isFinite(m) ? m : now.getMonth() + 1;
-  const sd = Number.isFinite(d) ? d : now.getDate();
-  const sh = Number.isFinite(hh) ? hh : now.getHours();
-  const smin = Number.isFinite(mm) ? mm : now.getMinutes();
+  let sy: number;
+  let sm: number;
+  let sd: number;
+  let sh: number;
+  let smin: number;
+  let sizhu: string;
+  let castTimezone: string | null = null;
+  let castUtcIso: string | undefined;
 
-  const solar = Solar.fromYmdHms(sy, sm, sd, sh, smin, 0);
-  const ec = solar.getLunar().getEightChar();
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  if (params.cast_timezone !== undefined) {
+    const cm = resolveCastMoment({ timestamp: explicitTs, castTimezone: params.cast_timezone });
+    sy = cm.year;
+    sm = cm.month;
+    sd = cm.day;
+    sh = cm.hour;
+    smin = cm.minute;
+    sizhu = cm.sizhu;
+    castTimezone = cm.castTimezone;
+    castUtcIso = cm.utcIso;
+  } else {
+    const now = new Date();
+    const [y, m, d] = params.target_date
+      ? params.target_date.split("-").map(Number)
+      : [now.getFullYear(), now.getMonth() + 1, now.getDate()];
+    const [hh, mm] = params.time_str
+      ? params.time_str.split(":").map(Number)
+      : [now.getHours(), now.getMinutes()];
+
+    sy = Number.isFinite(y) ? y : now.getFullYear();
+    sm = Number.isFinite(m) ? m : now.getMonth() + 1;
+    sd = Number.isFinite(d) ? d : now.getDate();
+    sh = Number.isFinite(hh) ? hh : now.getHours();
+    smin = Number.isFinite(mm) ? mm : now.getMinutes();
+
+    const solar = Solar.fromYmdHms(sy, sm, sd, sh, smin, 0);
+    const ec = solar.getLunar().getEightChar();
+    sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  }
 
   // 1. 日禽（值日宿）
   const jdn = julianDayNumber(sy, sm, sd);
@@ -150,8 +183,9 @@ export function castYanqinOffline(params: {
     contextJson: {
       system: "yanqin",
       system_name: "演禽（二十八宿）",
-      school: "《禽星易见》二十八宿七曜演禽法",
+      school: "《禽星易见》/《协纪辨方书》二十八宿七曜演禽法",
       cast_time: dateStr,
+      ...(castTimezone ? { cast_timezone: castTimezone, cast_utc_iso: castUtcIso } : {}),
       is_daytime: isDaytime,
       sizhu,
       day_mansion: dayMansion,

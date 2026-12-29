@@ -299,13 +299,13 @@ test("V4.1-P3-01: Huangji Jingshi epoch, independent external classical year-hex
 test("V4.1-P3-02: Independent classical/mathematical benchmarks for the other 5 new V4 modules & full 41-module prompt hygiene audit", async () => {
   const env = installOfflineTestEnv(path.join(ROOT, "public"));
   try {
-    // 1. Yanqin: Sunday is always Sun mansion (房/虚/昴/星), Monday is always Moon mansion (心/危/毕/张)
+    // 1. Yanqin: 《协纪辨方书》/通行通书 2000-01-01 Saturday = 胃土雉, Sunday = 昴日鸡 (日曜), Monday = 毕月乌 (月曜)
     const sat = castYanqinOffline({ question: "周六基准", target_date: "2000-01-01", time_str: "00:30" }).contextJson as any;
     const sun = castYanqinOffline({ question: "周日基准", target_date: "2000-01-02", time_str: "00:30" }).contextJson as any;
     const mon = castYanqinOffline({ question: "周一基准", target_date: "2000-01-03", time_str: "00:30" }).contextJson as any;
-    assert.equal(sat.day_mansion.fullName, "氐土貉");
-    assert.equal(sun.day_mansion.fullName, "房日兔");
-    assert.equal(mon.day_mansion.fullName, "心月狐");
+    assert.equal(sat.day_mansion.fullName, "胃土雉");
+    assert.equal(sun.day_mansion.fullName, "昴日鸡");
+    assert.equal(mon.day_mansion.fullName, "毕月乌");
 
     // 2. Yapai: 32 dominoes = 22 文牌 (11 pairs) + 10 武牌
     const wenCount = YAPAI_32_DECK.filter((c) => c.group === "文牌").length;

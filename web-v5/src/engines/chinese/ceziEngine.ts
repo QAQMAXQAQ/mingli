@@ -1,4 +1,4 @@
-import { Solar } from "lunar-javascript";
+import { resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
 // 常用高频测字汉字康熙笔画参考表（按笔画分组构建，零重复键；未收录字明确标缺，不编造笔画）
@@ -68,23 +68,14 @@ export function castCeziOffline(params: {
   characters: string;
   question: string;
   timestamp?: string;
+  cast_timezone?: string;
 }): EngineResult {
   const cleaned = (params.characters || "").replace(/[^\u4e00-\u9fff]/g, "").slice(0, 4);
   const chars = cleaned.length > 0 ? cleaned.split("") : ["吉"];
 
-  const now = params.timestamp ? new Date(params.timestamp) : new Date();
-  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
-  const solar = Solar.fromYmdHms(
-    safeNow.getFullYear(),
-    safeNow.getMonth() + 1,
-    safeNow.getDate(),
-    safeNow.getHours(),
-    safeNow.getMinutes(),
-    safeNow.getSeconds()
-  );
-  const ec = solar.getLunar().getEightChar();
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
-  const hourBranchNum = Math.floor(((safeNow.getHours() + 1) % 24) / 2) + 1; // 1..12
+  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const sizhu = cm.sizhu;
+  const hourBranchNum = Math.floor(((cm.hour + 1) % 24) / 2) + 1; // 1..12
 
   const charDetails = chars.map((ch) => {
     const known = KANGXI_STROKES[ch];
@@ -139,7 +130,7 @@ export function castCeziOffline(params: {
     };
   }
 
-  const timeStr = `${safeNow.getFullYear()}-${String(safeNow.getMonth() + 1).padStart(2, "0")}-${String(safeNow.getDate()).padStart(2, "0")} ${String(safeNow.getHours()).padStart(2, "0")}:${String(safeNow.getMinutes()).padStart(2, "0")}`;
+  const timeStr = cm.timeStr;
 
   const summaryZh = [
     `【传统测字 · 程省十法与梅花字占】所测汉字：「${chars.join("")}」｜占时：${timeStr}（四柱：${sizhu}）`,
@@ -176,6 +167,7 @@ export function castCeziOffline(params: {
       meihua_mapping: meihuaMapping,
       ten_methods: CEZI_TEN_METHODS,
       cast_time: timeStr,
+      ...(cm.castTimezone ? { cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
       sizhu,
       classic_gap: "仅内置常用高频字康熙笔画表，未内置八万字全量康熙字典部首拆解库",
       question: params.question,

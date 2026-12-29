@@ -735,14 +735,14 @@ test("V5-S5.2-REG-04: 41-module time-parameter contract audit (mingyu deferred) 
       longitude: -74.006,
       timezone: "UTC-5",
     });
-    // Verify 1-hour (~15° Lagna) delta between fixed EDT (-4) vs old buggy EST (-5)
+    // Verify true spherical-trigonometry 1-hour Ascendant shift at NY 40.71°N (short-ascension Sagittarius/Capricorn cusp: ~18.08°/hr vs old buggy linear 15°/hr!)
     const lagnaDelta = Math.abs(
       nyVedicNew.chart.lagna_ascendant.longitude - nyVedicWrongEst.chart.lagna_ascendant.longitude
     );
     const wrappedDelta = lagnaDelta > 180 ? 360 - lagnaDelta : lagnaDelta;
     assert.ok(
-      wrappedDelta > 14 && wrappedDelta < 16,
-      `Expected ~15° Lagna correction between UTC-4 and old buggy UTC-5, got ${wrappedDelta.toFixed(2)}°`
+      wrappedDelta > 17.5 && wrappedDelta < 18.6,
+      `Expected ~18.08° true spherical-trig Lagna correction between UTC-4 and old buggy UTC-5 at 40.71°N, got ${wrappedDelta.toFixed(2)}°`
     );
     assert.equal((nyNew.contextJson.true_solar_time_info as any).true_solar_date, "2024-03-10");
   } finally {

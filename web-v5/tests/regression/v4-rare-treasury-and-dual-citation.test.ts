@@ -97,11 +97,11 @@ test("V4-ENG-02: All 6 new Rare Shushu Treasury engines produce deterministic, v
   assert.ok(gcCtx.ce_shu >= 144 && gcCtx.ce_shu <= 216, `ce_shu out of range: ${gcCtx.ce_shu}`);
   assert.ok(String(gcCtx.classic_gap).includes("声音唱和图"), "Guice must disclose rhyme table gap");
 
-  // 5. Yanqin (28 mansions, 2000-01-01 Saturday = 氐土貉)
+  // 5. Yanqin (28 mansions, 《协纪辨方书》/通行通书 2000-01-01 Saturday = 胃土雉)
   assert.equal(TWENTY_EIGHT_MANSIONS.length, 28);
   const yqRef = castYanqinOffline({ question: "历法基准测试", target_date: "2000-01-01", time_str: "00:30" });
-  assert.equal((yqRef.contextJson as any).day_mansion.fullName, "氐土貉");
-  assert.equal((yqRef.contextJson as any).hour_mansion.fullName, "氐土貉");
+  assert.equal((yqRef.contextJson as any).day_mansion.fullName, "胃土雉");
+  assert.equal((yqRef.contextJson as any).hour_mansion.fullName, "胃土雉");
 
   // 6. Cezi (known char verified, rare char NOT fabricated)
   const czKnown = castCeziOffline({ characters: "明", question: "此事前景如何", timestamp: "2026-06-15T10:30:00" });

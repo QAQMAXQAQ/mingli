@@ -122,9 +122,9 @@ test("V4.1-KB-02: Chart-swap, question-swap, and verified-classic provenance acr
     const rYqNight = matchRareTreasuryKnowledge("yanqin", yqNight.contextJson, { question: "合作求财", topK: 6 });
     assert.ok(rYqDay.some((r) => r.id === "rt-yq-daynight-daojiang" && r.matched_reason?.includes("昼占")));
     assert.ok(rYqNight.some((r) => r.id === "rt-yq-daynight-daojiang" && r.matched_reason?.includes("夜占")));
-    assert.ok(rYqDay.some((r) => r.id === "rt-yq-day-mansion" && r.matched_reason?.includes("氐土貉")));
-    assert.ok(rYqNight.some((r) => r.id === "rt-yq-day-mansion" && r.matched_reason?.includes("房日兔")));
-    const yqClassics = await searchClassics("yanqin", ["演禽", "二十八宿", "氐土貉"], 6, { strict: true, contextJson: yqDay.contextJson });
+    assert.ok(rYqDay.some((r) => r.id === "rt-yq-day-mansion" && r.matched_reason?.includes("胃土雉")));
+    assert.ok(rYqNight.some((r) => r.id === "rt-yq-day-mansion" && r.matched_reason?.includes("昴日鸡")));
+    const yqClassics = await searchClassics("yanqin", ["演禽", "二十八宿", "胃土雉"], 6, { strict: true, contextJson: yqDay.contextJson });
     assert.equal(yqClassics.length, 0, "Unverified v4-yq-1 summary must not appear as an authentic classic");
 
     // 6. Cezi: verified single vs multi vs unverified rare char + verified verbatim v4-cz-1

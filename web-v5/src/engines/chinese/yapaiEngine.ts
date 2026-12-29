@@ -1,4 +1,4 @@
-import { Solar } from "lunar-javascript";
+import { resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
 export interface YapaiTile {
@@ -130,19 +130,10 @@ export function castYapaiOffline(params: {
   question: string;
   seed?: number;
   timestamp?: string;
+  cast_timezone?: string;
 }): EngineResult {
-  const now = params.timestamp ? new Date(params.timestamp) : new Date();
-  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
-  const solar = Solar.fromYmdHms(
-    safeNow.getFullYear(),
-    safeNow.getMonth() + 1,
-    safeNow.getDate(),
-    safeNow.getHours(),
-    safeNow.getMinutes(),
-    safeNow.getSeconds()
-  );
-  const ec = solar.getLunar().getEightChar();
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const sizhu = cm.sizhu;
 
   const shuffled = seededShuffle(YAPAI_32_DECK, params.seed);
   const upper = evaluateTriad("上副", [shuffled[0], shuffled[1], shuffled[2]]);
@@ -163,7 +154,7 @@ export function castYapaiOffline(params: {
       ? "中平（一副得助）"
       : "宜慎（三副未成，宜静观待时）";
 
-  const timeStr = `${safeNow.getFullYear()}-${String(safeNow.getMonth() + 1).padStart(2, "0")}-${String(safeNow.getDate()).padStart(2, "0")} ${String(safeNow.getHours()).padStart(2, "0")}:${String(safeNow.getMinutes()).padStart(2, "0")}`;
+  const timeStr = cm.timeStr;
 
   const formatTriad = (t: YapaiTriadResult) =>
     `${t.tier}：${t.tiles.map((x) => `${x.name}[${x.top}-${x.bottom}]`).join(" + ")} → **${t.pattern}**（${t.total_dots}点；${t.rule_basis}）`;
@@ -193,6 +184,7 @@ export function castYapaiOffline(params: {
       system_name: "牙牌神数（32牌）",
       deck_size: 32,
       cast_time: timeStr,
+      ...(cm.castTimezone ? { cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
       sizhu,
       formed_count: formedCount,
       overall_grade: overallGrade,

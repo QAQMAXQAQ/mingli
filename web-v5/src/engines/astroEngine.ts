@@ -1,6 +1,7 @@
 import type { DstPreference } from "../types";
 import { getDeviceToday } from "../utils/dateTime";
 import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
+import { computeFullGeocentricSnapshot, normalizeDeg } from "./astronomy/ephemerisEngine";
 
 const TROPICAL_SIGNS = [
   { name: "白羊座", sym: "♈", element: "火", modality: "开创", ruler: "火星", color: "#c83e37" },
@@ -68,6 +69,7 @@ export interface AstroPlanet {
   degree: number;
   house: number;
   dignity: string;
+  retrograde?: boolean;
 }
 
 export interface AstroHouse {
@@ -95,33 +97,33 @@ function mod360(x: number): number {
   return ((x % 360) + 360) % 360;
 }
 
-function toJulianDaysSinceJ2000FromUtcMs(utcMs: number): number {
-  return utcMs / 86400000 + 2440587.5 - 2451545.0;
-}
-
-function computePlanets(days: number, lon: number) {
-  const ascLon = mod360(280.46061837 + 360.98564736629 * days + lon);
-  const mcLon = mod360(ascLon - 90);
-  const defs = [
-    { id: "sun", name: "太阳", sym: "☉", lon: mod360(280.460 + 0.9856474 * days) },
-    { id: "moon", name: "月亮", sym: "☽", lon: mod360(218.316 + 13.176396 * days) },
-    { id: "mercury", name: "水星", sym: "☿", lon: mod360(252.251 + 4.092334 * days) },
-    { id: "venus", name: "金星", sym: "♀", lon: mod360(181.980 + 1.602130 * days) },
-    { id: "mars", name: "火星", sym: "♂", lon: mod360(355.433 + 0.524033 * days) },
-    { id: "jupiter", name: "木星", sym: "♃", lon: mod360(34.351 + 0.083091 * days) },
-    { id: "saturn", name: "土星", sym: "♄", lon: mod360(50.077 + 0.033460 * days) },
-    { id: "uranus", name: "天王星", sym: "♅", lon: mod360(313.232 + 0.011731 * days) },
-    { id: "neptune", name: "海王星", sym: "♆", lon: mod360(304.880 + 0.005981 * days) },
-    { id: "pluto", name: "冥王星", sym: "♇", lon: mod360(238.929 + 0.003975 * days) },
-    { id: "north_node", name: "北交点", sym: "☊", lon: mod360(125.0445 - 0.05295377 * days) },
+function computePlanets(utcMs: number, lat: number, lon: number) {
+  const snap = computeFullGeocentricSnapshot(utcMs, lat, lon);
+  const ascLon = snap.ascendantDeg;
+  const mcLon = snap.mcDeg;
+  const defs: Array<{ id: string; name: string; sym: string; lon: number; retrograde?: boolean }> = [
+    { id: "sun", name: "太阳", sym: "☉", lon: snap.sun.longitudeDeg, retrograde: false },
+    { id: "moon", name: "月亮", sym: "☽", lon: snap.moon.longitudeDeg, retrograde: false },
+    { id: "mercury", name: "水星", sym: "☿", lon: snap.mercury.longitudeDeg, retrograde: snap.mercury.retrograde },
+    { id: "venus", name: "金星", sym: "♀", lon: snap.venus.longitudeDeg, retrograde: snap.venus.retrograde },
+    { id: "mars", name: "火星", sym: "♂", lon: snap.mars.longitudeDeg, retrograde: snap.mars.retrograde },
+    { id: "jupiter", name: "木星", sym: "♃", lon: snap.jupiter.longitudeDeg, retrograde: snap.jupiter.retrograde },
+    { id: "saturn", name: "土星", sym: "♄", lon: snap.saturn.longitudeDeg, retrograde: snap.saturn.retrograde },
+    { id: "uranus", name: "天王星", sym: "♅", lon: snap.uranus.longitudeDeg, retrograde: snap.uranus.retrograde },
+    { id: "neptune", name: "海王星", sym: "♆", lon: snap.neptune.longitudeDeg, retrograde: snap.neptune.retrograde },
+    { id: "pluto", name: "冥王星", sym: "♇", lon: snap.pluto.longitudeDeg, retrograde: snap.pluto.retrograde },
+    { id: "north_node", name: "北交点", sym: "☊", lon: snap.meanNode, retrograde: true },
     { id: "asc", name: "上升点", sym: "AC", lon: ascLon },
     { id: "mc", name: "中天", sym: "MC", lon: mcLon },
   ];
 
+  // Whole-sign house system (古典整宫制): 1st house = Ascendant's entire zodiac sign
+  const ascSignIdx = Math.floor(ascLon / 30) % 12;
+
   const planets: AstroPlanet[] = defs.map((p) => {
     const sIdx = Math.floor(p.lon / 30) % 12;
     const sign = TROPICAL_SIGNS[sIdx];
-    const house = p.id === "asc" ? 1 : p.id === "mc" ? 10 : (Math.floor(mod360(p.lon - ascLon) / 30) % 12) + 1;
+    const house = p.id === "asc" ? 1 : ((sIdx - ascSignIdx + 12) % 12) + 1;
     return {
       id: p.id,
       name: p.name,
@@ -134,15 +136,16 @@ function computePlanets(days: number, lon: number) {
       degree: Number((p.lon % 30).toFixed(1)),
       house,
       dignity: getDignity(p.name, sign.name),
+      ...(p.retrograde !== undefined ? { retrograde: p.retrograde } : {}),
     };
   });
 
   const houses: AstroHouse[] = Array.from({ length: 12 }, (_, idx) => {
-    const cuspLon = mod360(ascLon + idx * 30);
-    const sign = TROPICAL_SIGNS[Math.floor(cuspLon / 30) % 12];
+    const signIdx = (ascSignIdx + idx) % 12;
+    const sign = TROPICAL_SIGNS[signIdx];
     const inHouse = planets
       .filter((pl) => pl.house === idx + 1 && pl.id !== "asc" && pl.id !== "mc")
-      .map((pl) => `${pl.sym}${pl.name}`);
+      .map((pl) => `${pl.sym}${pl.name}${pl.retrograde ? "(逆)" : ""}`);
     return {
       house: idx + 1,
       sign: sign.name,
@@ -153,7 +156,7 @@ function computePlanets(days: number, lon: number) {
     };
   });
 
-  return { ascLon, planets, houses };
+  return { ascLon, mcLon, polarClamped: snap.polarClamped, planets, houses };
 }
 
 function calcAspects(listA: AstroPlanet[], listB: AstroPlanet[], sameList: boolean): AstroAspect[] {
@@ -195,20 +198,25 @@ function calcAspects(listA: AstroPlanet[], listB: AstroPlanet[], sameList: boole
 export function calculateWesternAstroOffline(input: {
   solar_date: string;
   time_str: string;
+  latitude?: number;
   longitude: number;
   timezone?: string;
   dst_preference?: DstPreference;
   transit_date?: string;
 }) {
   const effectiveTz = input.timezone !== undefined ? input.timezone : "Asia/Shanghai";
+  const latitude = input.latitude ?? 39.9042;
   const natalResolved = requireResolvedLocalDateTimeToUtc({
     solarDate: input.solar_date,
     timeStr: input.time_str || "12:00",
     timeZone: effectiveTz,
     disambiguation: input.dst_preference ?? "reject",
   });
-  const natalDays = toJulianDaysSinceJ2000FromUtcMs(natalResolved.utcMs);
-  const { ascLon, planets: natalPlanets, houses: natalHouses } = computePlanets(natalDays, input.longitude);
+  const { ascLon, mcLon, polarClamped, planets: natalPlanets, houses: natalHouses } = computePlanets(
+    natalResolved.utcMs,
+    latitude,
+    input.longitude
+  );
   const natalAspects = calcAspects(natalPlanets.slice(0, 10), natalPlanets.slice(0, 10), true);
 
   const today = input.transit_date || getDeviceToday();
@@ -218,9 +226,14 @@ export function calculateWesternAstroOffline(input: {
     timeZone: effectiveTz,
     disambiguation: "earlier",
   });
-  const transitDays = toJulianDaysSinceJ2000FromUtcMs(transitResolved.utcMs);
-  const { planets: transitPlanets } = computePlanets(transitDays, input.longitude);
-  const transitAspects = calcAspects(transitPlanets.slice(0, 7), natalPlanets.slice(0, 10), false);
+  const { planets: transitPlanets } = computePlanets(transitResolved.utcMs, latitude, input.longitude);
+  // Map transit planets into natal whole-sign houses for accurate house transits
+  const natalAscSignIdx = Math.floor(normalizeDeg(ascLon) / 30) % 12;
+  const transitPlanetsInNatalHouses = transitPlanets.map((tp) => {
+    const sIdx = Math.floor(normalizeDeg(tp.longitude) / 30) % 12;
+    return { ...tp, house: ((sIdx - natalAscSignIdx + 12) % 12) + 1 };
+  });
+  const transitAspects = calcAspects(transitPlanetsInNatalHouses.slice(0, 7), natalPlanets.slice(0, 10), false);
 
   const core10 = natalPlanets.slice(0, 10);
   const elementCounts = ["火", "土", "风", "水"].map((el) => ({
@@ -236,17 +249,28 @@ export function calculateWesternAstroOffline(input: {
   const moon = natalPlanets[1];
   const asc = natalPlanets.find((p) => p.id === "asc")!;
   const mc = natalPlanets.find((p) => p.id === "mc")!;
-  const tMoon = transitPlanets[1];
+  const tMoon = transitPlanetsInNatalHouses[1];
 
   const data = {
     school: "western-astro",
-    birth: { solar_date: input.solar_date, time_str: input.time_str, longitude: input.longitude },
+    ephemeris_engine: "meeus_vsop87_jpl2a_offline",
+    house_system: "Whole Sign（整宫制）",
+    birth: {
+      solar_date: input.solar_date,
+      time_str: input.time_str,
+      latitude,
+      longitude: input.longitude,
+      timezone: effectiveTz,
+      utc_iso: natalResolved.utcIso,
+    },
     transit_date: today,
     asc_longitude: Number(ascLon.toFixed(2)),
+    mc_longitude: Number(mcLon.toFixed(2)),
+    ...(polarClamped ? { polar_warning: "高纬极区（|纬度|>66.5°）上升点按 ±66.5° 边界保护估算" } : {}),
     natal_planets: natalPlanets,
     natal_houses: natalHouses,
     natal_aspects: natalAspects,
-    transit_planets: transitPlanets,
+    transit_planets: transitPlanetsInNatalHouses,
     transit_aspects: transitAspects,
     elements: elementCounts,
     modalities: modalityCounts,

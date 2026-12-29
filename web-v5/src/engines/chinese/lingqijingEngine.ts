@@ -1,5 +1,4 @@
-import { Solar } from "lunar-javascript";
-import { createSeededRng, resolveEngineNow } from "../../utils/seededRandom";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
 interface LingqiHex {
@@ -94,20 +93,12 @@ let lastLingqiSig = "";
 export function castLingqijingOffline(params: {
   question: string;
   timestamp?: string;
+  cast_timezone?: string;
   seed?: number;
 }): EngineResult {
   const rng = typeof params.seed === "number" ? createSeededRng(params.seed) : null;
-  const now = resolveEngineNow(params.timestamp);
-  const solar = Solar.fromYmdHms(
-    now.getFullYear(),
-    now.getMonth() + 1,
-    now.getDate(),
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds()
-  );
-  const ec = solar.getLunar().getEightChar();
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const sizhu = cm.sizhu;
 
   let top: { count: number; faces: boolean[] };
   let mid: { count: number; faces: boolean[] };
@@ -132,12 +123,13 @@ export function castLingqijingOffline(params: {
 
   const hex = resolveLingqiHex(top.count, mid.count, bot.count);
   const hexIndex = top.count * 25 + mid.count * 5 + bot.count + 1; // 1..125
-  const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const timeStr = cm.timeStr;
 
   const contextJson: Record<string, unknown> = {
     system: "灵棋经",
     question: params.question,
     time: timeStr,
+    ...(cm.castTimezone ? { cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
     sizhu,
     hex_index: hexIndex,
     code: `${top.count}上 ${mid.count}中 ${bot.count}下`,

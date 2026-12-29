@@ -178,6 +178,7 @@ export async function executeCrossSystemOffline(
       const r = calculateQizhengOffline({
         solar_date: profileA.solar_date,
         time_str: profileA.time_str,
+        latitude: profileA.latitude,
         longitude: profileA.longitude,
         timezone: profileA.timezone,
         dst_preference: profileA.dst_preference,
@@ -187,6 +188,7 @@ export async function executeCrossSystemOffline(
       const r = calculateWesternAstroOffline({
         solar_date: profileA.solar_date,
         time_str: profileA.time_str,
+        latitude: profileA.latitude,
         longitude: profileA.longitude,
         timezone: profileA.timezone,
         dst_preference: profileA.dst_preference,

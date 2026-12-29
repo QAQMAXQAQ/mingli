@@ -92,7 +92,10 @@ function evaluateXiuyaoRelation(idxA: number, idxB: number): RelationMeta {
     };
   }
 
-  const distLabel = diff <= 4 || diff >= 23 ? "近距离" : diff <= 13 && diff >= 10 || diff >= 14 && diff <= 17 ? "中距离" : "远距离";
+  // 按 27 宿环形最短步距定远近（《宿曜经》三九秘法标准对称规则）：
+  // dShort = 1..4 → 近距离；dShort = 5..8 → 中距离；dShort = 10..13 → 远距离（0=命之星，9=业胎）
+  const dShort = Math.min(diff, 27 - diff);
+  const distLabel = dShort <= 4 ? "近距离" : dShort <= 8 ? "中距离" : "远距离";
 
   // 按 9 宿一轮映射：1/10/19=荣，2/11/20=衰，3/12/21=安，4/13/22=危，5/14/23=成，6/15/24=坏，7/16/25=友，8/17/26=亲
   const mod9 = diff % 9;

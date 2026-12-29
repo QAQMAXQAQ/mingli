@@ -1,5 +1,4 @@
-import { Solar } from "lunar-javascript";
-import { createSeededRng } from "../../utils/seededRandom";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 import type { EngineResult } from "./jinkoujueEngine";
 
 export interface TrigramMeta {
@@ -92,21 +91,12 @@ export function castXiaochengtuOffline(params: {
   cast_mode?: "random" | "time" | "manual";
   manual_input?: string;
   timestamp?: string;
+  cast_timezone?: string;
   seed?: number;
 }): EngineResult {
   const rng = typeof params.seed === "number" ? createSeededRng(params.seed) : null;
-  const now = params.timestamp ? new Date(params.timestamp) : new Date();
-  const safeNow = Number.isNaN(now.getTime()) ? new Date() : now;
-  const solar = Solar.fromYmdHms(
-    safeNow.getFullYear(),
-    safeNow.getMonth() + 1,
-    safeNow.getDate(),
-    safeNow.getHours(),
-    safeNow.getMinutes(),
-    safeNow.getSeconds()
-  );
-  const ec = solar.getLunar().getEightChar();
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${ec.getDay()} ${ec.getTime()}`;
+  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const sizhu = cm.sizhu;
 
   const mode = params.cast_mode || "random";
   let rawLines: Array<6 | 7 | 8 | 9> = [];
@@ -129,11 +119,11 @@ export function castXiaochengtuOffline(params: {
       });
     }
   } else if (mode === "time") {
-    const lunar = solar.getLunar();
+    const lunar = cm.lunarLocal;
     const yNum = Math.abs(lunar.getYear()) % 12 || 12;
     const mNum = Math.abs(lunar.getMonth());
     const dNum = Math.abs(lunar.getDay());
-    const hNum = Math.floor((safeNow.getHours() + 1) / 2) % 12 + 1;
+    const hNum = Math.floor((cm.hour + 1) / 2) % 12 + 1;
     const upperIdx = ((yNum + mNum + dNum - 1) % 8 + 8) % 8;
     const lowerIdx = ((yNum + mNum + dNum + hNum - 1) % 8 + 8) % 8;
     const movingIdx = ((yNum + mNum + dNum + hNum - 1) % 6 + 6) % 6;
@@ -221,7 +211,7 @@ export function castXiaochengtuOffline(params: {
   const benName = `${benUpper.name}上${benLower.name}下`;
   const bianName = `${bianUpper.name}上${bianLower.name}下`;
   const huName = `${huUpper.name}上${huLower.name}下`;
-  const timeStr = `${safeNow.getFullYear()}-${String(safeNow.getMonth() + 1).padStart(2, "0")}-${String(safeNow.getDate()).padStart(2, "0")} ${String(safeNow.getHours()).padStart(2, "0")}:${String(safeNow.getMinutes()).padStart(2, "0")}`;
+  const timeStr = cm.timeStr;
 
   const summaryZh = [
     `【周易小成图九宫】起盘时间：${timeStr}（四柱：${sizhu}）`,
@@ -256,6 +246,7 @@ export function castXiaochengtuOffline(params: {
       system_name: "周易小成图",
       school: "霍斐然《周易小成图》洛书九宫派",
       cast_time: timeStr,
+      ...(cm.castTimezone ? { cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
       sizhu,
       cast_mode: mode,
       raw_lines: rawLines,

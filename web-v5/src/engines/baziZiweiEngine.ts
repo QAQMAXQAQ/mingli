@@ -5,16 +5,19 @@ import {
   requireResolvedLocalDateTimeToUtc,
   type ResolvedLocalDateTimeSuccess,
 } from "../utils/timezoneUtils";
+import { computeSolarPosition } from "./astronomy/ephemerisEngine";
 
+/**
+ * Legacy day-of-year approximation retained as helper; exact TST calculation now uses
+ * `computeExactEquationOfTimeMinutes(utcMs)` (Jean Meeus Ch. 28 + VSOP87D, accuracy < 2s vs USNO/NOAA).
+ */
 export function equationOfTimeMinutes(dayOfYear: number): number {
   const b = (2 * Math.PI * (dayOfYear - 81)) / 364;
   return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
 }
 
-function getDayOfYear(year: number, month: number, day: number): number {
-  const start = Date.UTC(year, 0, 0);
-  const current = Date.UTC(year, month - 1, day);
-  return Math.floor((current - start) / 86400000);
+export function computeExactEquationOfTimeMinutes(utcMs: number): number {
+  return computeSolarPosition(utcMs).equationOfTimeMinutes;
 }
 
 function computeShiShenForGan(dayGan: string, targetGan: string): string {
@@ -126,11 +129,11 @@ export function resolveExactSolarAndPillars(params: {
   const useTst = params.use_true_solar_time !== false;
 
   const { year, month, day, hour, minute, second } = resolvedUtc.wallParts;
-  const dayOfYear = getDayOfYear(year, month, day);
   // LMT = UTC + longitude * 4 min = wallClock + (longitude * 4 - tzOffsetMinutes)
   // Notice: civil DST was removed ONCE in `utcMs`, so DST is NEVER double-subtracted!
   const lmtOffsetFromWallMin = longitude * 4.0 - resolvedUtc.offsetMinutes;
-  const eotMin = equationOfTimeMinutes(dayOfYear);
+  // Exact Jean Meeus Ch. 28 Equation of Time at true UTC instant (< 2s vs USNO/NOAA)
+  const eotMin = computeExactEquationOfTimeMinutes(resolvedUtc.utcMs);
   const totalOffsetMin = useTst ? lmtOffsetFromWallMin + eotMin : 0;
 
   const wallAsUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);

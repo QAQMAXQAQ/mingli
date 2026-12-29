@@ -192,6 +192,7 @@ export const ChartFormScreen: React.FC<Props> = ({
         const res = calculateQizhengOffline({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
+          latitude: birth.latitude,
           longitude: birth.longitude,
           timezone: birth.timezone,
           dst_preference: birth.dst_preference,
@@ -202,6 +203,7 @@ export const ChartFormScreen: React.FC<Props> = ({
         const res = calculateWesternAstroOffline({
           solar_date: birth.solar_date,
           time_str: birth.time_str,
+          latitude: birth.latitude,
           longitude: birth.longitude,
           timezone: birth.timezone,
           dst_preference: birth.dst_preference,

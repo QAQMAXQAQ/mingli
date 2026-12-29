@@ -623,7 +623,7 @@ export const MODULE_V5_METADATA: Record<string, ModuleV5Metadata> = {
     supportedTimeRange: "公历日期时刻值日宿推演（单事竞争/博弈/出行为主）",
     knowledgeSource: "8 条字段触发项目整理规则（0 条古籍原典，已移除未逐句核验旧条目）",
     evidenceTier: "independent_external_benchmark",
-    evidenceNote: "独立核对二十八宿七曜值日宿历法周期（2000-01-01 氐土貉 / 01-02 房日兔 / 01-03 心月狐）",
+    evidenceNote: "独立核对《协纪辨方书》/通行通书二十八宿七曜值日宿历法周期（2000-01-01 胃土雉 / 01-02 昴日鸡 / 01-03 毕月乌，与 lunar-javascript getXiu() 严格一致）",
     scopeAndLimits: "暂无可逐句校对的《禽星易见》公版电子底本，古籍层返回 0 条，由项目整理规则承接。",
     knownGaps: "各派演禽在活曜与翻禽步法上略有分歧，当前固定采用通行值日宿+时禽+翻禽倒将算法。",
   },

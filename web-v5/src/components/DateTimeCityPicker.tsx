@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, Clock, MapPin, Search, Sun } from "lucide-react";
 import { CHINA_CITIES, type CityItem } from "../data/cities";
-import { equationOfTimeMinutes } from "../engines/baziZiweiEngine";
+import { computeExactEquationOfTimeMinutes } from "../engines/baziZiweiEngine";
 import type { DstPreference } from "../types";
 import {
   COMMON_TIMEZONES,
@@ -134,21 +134,18 @@ export const DateTimeCityPicker: React.FC<Props> = ({ value, onChange }) => {
 
   const lonDisplay = `${Math.abs(value.longitude).toFixed(2)}°${value.longitude >= 0 ? "E" : "W"}`;
 
-  // Real True Solar Time offset relative to civil clock = (longitude * 4 - tzOffsetMinutes) + EoT
+  // Real True Solar Time offset relative to civil clock = (longitude * 4 - tzOffsetMinutes) + exact Meeus EoT
   const tstPreview = useMemo(() => {
     if (!resolvedUtc.ok) return null;
-    const start = Date.UTC(y, 0, 0);
-    const curr = Date.UTC(y, m - 1, d);
-    const doy = Math.floor((curr - start) / 86400000);
     const lmtOffset = value.longitude * 4.0 - resolvedUtc.offsetMinutes;
-    const eot = equationOfTimeMinutes(doy);
+    const eot = computeExactEquationOfTimeMinutes(resolvedUtc.utcMs);
     const total = lmtOffset + eot;
     return {
       lmtOffset: lmtOffset.toFixed(1),
       eot: eot.toFixed(1),
       total: total.toFixed(1),
     };
-  }, [resolvedUtc, value.longitude, y, m, d]);
+  }, [resolvedUtc, value.longitude]);
 
   return (
     <div className="space-y-3">

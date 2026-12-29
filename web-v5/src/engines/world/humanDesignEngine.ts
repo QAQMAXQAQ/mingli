@@ -1,5 +1,6 @@
 import type { BirthProfile } from "../../types";
 import { requireResolvedLocalDateTimeToUtc } from "../../utils/timezoneUtils";
+import { findSolarArcBackwardUtcMs } from "../astronomy/ephemerisEngine";
 import type { EngineResult } from "../chinese/jinkoujueEngine";
 
 // 人类图 64 闸门黄道轮序（从水瓶座 2° = 302° 开始，每闸门 5.625°）
@@ -54,15 +55,6 @@ const HD_TYPES = [
 
 const NINE_CENTERS = ["头顶中心", "逻辑中心", "喉咙中心", "G中心（自我方向）", "意志力中心", "荐骨中心", "情绪中心", "直觉中心", "根部中心"];
 
-function approxSunLongitude(dateUtcMs: number): number {
-  const jd = dateUtcMs / 86400000 + 2440587.5;
-  const n = jd - 2451545.0;
-  const L = (280.460 + 0.9856474 * n) % 360;
-  const g = ((357.528 + 0.9856003 * n) % 360) * (Math.PI / 180);
-  const lambda = L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g);
-  return ((lambda % 360) + 360) % 360;
-}
-
 function longitudeToGateLine(lon: number): { gate: number; line: number; theme: string } {
   const offset = (((lon - 302.0) % 360) + 360) % 360;
   const gateIdx = Math.floor(offset / 5.625) % 64;
@@ -85,12 +77,14 @@ export function calculateHumanDesignOffline(params: {
   });
   const { day: d, hour: hh } = resolved.wallParts;
   const birthUtc = resolved.utcMs;
-  const designUtc = birthUtc - 88.7 * 86400000; // 约 88° 太阳弧前为设计日期
 
-  const pSunLon = approxSunLongitude(birthUtc);
+  // Exact astronomical 88-degree Solar Arc backward solver (fixes up to ~3.6° error of fixed 88.7 days)
+  const arcSolved = findSolarArcBackwardUtcMs(birthUtc, 88.0);
+  const pSunLon = arcSolved.birthSunLonDeg;
   const pEarthLon = (pSunLon + 180) % 360;
-  const dSunLon = approxSunLongitude(designUtc);
+  const dSunLon = arcSolved.designSunLonDeg;
   const dEarthLon = (dSunLon + 180) % 360;
+  const solarArcDays = Number(((birthUtc - arcSolved.designUtcMs) / 86400000).toFixed(4));
 
   const pSun = longitudeToGateLine(pSunLon);
   const pEarth = longitudeToGateLine(pEarthLon);
@@ -123,6 +117,10 @@ export function calculateHumanDesignOffline(params: {
     question: params.question,
     profile_name: params.profile.name,
     solar_date: `${params.profile.solar_date} ${params.profile.time_str}`,
+    birth_utc_iso: resolved.utcIso,
+    design_utc_iso: new Date(arcSolved.designUtcMs).toISOString(),
+    design_solar_arc_days: solarArcDays,
+    calculation_scope: "意识/设计太阳与地球闸门爻线按精确88°太阳弧天文反求；能量类型与九中心为离线简化推演（未含13星体36通道全矩阵）",
     energy_type: hdType.type,
     strategy: hdType.strategy,
     signature: hdType.signature,

@@ -1,5 +1,6 @@
 import type { DstPreference } from "../types";
 import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
+import { computeFullGeocentricSnapshot, utcMsToJdUt } from "./astronomy/ephemerisEngine";
 
 const MANSIONS_28 = [
   "角木蛟", "亢金龙", "氐土貉", "房日兔", "心月狐", "尾火虎", "箕水豹",
@@ -18,34 +19,39 @@ function mod360(x: number): number {
 export function calculateQizhengOffline(input: {
   solar_date: string;
   time_str: string;
+  latitude?: number;
   longitude: number;
   timezone?: string;
   dst_preference?: DstPreference;
 }) {
   const effectiveTz = input.timezone !== undefined ? input.timezone : "Asia/Shanghai";
+  const latitude = input.latitude ?? 39.9042;
   const resolved = requireResolvedLocalDateTimeToUtc({
     solarDate: input.solar_date,
     timeStr: input.time_str || "12:00",
     timeZone: effectiveTz,
     disambiguation: input.dst_preference ?? "reject",
   });
-  const days = resolved.utcMs / 86400000 + 2440587.5 - 2451545.0;
+  const snap = computeFullGeocentricSnapshot(resolved.utcMs, latitude, input.longitude);
+  const days = utcMsToJdUt(resolved.utcMs) - 2451545.0;
 
-  const mingLon = mod360(280.46061837 + 360.98564736629 * days + input.longitude);
+  // Exact astronomical Ascendant for 立命宫位 (现代天文上升安命口径，含真实纬度与黄赤交角)
+  const mingLon = snap.ascendantDeg;
   const mingBranchIdx = Math.floor(mingLon / 30) % 12;
 
   const bodies = [
-    { name: "太阳", short: "日", lon: mod360(280.46 + 0.9856474 * days), color: "#c83e37" },
-    { name: "太阴", short: "月", lon: mod360(218.316 + 13.176396 * days), color: "#2665a8" },
-    { name: "岁星(木)", short: "木", lon: mod360(34.351 + 0.083091 * days), color: "#2e7d47" },
-    { name: "荧惑(火)", short: "火", lon: mod360(355.433 + 0.524033 * days), color: "#c83e37" },
-    { name: "镇星(土)", short: "土", lon: mod360(50.077 + 0.03346 * days), color: "#a67532" },
-    { name: "太白(金)", short: "金", lon: mod360(181.98 + 1.60213 * days), color: "#c9921a" },
-    { name: "辰星(水)", short: "水", lon: mod360(252.251 + 4.092334 * days), color: "#2665a8" },
-    { name: "罗睺", short: "罗", lon: mod360(125.045 - 0.052954 * days), color: "#7a3e9d" },
-    { name: "计都", short: "计", lon: mod360(305.045 - 0.052954 * days), color: "#7a3e9d" },
-    { name: "紫气", short: "炁", lon: mod360(10 + (days / 365.25) * (360 / 28)), color: "#2e7d47" },
-    { name: "月孛", short: "孛", lon: mod360(83.353 + 0.111404 * days), color: "#6e685f" },
+    { name: "太阳", short: "日", lon: snap.sun.longitudeDeg, color: "#c83e37", retrograde: false },
+    { name: "太阴", short: "月", lon: snap.moon.longitudeDeg, color: "#2665a8", retrograde: false },
+    { name: "岁星(木)", short: "木", lon: snap.jupiter.longitudeDeg, color: "#2e7d47", retrograde: snap.jupiter.retrograde },
+    { name: "荧惑(火)", short: "火", lon: snap.mars.longitudeDeg, color: "#c83e37", retrograde: snap.mars.retrograde },
+    { name: "镇星(土)", short: "土", lon: snap.saturn.longitudeDeg, color: "#a67532", retrograde: snap.saturn.retrograde },
+    { name: "太白(金)", short: "金", lon: snap.venus.longitudeDeg, color: "#c9921a", retrograde: snap.venus.retrograde },
+    { name: "辰星(水)", short: "水", lon: snap.mercury.longitudeDeg, color: "#2665a8", retrograde: snap.mercury.retrograde },
+    { name: "罗睺", short: "罗", lon: snap.meanNode, color: "#7a3e9d", retrograde: true },
+    { name: "计都", short: "计", lon: mod360(snap.meanNode + 180), color: "#7a3e9d", retrograde: true },
+    // 紫气（虚星，依果老星宗 28 年周天传统历元推算）；月孛（月球远地点，Meeus Ch.47 精确平远地点）
+    { name: "紫气", short: "炁", lon: mod360(10 + (days / 365.25) * (360 / 28)), color: "#2e7d47", retrograde: false },
+    { name: "月孛", short: "孛", lon: snap.meanApogee, color: "#6e685f", retrograde: false },
   ].map((b) => {
     const mIdx = Math.floor(b.lon / (360 / 28)) % 28;
     const branchIdx = Math.floor(b.lon / 30) % 12;
@@ -61,7 +67,9 @@ export function calculateQizhengOffline(input: {
 
   const data = {
     school: "qizheng-siyu",
-    birth: input,
+    ephemeris_engine: "meeus_vsop87_jpl2a_offline",
+    ascendant_rule: "天文实测上升安命（回归黄道等分十二宫与二十八宿均分参考；紫气按传统28年周天推演，月孛按Meeus月球远地点）",
+    birth: { ...input, latitude, timezone: effectiveTz, utc_iso: resolved.utcIso },
     ming_branch: BRANCHES[mingBranchIdx],
     ming_mansion: MANSIONS_28[Math.floor(mingLon / (360 / 28)) % 28],
     eleven_bodies: bodies,

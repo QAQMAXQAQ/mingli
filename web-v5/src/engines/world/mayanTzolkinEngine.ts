@@ -50,21 +50,35 @@ function getTone(n: number) {
   return GALACTIC_TONES[idx];
 }
 
-// 计算与基准日（2012-12-21 = Kin 207 蓝水晶手）的公历天数差
-function computeKin(solarDate: string): number {
+// Dreamspell（荷西·阿圭列斯 13 月亮历 / lawoftime.org 标准）：
+// 每年恒定计 365 日，不计公历闰日 2 月 29 日（0.0.Hunab Ku），确保历法基准完全对齐：
+// 1987-07-26 = Kin 34，2012-12-21 = Kin 207，2013-07-26 = Kin 164，2024-07-26 = Kin 19。
+const NON_LEAP_MONTH_STARTS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+
+function dreamspellSerialDay(y: number, m: number, d: number): number {
+  const safeM = Math.max(1, Math.min(12, m));
+  const effDay = safeM === 2 && d === 29 ? 28 : d;
+  return y * 365 + NON_LEAP_MONTH_STARTS[safeM - 1] + effDay;
+}
+
+const DREAMSPELL_ANCHOR_SERIAL = dreamspellSerialDay(2012, 12, 21); // Kin 207 蓝水晶手
+
+function computeKin(solarDate: string): { kin: number; isLeapDay: boolean } {
   const [y, m, d] = solarDate.split("-").map(Number);
-  const targetUtc = Date.UTC(y || 1995, (m || 6) - 1, d || 15);
-  const anchorUtc = Date.UTC(2012, 11, 21); // 2012-12-21 = Kin 207
-  const diffDays = Math.round((targetUtc - anchorUtc) / 86400000);
-  const kin = (((207 - 1 + diffDays) % 260) + 260) % 260 + 1;
-  return kin;
+  const sy = y || 1995;
+  const sm = m || 6;
+  const sd = d || 15;
+  const isLeapDay = sm === 2 && sd === 29;
+  const diffDays = dreamspellSerialDay(sy, sm, sd) - DREAMSPELL_ANCHOR_SERIAL;
+  const kin = ((((207 - 1 + diffDays) % 260) + 260) % 260) + 1;
+  return { kin, isLeapDay };
 }
 
 export function calculateMayanTzolkinOffline(params: {
   profile: BirthProfile;
   question: string;
 }): EngineResult {
-  const kin = computeKin(params.profile.solar_date);
+  const { kin, isLeapDay } = computeKin(params.profile.solar_date);
   const toneNum = ((kin - 1) % 13) + 1;
   const sealNum = ((kin - 1) % 20) + 1;
 
@@ -96,6 +110,8 @@ export function calculateMayanTzolkinOffline(params: {
 
   const contextJson: Record<string, unknown> = {
     system: "玛雅 13 月亮历（Tzolk'in 260 Kin）",
+    school: "Dreamspell 13 Moon Calendar（荷西·阿圭列斯体系，闰日 2/29 记为 0.0.Hunab Ku 不计入 260 日循环；不同于传统玛雅长纪年 GMT 584283）",
+    is_leap_day: isLeapDay,
     question: params.question,
     profile_name: params.profile.name,
     solar_date: params.profile.solar_date,

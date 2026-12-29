@@ -1,5 +1,6 @@
 import type { DstPreference } from "../types";
 import { requireResolvedLocalDateTimeToUtc } from "../utils/timezoneUtils";
+import { computeFullGeocentricSnapshot } from "./astronomy/ephemerisEngine";
 
 const SIGNS = [
   "Aries (白羊)", "Taurus (金牛)", "Gemini (双子)", "Cancer (巨蟹)",
@@ -66,25 +67,26 @@ export function calculateVedicChartOffline(input: VedicBirthInput) {
     disambiguation: input.dst_preference ?? "reject",
   });
   const { year: y, month: m, day: d } = resolved.wallParts;
-  const jd = resolved.utcMs / 86400000 + 2440587.5;
-  const days = jd - 2451545.0;
+  const snap = computeFullGeocentricSnapshot(resolved.utcMs, input.latitude, input.longitude);
 
-  // Lahiri Ayanamsa
-  const ayanamsa = 23.853 + (days / 365.25) * (50.29 / 3600);
+  // Lahiri Chitrapaksha Ayanamsa (IAE / Swiss Ephemeris SE_SIDM_LAHIRI model)
+  const ayanamsa = snap.lahiriAyanamsaDeg;
 
-  // Mean sidereal planetary positions
-  const sun = formatSidereal(280.460 + 0.9856474 * days - ayanamsa);
-  const moon = formatSidereal(218.316 + 13.176396 * days - ayanamsa);
-  const mars = formatSidereal(355.433 + 0.524033 * days - ayanamsa);
-  const mercury = formatSidereal(252.251 + 4.092334 * days - ayanamsa);
-  const jupiter = formatSidereal(34.351 + 0.083091 * days - ayanamsa);
-  const venus = formatSidereal(181.980 + 1.602130 * days - ayanamsa);
-  const saturn = formatSidereal(50.077 + 0.033460 * days - ayanamsa);
-  const rahu = formatSidereal(125.045 - 0.052954 * days - ayanamsa);
-  const ketu = formatSidereal(rahu.longitude + 180);
-  const lagna = formatSidereal(280.46061837 + 360.98564736629 * days + input.longitude - ayanamsa);
+  // High-precision geocentric sidereal planetary positions (Meeus VSOP87D + ELP-2000/82 + Astronomy Engine)
+  const sun = formatSidereal(snap.sun.longitudeDeg - ayanamsa);
+  const moon = formatSidereal(snap.moon.longitudeDeg - ayanamsa);
+  const mars = { ...formatSidereal(snap.mars.longitudeDeg - ayanamsa), retrograde: snap.mars.retrograde };
+  const mercury = { ...formatSidereal(snap.mercury.longitudeDeg - ayanamsa), retrograde: snap.mercury.retrograde };
+  const jupiter = { ...formatSidereal(snap.jupiter.longitudeDeg - ayanamsa), retrograde: snap.jupiter.retrograde };
+  const venus = { ...formatSidereal(snap.venus.longitudeDeg - ayanamsa), retrograde: snap.venus.retrograde };
+  const saturn = { ...formatSidereal(snap.saturn.longitudeDeg - ayanamsa), retrograde: snap.saturn.retrograde };
+  // Standard Parashara Vedic convention: Mean Lunar Node (Rahu) & South Node (Ketu)
+  const rahu = { ...formatSidereal(snap.meanNode - ayanamsa), retrograde: true };
+  const ketu = { ...formatSidereal(rahu.longitude + 180), retrograde: true };
+  // Exact spherical-trigonometry sidereal Ascendant (Lagna) using real latitude & obliquity
+  const lagna = formatSidereal(snap.ascendantDeg - ayanamsa);
 
-  // Vimshottari Mahadasha sequence from Moon Nakshatra
+  // Vimshottari Mahadasha sequence from exact Moon Nakshatra
   const nakSpan = 360 / 27;
   const moonNakIdx = Math.floor(moon.longitude / nakSpan) % 27;
   const fractionLeft = 1 - (moon.longitude % nakSpan) / nakSpan;
@@ -103,8 +105,10 @@ export function calculateVedicChartOffline(input: VedicBirthInput) {
   }
 
   const chart = {
-    engine: "local_lahiri_sidereal",
-    birth: input,
+    engine: "local_lahiri_sidereal_meeus_jpl",
+    ayanamsa_model: "Lahiri Chitrapaksha (IAE / SE_SIDM_LAHIRI)",
+    node_mode: "Mean Node (Parashara)",
+    birth: { ...input, utc_iso: resolved.utcIso },
     ayanamsa_lahiri_deg: Number(ayanamsa.toFixed(3)),
     lagna_ascendant: lagna,
     planets: { sun, moon, mars, mercury, jupiter, venus, saturn, rahu, ketu },

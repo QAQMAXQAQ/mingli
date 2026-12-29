@@ -112,12 +112,14 @@ export async function buildDeterministicChartForSkill(
       return calculateQizhengOffline({
         solar_date: FIXED_ANON_PROFILE.solar_date,
         time_str: FIXED_ANON_PROFILE.time_str,
+        latitude: FIXED_ANON_PROFILE.latitude,
         longitude: FIXED_ANON_PROFILE.longitude,
       }).contextJson;
     case "western-astro":
       return calculateWesternAstroOffline({
         solar_date: FIXED_ANON_PROFILE.solar_date,
         time_str: FIXED_ANON_PROFILE.time_str,
+        latitude: FIXED_ANON_PROFILE.latitude,
         longitude: FIXED_ANON_PROFILE.longitude,
         transit_date: FIXED_DATE,
       }).contextJson;

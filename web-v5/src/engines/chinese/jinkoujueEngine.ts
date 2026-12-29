@@ -1,5 +1,5 @@
-import { Solar } from "lunar-javascript";
-import { createSeededRng, resolveEngineNow } from "../../utils/seededRandom";
+import { computeZhongQiYueJiang } from "../astronomy/ephemerisEngine";
+import { createSeededRng, resolveCastMoment } from "../../utils/seededRandom";
 
 export interface EngineResult {
   contextJson: Record<string, unknown>;
@@ -46,9 +46,6 @@ const GUI_REN_MAP: Record<string, [string, string]> = {
   辛: ["午", "寅"],
 };
 
-// 月将（按公历月份近似中气换将）
-const MONTH_JIANG = ["子", "亥", "戌", "酉", "申", "未", "午", "巳", "辰", "卯", "寅", "丑"];
-
 // 五鼠遁元起人元天干
 const WU_SHU_START: Record<string, number> = {
   甲: 0, 己: 0, 乙: 2, 庚: 2, 丙: 4, 辛: 4, 丁: 6, 壬: 6, 戊: 8, 癸: 8,
@@ -79,27 +76,19 @@ export function castJinkoujueOffline(params: {
   cast_mode?: "random" | "time" | "number";
   manual_input?: string;
   timestamp?: string;
+  cast_timezone?: string;
   seed?: number;
 }): EngineResult {
   const mode = params.cast_mode || "random";
   const rng = typeof params.seed === "number" ? createSeededRng(params.seed) : null;
-  const now = resolveEngineNow(params.timestamp);
-  const solar = Solar.fromYmdHms(
-    now.getFullYear(),
-    now.getMonth() + 1,
-    now.getDate(),
-    now.getHours(),
-    now.getMinutes(),
-    now.getSeconds()
-  );
-  const lunar = solar.getLunar();
-  const ec = lunar.getEightChar();
+  const cm = resolveCastMoment({ timestamp: params.timestamp, castTimezone: params.cast_timezone });
+  const ec = cm.ecLocal;
 
   const dayGZ = ec.getDay();
   const dayStem = dayGZ[0] || "甲";
   const timeGZ = ec.getTime();
   const timeBranch = timeGZ[1] || "子";
-  const sizhu = `${ec.getYear()} ${ec.getMonth()} ${dayGZ} ${timeGZ}`;
+  const sizhu = cm.sizhu;
 
   // 1. 定地分（随机活时 / 当前正时 / 报数）
   let difenIdx = 0;
@@ -134,8 +123,9 @@ export function castJinkoujueOffline(params: {
   const difenBranch = BRANCHES[difenIdx];
   const difenWx = BRANCH_WX[difenBranch];
 
-  // 2. 定月将与将神（月将加占时，顺数至地分）
-  const yueJiangBranch = MONTH_JIANG[now.getMonth()];
+  // 2. 定月将与将神（S6 升级：按真太阳视黄经严格「过中气换将」，月将加占时顺数至地分）
+  const yjInfo = computeZhongQiYueJiang(cm.utcMs);
+  const yueJiangBranch = yjInfo.branch;
   const yueJiangIdx = BRANCHES.indexOf(yueJiangBranch as (typeof BRANCHES)[number]);
   const hourIdx = mode === "random"
     ? randomHourIdx
@@ -145,7 +135,7 @@ export function castJinkoujueOffline(params: {
   const jiangShenWx = BRANCH_WX[jiangShenBranch];
 
   // 3. 定贵神（昼夜贵人起例，亥至辰顺、巳至戌逆）
-  const isDay = now.getHours() >= 6 && now.getHours() < 18;
+  const isDay = cm.hour >= 6 && cm.hour < 18;
   const [dayGui, nightGui] = GUI_REN_MAP[dayStem] || ["丑", "未"];
   const guiStartBranch = isDay ? dayGui : nightGui;
   const guiStartIdx = BRANCHES.indexOf(guiStartBranch as (typeof BRANCHES)[number]);
@@ -191,15 +181,17 @@ export function castJinkoujueOffline(params: {
     { position: "地分", symbol: difenBranch, element: difenWx, role: "根基方位、事体落脚点与终局" },
   ];
 
-  const timeStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const timeStr = cm.timeStr;
 
   const contextJson: Record<string, unknown> = {
     system: "大六壬金口诀",
     question: params.question,
     time: timeStr,
+    ...(cm.castTimezone ? { cast_timezone: cm.castTimezone, cast_utc_iso: cm.utcIso } : {}),
     sizhu,
     source: sourceLabel,
     yue_jiang: `${yueJiangBranch}将`,
+    yue_jiang_basis: `过中气换将（${yjInfo.zhongQiName}，太阳视黄经 ${yjInfo.sunLonDeg.toFixed(1)}°）`,
     gui_ren_mode: isDay ? `昼贵（${dayGui}）` : `夜贵（${nightGui}）`,
     yong_yao: yongYao,
     four_positions: fourPositions,

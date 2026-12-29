@@ -127,7 +127,7 @@ export function castRunesOffline(params: {
       (r) => `| ${r.position} | **${r.glyph}** | ${r.zh}（${r.aett}） | ${r.orientation} | ${r.meaning} |`
     ),
     "",
-    "> 提示：24 古弗萨克符文包含 9 枚天然对称无逆位符文；可点击上方「AI 深度解读」结合三大家族能量与所问事项展开细解。",
+    "> 提示：24 古弗萨克符文包含 8 枚天然对称无逆位符文；可点击上方「AI 深度解读」结合三大家族能量与所问事项展开细解。",
   ].join("\n");
 
   return { contextJson, offlineMarkdown };
