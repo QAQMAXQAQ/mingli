@@ -72,7 +72,7 @@ test.describe("V5-S6-C.3 Multi-System Synthesis Guided Mode, Isolation & Full-Ch
 
     // Capture locked Liuyao hexagram text so we can verify zero re-draw across mode toggle & back/restore
     const lockedLiuyaoCard = await page.getByTestId("v5-s5-evidence-card-liuyao-divination").innerText();
-    expect(lockedLiuyaoCard).toContain("本卦变卦");
+    expect(lockedLiuyaoCard).toMatch(/本卦变卦：\p{Script=Han}+ → \p{Script=Han}+|本卦卦象：\p{Script=Han}+（静卦，无动爻与变卦）/u);
 
     // 3. Select focuses from BOTH subsystems independently & verify actual basis field tracing
     await expect(page.getByTestId("v5-s6c3-focus-basis-panel-bazi-0")).toContainText("本子盘实际字段依据");

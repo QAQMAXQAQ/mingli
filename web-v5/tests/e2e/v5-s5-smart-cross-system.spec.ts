@@ -95,7 +95,7 @@ test.describe("V5 S5 Smart Cross-System Mobile Browser E2E", () => {
       await expect(page.getByTestId("v5-s5-evidence-card-bazi")).toBeVisible();
       await expect(page.getByTestId("v5-s5-evidence-card-liuyao-divination")).toBeVisible();
       const lockedLiuyaoText = await page.getByTestId("v5-s5-evidence-card-liuyao-divination").innerText();
-      expect(lockedLiuyaoText).toMatch(/本卦变卦|本卦卦象/);
+      expect(lockedLiuyaoText).toMatch(/本卦变卦：\p{Script=Han}+ → \p{Script=Han}+|本卦卦象：\p{Script=Han}+（静卦，无动爻与变卦）/u);
 
       // Switch to Prompt tab and verify split-chapter prompt, nine-step pass, and mode toggle
       await page.getByRole("tab", { name: "提示词" }).click();
@@ -214,7 +214,7 @@ test.describe("V5 S5 Smart Cross-System Mobile Browser E2E", () => {
       await expect(page.getByTestId("v5-s4-ai-status-badge")).toContainText("已由内置 AI 解读");
       await page.getByRole("tab", { name: "命盘" }).click();
       await expect(page.getByTestId("v5-s5-report-roles")).toBeVisible();
-      await expect(page.getByTestId("v5-s5-evidence-card-liuyao-divination")).toContainText("本卦变卦");
+      await expect(page.getByTestId("v5-s5-evidence-card-liuyao-divination")).toBeVisible();
       const recoveredLiuyao = await page.getByTestId("v5-s5-evidence-card-liuyao-divination").innerText();
       expect(recoveredLiuyao).toBe(lockedLiuyaoText);
       await page.getByRole("tab", { name: "提示词" }).click();

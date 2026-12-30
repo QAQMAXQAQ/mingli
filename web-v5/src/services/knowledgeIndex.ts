@@ -219,7 +219,7 @@ export interface DualCitationResult {
   projectRules: ProjectRuleNote[];
 }
 
-interface FullBookPayload extends FullBookCatalogItem {
+export interface FullBookPayload extends FullBookCatalogItem {
   chapters: FullBookChapter[];
 }
 
@@ -534,7 +534,11 @@ async function loadSingleBook(bookId: string): Promise<FullBookPayload | null> {
   return req;
 }
 
-function mapSkillToClassicCategories(skillId: string): string[] {
+export async function loadFullBookById(bookId: string): Promise<FullBookPayload | null> {
+  return loadSingleBook(bookId);
+}
+
+export function mapSkillToClassicCategories(skillId: string): string[] {
   if (skillId === "bazi") return ["bazi"];
   if (skillId === "ziwei") return ["ziwei"];
   if (skillId === "bazi-ziwei" || skillId === "mingyu") return ["bazi", "ziwei"];

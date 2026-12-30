@@ -814,11 +814,12 @@ export const PromptExportSheet: React.FC<Props> = ({
             )}
             <button
               type="button"
+              data-testid="v5-s7-open-followup-btn"
               onClick={() => setShowExternalFollowup(true)}
               className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-panel border border-gold/35 text-xs text-gold font-medium btn-press"
             >
               <MessageSquarePlus className="w-3.5 h-3.5" />
-              外部 AI 追问
+              外部 AI 追问 · 回答检查
             </button>
             <button
               type="button"
@@ -879,6 +880,7 @@ export const PromptExportSheet: React.FC<Props> = ({
           skillName={skillName}
           originalQuestion={question || defaultQuestion}
           contextJson={contextJson}
+          selectedDirections={effectiveSelectedDirections}
           transitDate={transitDate}
           crossSystemMode={skillId === "cross-system" ? crossMode : undefined}
           attachedItems={attachedItems}

@@ -1,0 +1,118 @@
+{
+  "stage": "V5-S7-review",
+  "title": "V5-S7 反例修订验收报告（局部否定域、引号内断句与多书多引文核验、多关注点部分遗漏）",
+  "generated_at": "2026-12-30T16:24:00+08:00",
+  "git_baseline_head": "52c50cb",
+  "scope_isolation": {
+    "modified_directory_only": "web-v5/",
+    "untouched": [
+      "mobile-v4/",
+      "mobile-v3/",
+      "mobile-v2/",
+      "mobile/",
+      "backend/",
+      "mingyu (deferred/frozen)",
+      "docs/",
+      ".github/workflows/",
+      "web-v5/tests/baseline/v5_174_prompt_baseline.json"
+    ],
+    "committed_or_pushed": false,
+    "real_paid_api_called": false
+  },
+  "reproduced_counterexamples_and_fixes": [
+    {
+      "id": "S7-REV-01",
+      "issue": "塔罗“塔罗无法判断2038年，也不能推断八字大运。”年份（2038）与跨体系术语（大运）均误报；且原先 indexOf 仅查首次出现，同句转折后的真实断言会被前文否定误豁免。",
+      "root_cause": "NEGATION_CLAUSE_RE 缺少“无法”“不能”等常见否定表达；isTokenInNegatedClause 仅定位 token 首次出现位置，且未以转折词（但/但是/不过/然而/却/而是等）截断否定作用域。",
+      "fix": [
+        "扩充 NEGATION_CLAUSE_RE 与 POST_NEGATION_RE 覆盖“无法/不能/无从/难以/未覆盖/不判断/不推断”等常见中文否定与边界声明。",
+        "改写为按具体出现偏移量判别的 isOccurrenceNegated(sentence, startIndex, tokenLength)，结合 findAllTokenIndices 与全局正则逐次核查每次出现。",
+        "新增 CONTRASTIVE_TURN_RE（但/但是/不过/然而/可是/却/反而/而是/只是/其实/实际上等），转折词之后的局部子句独立判别，绝不因前文否定豁免同句转折后的真实断言；跨逗号继承仅限于无转折的纯并列短语续接。"
+      ],
+      "files": [
+        "web-v5/src/services/externalAnswerChecker.ts"
+      ],
+      "verified_by": [
+        "V5-S7-04",
+        "V5-S7-05",
+        "V5-S7-08"
+      ]
+    },
+    {
+      "id": "S7-REV-02",
+      "issue": "大衍 dayan-yijing 真实本地书库中，《周易》曰：“天行健，君子以自强不息。” 与 《周易》曰：“春风吹过服务器，甲木升职加薪。” 均漏检；《周易》曰：“天行健，君子以自强不息”，又曰：“春风吹过服务器，甲木升职加薪”。只核第一条。",
+      "root_cause": "splitIntoSentences / segmentSentencesWithChapters 使用 (?<=[。！？；!?;]) 直接断句，将中文双引号/直角引号内部句号拆断导致引号未闭合；且引文核查仅取 quoteMatches[0] 绑定所有书名，遗漏同句后续引文并混淆同句多书配对。",
+      "fix": [
+        "实现引号感知断句器 splitLineIntoSentencesAwareOfQuotes：维护成对引号栈（“”/「」/『』/《》/\"\"），引号内部句号/感叹号/问号/分号绝不拆散原句，仅在引号栈归零时切分。",
+        "实现位置感知的多书多引文提取器 extractCitationUnits：成对匹配 “”/「」/『』/\"\"，按最近前置书名（及倒置“出自/见于《书名》”）逐条绑定 (book, quote) 与局部卷号窗口，支持同句一书多引、同句多书与无引文书名。",
+        "在真实本地全本 zhouyi.json 上验证：《周易》“天行健，君子以自强不息。”命中《周易（六十四卦全经）》· 易傳·大象傳并记入 verifiedCitations；未查到的“春风吹过服务器，甲木升职加薪。”诚实标为 unverified_not_found（查无依据，非定性伪造），绝不直接判假。"
+      ],
+      "files": [
+        "web-v5/src/services/externalAnswerChecker.ts"
+      ],
+      "verified_by": [
+        "V5-S7-06",
+        "V5-S7-09"
+      ]
+    },
+    {
+      "id": "S7-REV-03",
+      "issue": "原问题“2027年工作面试和薪资如何？”仅答“面试值得期待。”时未提示薪资遗漏。",
+      "root_cause": "原问题主题正则未覆盖“薪资/薪酬/工资/待遇”等常见词，且仅在 missingTopics.length === uniqueTopics.length（全部关注点均缺失）时才报错，忽略了多关注点部分遗漏场景。",
+      "fix": [
+        "建立结构化语义关注点分组 QUESTION_TOPIC_GROUPS（覆盖面试、薪资/待遇、offer、跳槽、升职、创业合作、财运投资、感情婚恋、学业考试、房产搬迁、开业签约、健康、家庭子女、人际诉讼、出行签证），每个分组独立维护提问触发词与同义回应信号词。",
+        "支持全部遗漏（severity=high）与部分遗漏（severity=medium，如问“面试和薪资”仅答“面试”时明确提示未回应“薪资”），同时对“薪酬/待遇”等同义回应不误报。"
+      ],
+      "files": [
+        "web-v5/src/services/externalAnswerChecker.ts"
+      ],
+      "verified_by": [
+        "V5-S7-03",
+        "V5-S7-10"
+      ]
+    }
+  ],
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 169,
+      "failed": 0,
+      "new_tests": [
+        "V5-S7-08",
+        "V5-S7-09",
+        "V5-S7-10"
+      ]
+    },
+    "regression_new_york_tz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 169,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "5.46s"
+    },
+    "playwright_s7_mobile_e2e": {
+      "command": "npx playwright test tests/e2e/v5-s7-followup-checker-mobile.spec.ts",
+      "status": "PASS",
+      "passed": 2,
+      "failed": 0,
+      "duration": "12.4s"
+    },
+    "baseline_174_drift": 0
+  },
+  "honest_limitations_and_uncovered": [
+    "本次修订仅运行了 S7 专属移动端 Playwright E2E（2/2 通过），未在本小轮重复执行全量 54 项 E2E 与生产离线 4 项 E2E（上轮 S7 交付时已 54/54 与 4/4 全通过，且本轮未改动前端组件与 SW 缓存逻辑）。",
+    "局部否定域与转折识别基于中文句法子句规则，极少数嵌套多层的反讽或省略主语长复句仍可能存在边界误差，需结合核查卡片中的原句定位人工复核。",
+    "原问题多关注点提取基于结构化主题词组与同义信号词（100% 离线免模型），未覆盖的冷门自定义名词不会做开放域语义理解。",
+    "未调用任何真实付费外部大模型 API，亦未在真机设备上实测。"
+  ]
+}

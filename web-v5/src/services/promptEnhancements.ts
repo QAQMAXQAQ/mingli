@@ -498,6 +498,28 @@ function hasMingyuNatalChart(ctx: Record<string, unknown>): boolean {
   return hasBaziChart(ctx) || hasZiweiChart(ctx);
 }
 
+/**
+ * V5-S7: 提取指定术数实际盘面中经严格校验的有效运限/时间区间（供外部回答年份核查复用，与五年前后能力判定完全同源）
+ */
+export function extractSkillTimingIntervals(
+  skillId: string,
+  ctx?: Record<string, unknown>
+): YearInterval[] {
+  if (!ctx || typeof ctx !== "object") return [];
+  if (skillId === "bazi") return extractBaziTimingIntervals(ctx);
+  if (skillId === "ziwei") return extractZiweiTimingIntervals(ctx);
+  if (skillId === "bazi-ziwei") {
+    return [...extractBaziTimingIntervals(ctx), ...extractZiweiTimingIntervals(ctx)];
+  }
+  if (skillId === "qizheng-siyu") return extractQizhengTimingIntervals(ctx);
+  if (skillId === "western-astro") return extractWesternAstroTimingIntervals(ctx);
+  if (skillId === "heluo-lishu") return extractHeluoTimingIntervals(ctx);
+  if (skillId === "vedic-calculator" || skillId === "vedic-dasha" || skillId === "vedic-tajika") {
+    return extractVedicTimingIntervals(ctx);
+  }
+  return [];
+}
+
 const EXCLUDED_RULE = (purpose: SkillPurpose): SkillCapabilityRule => ({
   purpose,
   eligibleForNatalEnhancements: false,

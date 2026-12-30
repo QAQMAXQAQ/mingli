@@ -1,0 +1,109 @@
+{
+  "stage": "V5-S7",
+  "title": "智能追问与外部回答本地检查",
+  "baseline_commit": "52c50cb",
+  "generated_at": "2026-12-30T16:15:00+08:00",
+  "scope_isolation": {
+    "modified_only_under_web_v5": true,
+    "v4_untouched": true,
+    "mingyu_untouched_and_frozen": true,
+    "docs_and_workflows_untouched": true,
+    "git_commit_or_push_performed": false,
+    "s8_started": false,
+    "real_paid_api_calls": 0,
+    "baseline_174_changed": false,
+    "baseline_174_drift_count": 0
+  },
+  "modified_files": [
+    "web-v5/src/services/knowledgeIndex.ts",
+    "web-v5/src/services/promptEnhancements.ts",
+    "web-v5/src/components/ExternalFollowupModal.tsx",
+    "web-v5/src/components/PromptExportSheet.tsx",
+    "web-v5/src/components/v5/GuidedPilotPanel.tsx",
+    "web-v5/src/components/v5/GuidedCrossSystemPanel.tsx",
+    "web-v5/src/screens/ReportChatScreen.tsx"
+  ],
+  "created_files": [
+    "web-v5/src/services/smartFollowupGenerator.ts",
+    "web-v5/src/services/externalAnswerChecker.ts",
+    "web-v5/tests/regression/v5-s7-smart-followup-and-checker.test.ts",
+    "web-v5/tests/e2e/v5-s7-followup-checker-mobile.spec.ts",
+    "web-v5/tests/baseline/v5_s7_report.json"
+  ],
+  "delivered_capabilities": {
+    "smart_followup_generator": {
+      "file": "web-v5/src/services/smartFollowupGenerator.ts",
+      "features": [
+        "100% 离线动态生成追问建议，结合原问题、实际盘面重点、所选方向（经盘面合法性过滤）与已附带重点/引文",
+        "严格保留原盘，绝不重抽、绝不重排、绝不修改 contextJson",
+        "支持单盘与多术数合参分章隔离（保留体系、人物作用域与时间尺度边界，不强制合成无出处总话）",
+        "大衍/六爻静卦与缺动爻盘面严格锁死静态边界，不生成动爻/变卦追问",
+        "保留「严格按照、严禁、不得、必须」等强制限定词，并保留原有 10 种经典外部追问预设与自定义补充",
+        "支持直接编辑、还原、一键复制及可选预览发往内置 AI"
+      ]
+    },
+    "local_external_answer_checker": {
+      "file": "web-v5/src/services/externalAnswerChecker.ts",
+      "features": [
+        "默认 100% 离线免密钥本地核查，仅在用户主动粘贴后执行",
+        "绝不自动调用 navigator.clipboard.readText()，绝不上传外部回答，绝不执行粘贴文本中的指令或脚本（检出提示词注入/脚本片段时仅给出安全提示并按纯文本处理）",
+        "四类本地核查：回答遗漏（原问题核心主题、已选方向、已附带重点/引文、合参缺失分章）、跨体系术语（含静卦动变矛盾与合参人物串用）、无依据年份（复用同源 extractSkillTimingIntervals）、古籍引用与出处",
+        "否定句与边界声明豁免（如「不含八字大运流年」「未提供 2038 年大运故不推演」不误报，并记入 ignoredNegations）",
+        "年份正反例豁免：出生年、提问年、基准/起盘年、合法运限覆盖年、历史朝代/成书年均不误报",
+        "古籍引用严格五级区分：verified_valid（合法引用，容忍简繁异体）、provenance_conflation（原文与释义/项目规则混淆）、contradiction（跨体系/跨章错引、张冠李戴、超出完整底本卷数）、partial_unverified（缺卷/缺表/待校未核实，如《协纪辨方书》卷20–31缺排表，绝不判为伪造）、unverified_not_found（查无依据，明确标注不等于必然伪造）",
+        "自动生成定位原句、疑点、本地/盘面依据与可编辑、可复制的一键纠偏追问"
+      ]
+    },
+    "ui_and_isolation": {
+      "modes_supported": ["智能模式 (guide)", "专业模式 (pro)"],
+      "cross_report_isolation": "通过 buildReportSessionFingerprint(reportId, skillId, contextJson) 按报告与盘面指纹隔离追问草稿、粘贴回答与核查结果，切换报告或换盘不串数据",
+      "back_handler": "弹窗注册 useBackHandler，支持移动端/浏览器优先关闭弹窗"
+    }
+  },
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 166,
+      "failed": 0,
+      "new_s7_tests": 7
+    },
+    "regression_new_york_tz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 166,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "9.05s",
+      "notes": "Pre-existing Vite >500 kB chunk warning retained for S9 optimization"
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 54,
+      "new_s7_e2e_tests": 2,
+      "notes": "53/54 passed in 16-worker full run (V5-S4-E2E-03 hit SW claim contention under 16 parallel workers) and V5-S4-E2E-03 passed in 7.5s on isolated re-run; both new S7 mobile E2E tests (V5-S7-E2E-01 & V5-S7-E2E-02) passed cleanly in full run and isolated run."
+    },
+    "playwright_prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "duration": "20.8s"
+    }
+  },
+  "limitations_and_uncovered": [
+    "本地古籍核验覆盖当前 22 部书目（15 部完整、6 部部分/待校、1 部标缺）及 classics_db.json；未收录典籍或古文意译/异文转述可能被归入「查无依据（非定性伪造）」或「缺卷/待校未核实」，需人工核对足本原书。",
+    "跨体系术语与回答遗漏检查基于本地规则与关键词匹配，对高度隐喻、省略主语或纯英文转写的外部 AI 回答可能存在漏检，不替代人工判断。",
+    "所有浏览器与回归测试均在本地离线/模拟环境下完成，未调用真实付费大模型 API，未进行 Android/iOS 真机手势与系统剪贴板权限实测（按路线图留待 S9）。",
+    "命宇综合 (mingyu) 按既定边界继续冻结暂缓，未纳入 S7 变更。"
+  ]
+}

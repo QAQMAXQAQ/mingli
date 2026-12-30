@@ -29,6 +29,7 @@ interface Props {
   onSwitchToPro: () => void;
   onGoPromptTab: () => void;
   onGoAiTab: () => void;
+  onOpenSmartFollowup?: (tab?: "followup" | "checker") => void;
 }
 
 export const GuidedPilotPanel: React.FC<Props> = ({
@@ -43,6 +44,7 @@ export const GuidedPilotPanel: React.FC<Props> = ({
   onSwitchToPro,
   onGoPromptTab,
   onGoAiTab,
+  onOpenSmartFollowup,
 }) => {
   const [expandedId, setExpandedId] = useState<string>(overview.focuses[0]?.id || "");
   const [showAllFocuses, setShowAllFocuses] = useState(false);
@@ -312,10 +314,20 @@ export const GuidedPilotPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {/* 智能快捷动作：去 AI 解读或提示词 */}
+      {/* 智能快捷动作：智能追问/回答核查、编辑提示词、AI 解读 */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-panel border border-line px-3.5 py-2.5 text-xs">
-        <span className="text-inkMuted">下方保留完整交互盘面，也可直接前往编辑提示词或调用 AI。</span>
-        <div className="flex items-center gap-2 shrink-0">
+        <span className="text-inkMuted">下方保留完整交互盘面，也可生成追问、核查外部 AI 回答或编辑提示词。</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onOpenSmartFollowup && (
+            <button
+              type="button"
+              data-testid="v5-s7-guided-open-followup-btn"
+              onClick={() => onOpenSmartFollowup("followup")}
+              className="px-2.5 py-1 rounded-xl bg-gold/15 border border-gold/40 text-gold font-semibold btn-press"
+            >
+              智能追问 / 检查回答
+            </button>
+          )}
           <button
             type="button"
             onClick={onGoPromptTab}

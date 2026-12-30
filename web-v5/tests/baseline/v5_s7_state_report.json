@@ -1,0 +1,83 @@
+{
+  "stage": "V5-S7-Final-State-Fix",
+  "title": "V5-S7 最终验收状态失效与异步竞态修复报告",
+  "generatedAt": "2026-12-30T17:32:30+08:00",
+  "gitBaselineHead": "52c50cb",
+  "writeScope": "web-v5/ only (no commits, no push, V4 / mingyu / docs / workflows / 174 baseline untouched)",
+  "reportedIssue": {
+    "repro": "塔罗报告先核查「你的大运在2038年开始。」后，将粘贴输入改为「下周面试建议着装得体。」且未重新点击核查，旧 2038 核查结果与旧纠偏追问仍可见、可复制，且关闭重开后会从草稿缓存恢复失效结果。",
+    "rootCause": [
+      "ExternalFollowupModal 粘贴框 onChange 仅调用 setPastedAnswer，未同步清除 checkResult、editedCorrection、copiedCorrection 及其定时器与标签角标。",
+      "ModalScopedDraft 未记录核查结果对应的输入快照（checkedAnswerSnapshot）与上下文签名（checkedContextSignature），关闭重开或作用域切换时可能恢复与当前输入不匹配的过期结果。",
+      "handleRunLocalCheck 未校验请求序号（checkRequestSeqRef）、组件挂载态（mountedRef）、报告指纹（scopeKeyRef）、当前输入（pastedAnswerRef）与上下文签名，异步核查进行中若用户编辑、清空、关闭弹窗或切换报告，迟到响应会回写过期结果。"
+    ]
+  },
+  "changesImplemented": [
+    {
+      "file": "web-v5/src/components/ExternalFollowupModal.tsx",
+      "summary": [
+        "新增 handlePastedAnswerChange 与 handleClearPastedAnswer：输入变更或清空时立即递增 checkRequestSeqRef，清除 checking、checkResult、checkedAnswerSnapshot、checkedContextSignature、editedCorrection、showVerifiedDetails、copiedCorrection 及复制态定时器。",
+        "引入 checkedAnswerSnapshot + checkedContextSignature 与 resolveValidCheckDraft + effectiveCheckResult 渲染期兜底，确保持久化与重开恢复绝不还原已失效核查结果，同时完整保留正常输入草稿（pastedAnswer、editedFollowup、extraInput 等）。",
+        "使用 mountedRef、checkRequestSeqRef、scopeKeyRef、pastedAnswerRef、checkContextSignatureRef 防护异步核查回写，并使用 hydratedScopeKeyRef 防止 scopeKey 切换瞬间跨报告覆盖草稿。",
+        "编辑纠偏文本或追问文本时同步清除对应复制态定时器；输入变更使旧结果失效后展示中性提示（v5-s7-stale-invalidated-notice），无旧结果或旧纠偏残留。"
+      ]
+    },
+    {
+      "file": "web-v5/tests/e2e/v5-s7-followup-checker-mobile.spec.ts",
+      "summary": [
+        "新增 V5-S7-E2E-03：精确复现塔罗报告「你的大运在2038年开始。」-> 核查 -> 微调纠偏并复制 -> 修改输入为「下周面试建议着装得体。」-> 立即断言旧结果/纠偏编辑框/复制按钮/标签角标清零 -> 关闭重开断言正常草稿保留且无旧结果恢复 -> 重新核查通过 -> 塔罗未重抽且剪贴板读取次数为 0。",
+        "新增 V5-S7-E2E-04：在浏览器 window.fetch 层精确拦截三部八字公版全本 JSON（ditiansui.json、yuanhaiziping.json、qiongtongbaojian.json），依次验证异步核查进行中修改输入、点击清空、关闭弹窗三种竞态场景在迟到响应放行后均不回写过期结果。"
+      ]
+    }
+  ],
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 169,
+      "failed": 0,
+      "total": 169
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "8.12s",
+      "notes": "Pre-existing Vite >500 kB chunk warning unchanged (tracked for S9)."
+    },
+    "targetedMobileE2E": {
+      "command": "npx playwright test tests/e2e/v5-s7-followup-checker-mobile.spec.ts",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "total": 4,
+      "cases": [
+        "V5-S7-E2E-01 (PASS, 3.8s): Offline no-key Tarot follow-up + checker + 0 clipboard reads + no Tarot redraw",
+        "V5-S7-E2E-02 (PASS, 7.0s): Cross-report draft & check-state isolation (Tarot -> Bazi)",
+        "V5-S7-E2E-03 (PASS, 3.9s): Edit pasted answer immediately invalidates old 2038 result, edited correction, copy state & badge; reopen keeps draft without stale restore",
+        "V5-S7-E2E-04 (PASS, 3.9s): In-flight async check edited, cleared, or closed never writes stale results back"
+      ]
+    },
+    "baseline174Drift": {
+      "file": "web-v5/tests/baseline/v5_174_prompt_baseline.json",
+      "driftCount": 0,
+      "untouched": true
+    }
+  },
+  "privacyAndConstraintsVerified": {
+    "noAutoClipboardRead": true,
+    "noExternalUpload": true,
+    "noPaidApiCalls": true,
+    "noTarotRedraw": true,
+    "preservesNormalDrafts": true,
+    "strictWebV5Only": true
+  },
+  "notReRunInThisTargetedPass": [
+    "Full 54+ non-S7 Playwright E2E specs and test:e2e:prod-offline were not re-run in this targeted ExternalFollowupModal-only pass (previously verified PASS in v5_s7_report.json).",
+    "Real mobile device hardware testing (Android/iOS) and real paid LLM API testing remain out of scope for offline automated acceptance."
+  ]
+}

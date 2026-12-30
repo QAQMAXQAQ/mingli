@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { AiSendPreviewModal } from "../components/AiSendPreviewModal";
 import { DailyTransitBar, type TransitScope } from "../components/DailyTransitBar";
+import { ExternalFollowupModal, type FollowupModalTab } from "../components/ExternalFollowupModal";
 import { KnowledgeCitationSheet } from "../components/KnowledgeCitationSheet";
 import { PromptExportSheet, type PromptDraftState } from "../components/PromptExportSheet";
 import { AstroChartView } from "../components/charts/AstroChartView";
@@ -230,6 +231,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     isEdited: boolean;
     rawFollowupMessage?: string;
   } | null>(null);
+  const [smartFollowupModalTab, setSmartFollowupModalTab] = useState<FollowupModalTab | null>(null);
   const [externalEditedSync, setExternalEditedSync] = useState<{ seq: number; text: string } | null>(null);
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
@@ -409,6 +411,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       setTarotZoomScale(1);
       setErrState(null);
       setAiPreviewModal(null);
+      setSmartFollowupModalTab(null);
       setPendingFollowup(null);
       setFull(false);
       setDetails(null);
@@ -642,6 +645,7 @@ export const ReportChatScreen: React.FC<Props> = ({
   useBackHandler(full, () => setFull(false));
   useBackHandler(Boolean(details), () => setDetails(null));
   useBackHandler(Boolean(citationModal), () => setCitationModal(null));
+  useBackHandler(Boolean(smartFollowupModalTab), () => setSmartFollowupModalTab(null));
   useBackHandler(Boolean(zoomTarotCard), () => setZoomTarotCard(null));
   useBackHandler(Boolean(zoomImg), () => setZoomImg(null));
 
@@ -987,8 +991,8 @@ export const ReportChatScreen: React.FC<Props> = ({
     });
   };
 
-  const openFollowupPreview = async () => {
-    const msg = input.trim();
+  const openFollowupPreview = async (overrideMsg?: string) => {
+    const msg = (overrideMsg !== undefined ? overrideMsg : input).trim();
     if (!msg || isBusy) return;
     const targetSession = sessionLatestRef.current;
     const prepared = await resolveBuiltinFollowupPayload({
@@ -1382,6 +1386,7 @@ export const ReportChatScreen: React.FC<Props> = ({
                 onSwitchToPro={() => handleSwitchModeLossless("pro")}
                 onGoPromptTab={() => switchPage(1)}
                 onGoAiTab={() => switchPage(2)}
+                onOpenSmartFollowup={(tab) => setSmartFollowupModalTab(tab ?? "followup")}
               />
             )}
             {appMode === "guide" && pilotOverview && (
@@ -1397,6 +1402,7 @@ export const ReportChatScreen: React.FC<Props> = ({
                 onSwitchToPro={() => handleSwitchModeLossless("pro")}
                 onGoPromptTab={() => switchPage(1)}
                 onGoAiTab={() => switchPage(2)}
+                onOpenSmartFollowup={(tab) => setSmartFollowupModalTab(tab ?? "followup")}
               />
             )}
             <div className="chart-stage space-y-4">
@@ -2708,6 +2714,30 @@ export const ReportChatScreen: React.FC<Props> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {smartFollowupModalTab && (
+        <ExternalFollowupModal
+          reportId={session.id}
+          skillId={session.skillId}
+          skillName={session.skillName}
+          originalQuestion={liveQuestion || session.question}
+          contextJson={session.contextJson}
+          selectedDirections={promptDraftRef.current?.selectedDirections}
+          transitDate={transitDate}
+          crossSystemMode={
+            session.skillId === "cross-system"
+              ? promptDraftRef.current?.crossSystemMode ?? "independent_then_compare"
+              : undefined
+          }
+          attachedItems={attachedItems}
+          initialTab={smartFollowupModalTab}
+          onSendFollowupToAi={(followupText) => {
+            setInput(followupText);
+            void openFollowupPreview(followupText);
+          }}
+          onClose={() => setSmartFollowupModalTab(null)}
+        />
       )}
 
       {zoomImg && (
