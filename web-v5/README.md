@@ -1,8 +1,14 @@
-# 术数口袋 V5 · AI 术数导游（Web 独立版 · S0–S1）
+# 术数口袋 V5 · AI 术数导游
 
-本目录是严格隔离的纯前端 React + TypeScript + Vite 网页工程（`shushu-pocket-web-v5` v5.0.0），以 `mobile-v4` 在提交 `e3afc4e`（V4.1.2）的受控源码与资源为只读基线复制建立，不包含 Android/Capacitor 工程，不读写 `shushu_v4_*` 浏览器存储。
+**当前处于 S6，已交付 S6-A 和 S6-B.1，下一步是 S6-C.1。** 开发前先读[总路线图与验收标准](../docs/v5/README.md)。阶段编号、遗留问题和进度统一在总路线图维护。早期 S6 算法报告归入追加专项 S6-A。S6-B 承接知识库升级，S6-C 承接导游讲解与专业模式联动。S7、S8、S9 沿用原计划。
 
-## 当前交付范围（仅 S0 + S1）
+V5 是独立的 React、TypeScript、Vite 前端。用户可以离线排盘、选取分析重点并复制提示词，或配置 API Key 调用内置 AI。使用独立的 `shushu_v5_*` 存储。V4 保持隔离，命宇综合子体系误用八字紫微引擎的问题暂缓修复。
+
+[构建工作流](../.github/workflows/build-v5.yml) 生成 Web 静态资源，并在临时工程中打包 Android Debug APK。构建成功不代表已完成真机验收。
+
+## 工程来源与早期交付（S0–S1 历史记录）
+
+以下为初始快照，后续交付情况见总路线图。
 
 - **S0 · 固定基线与资料核查**
   - 只读复制提交 `e3afc4e` 的 262 个受控源码与资源文件，排除 Android/Capacitor、缓存、密钥与产物，冻结清单记录于 `tests/baseline/v5_s0_frozen_manifest.json`。
@@ -16,9 +22,13 @@
 
 ## 常用命令
 
+在 web-v5 目录执行。
+
 ```bash
+npm ci
 npm run typecheck
 npm run test:regression
 npm run build
 npm run test:e2e
+npm run test:e2e:prod-offline
 ```
