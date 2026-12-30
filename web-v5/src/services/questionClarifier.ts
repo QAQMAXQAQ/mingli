@@ -1418,7 +1418,7 @@ function buildMaterialNotes(
   } else if (track === "classic_study") {
     notes.push("研读古籍原文可直接进入「古籍藏书阁」检索，无需提供任何个人出生资料或起盘。");
   } else if (track === "visual_request") {
-    notes.push("看相与星盘识图需要用户自行配置支持视觉能力的 API Key，离线导游不自动推荐，可前往探索页了解限制后手动选用。");
+    notes.push("看相与星盘识图需要用户自行配置支持视觉能力的 API Key，离线智能模式不自动推荐，可前往探索页了解限制后手动选用。");
   } else if (track === "environment") {
     notes.push(
       materials.hasHouseFacingAndPeriod === "no"

@@ -28,8 +28,11 @@ import {
 } from "./crossSystemInputValidator";
 import type {
   BirthProfile,
+  CrossSystemCastMeta,
   CrossSystemEvidenceCard,
   CrossSystemMode,
+  CrossSystemPersonScope,
+  CrossSystemPersonSummary,
   CrossSystemSlotSpec,
   DstPreference,
   SmartCrossSystemPlan,
@@ -135,20 +138,123 @@ export async function executeCrossSystemOffline(
   const slotBySkill = new Map(activeSlots.map((s) => [s.skillId, s]));
   const evidenceCards: CrossSystemEvidenceCard[] = [];
 
+  const PAIR_SKILL_SET = new Set(["xiuyao-hehun", "vedic-synastry"]);
+  const SINGLE_BIRTH_SKILL_SET = new Set([
+    "bazi",
+    "ziwei",
+    "qizheng-siyu",
+    "western-astro",
+    "vedic-core",
+    "vedic-career",
+    "vedic-love",
+    "heluo-lishu",
+    "numerology",
+    "mayan-tzolkin",
+    "human-design",
+  ]);
+  const BIRTH_TIME_SKILL_SET = new Set([
+    "bazi",
+    "ziwei",
+    "qizheng-siyu",
+    "western-astro",
+    "vedic-core",
+    "vedic-career",
+    "vedic-love",
+    "heluo-lishu",
+    "human-design",
+    "vedic-synastry",
+  ]);
+  const BIRTH_COORD_SKILL_SET = new Set([
+    "bazi",
+    "ziwei",
+    "qizheng-siyu",
+    "western-astro",
+    "vedic-core",
+    "vedic-career",
+    "vedic-love",
+    "vedic-synastry",
+  ]);
+  const CAST_SKILL_SET = new Set([
+    "vedic-prashna",
+    "qimen-forecast",
+    "liuyao-divination",
+    "meihua-yishu",
+    "tarot",
+    "jinkoujue",
+    "lenormand",
+    "xiaochengtu",
+    "yanqin",
+  ]);
+
+  const toPersonSummary = (
+    p: BirthProfile,
+    includeTime: boolean,
+    includeCoords: boolean
+  ): CrossSystemPersonSummary => ({
+    profileId: p.id,
+    name: p.name,
+    gender: p.gender,
+    solar_date: p.solar_date,
+    ...(includeTime ? { time_str: p.time_str, timezone: p.timezone, dst_preference: p.dst_preference } : {}),
+    ...(includeCoords ? { city: p.city, latitude: p.latitude, longitude: p.longitude } : {}),
+  });
+
+  const resolvePersonScope = (sid: string): CrossSystemPersonScope => {
+    if (PAIR_SKILL_SET.has(sid)) return "pair_ab";
+    if (SINGLE_BIRTH_SKILL_SET.has(sid)) return "single_a";
+    if (sid === "xuankong-feixing") return "environment_only";
+    if (sid === "zeri-huangli") return "date_only";
+    if (sid === "huangji-jingshi") return "macro_year";
+    return "event_only";
+  };
+
   const pushCard = (
     sid: string,
     systemName: string,
     summaryZh: string,
     rawSubCtx: Record<string, unknown>
   ) => {
+    const cardIdx = evidenceCards.length;
     const slotMeta = slotBySkill.get(sid);
     const cap = resolvePromptCapabilities(sid, rawSubCtx, { anchorYear, question: q });
     const forbidNatal = slotMeta ? slotMeta.forbidNatalLifeDomains : !cap.allowLifeDomains;
     const chartTerms = extractChartTerms(sid, rawSubCtx);
+    const personScope = resolvePersonScope(sid);
+    const includeTime = BIRTH_TIME_SKILL_SET.has(sid);
+    const includeCoords = BIRTH_COORD_SKILL_SET.has(sid);
+    const personA =
+      personScope === "single_a" || personScope === "pair_ab"
+        ? toPersonSummary(profileA, includeTime, includeCoords)
+        : undefined;
+    const personB =
+      personScope === "pair_ab" && partnerProfile
+        ? toPersonSummary(partnerProfile, includeTime, includeCoords)
+        : undefined;
+    const castMeta: CrossSystemCastMeta | undefined = CAST_SKILL_SET.has(sid)
+      ? {
+          cast_time:
+            typeof rawSubCtx.cast_time === "string" && rawSubCtx.cast_time.trim()
+              ? rawSubCtx.cast_time.trim()
+              : timestampOpt || `${today} ${nowHHMM}`,
+          cast_timezone:
+            typeof rawSubCtx.cast_timezone === "string" && rawSubCtx.cast_timezone.trim()
+              ? rawSubCtx.cast_timezone.trim()
+              : effectiveCastTimezone,
+          ...(effectiveDstPreference ? { dst_preference: effectiveDstPreference } : {}),
+          ...(sid === "vedic-prashna" ? { city: castCity } : {}),
+        }
+      : undefined;
+
     evidenceCards.push({
+      sub_card_id: `sub_${cardIdx}_${sid}`,
       system_id: sid,
       system_name: systemName,
       summary_zh: summaryZh,
+      sub_context: rawSubCtx,
+      person_scope: personScope,
+      ...(personA ? { person_a: personA } : {}),
+      ...(personB ? { person_b: personB } : {}),
+      ...(castMeta ? { cast_meta: castMeta } : {}),
       ...(chartTerms.length > 0 ? { chart_terms: chartTerms } : {}),
       ...(slotMeta
         ? {
@@ -334,11 +440,16 @@ export async function executeCrossSystemOffline(
       const subCtx = { mode: "synastry", chart_a: chartA, chart_b: chartB };
       const dstTag = (pref?: "earlier" | "later") =>
         pref === "earlier" ? " · 重叠第一次(夏令时)" : pref === "later" ? " · 重叠第二次(标准时)" : "";
+      const sameNamePair = profileA.name.trim() === partnerProfile.name.trim();
+      const labelA = sameNamePair ? `${profileA.name}（甲 · 档案 ${profileA.id.slice(-6)}）` : profileA.name;
+      const labelB = sameNamePair
+        ? `${partnerProfile.name}（乙 · 档案 ${partnerProfile.id.slice(-6)}）`
+        : partnerProfile.name;
       const combinedZh = [
-        `【甲方：${profileA.name}】`,
+        `【甲方：${labelA}】`,
         `├出生参数：${profileA.solar_date} ${profileA.time_str} · ${profileA.city}（纬度 ${profileA.latitude.toFixed(2)}°，经度 ${profileA.longitude.toFixed(2)}° · 时区 ${profileA.timezone}${dstTag(profileA.dst_preference)}）`,
         formatChartDataChinese("vedic-core", { chart_a: chartA }),
-        `【乙方：${partnerProfile.name}】`,
+        `【乙方：${labelB}】`,
         `├出生参数：${partnerProfile.solar_date} ${partnerProfile.time_str} · ${partnerProfile.city}（纬度 ${partnerProfile.latitude.toFixed(2)}°，经度 ${partnerProfile.longitude.toFixed(2)}° · 时区 ${partnerProfile.timezone}${dstTag(partnerProfile.dst_preference)}）`,
         formatChartDataChinese("vedic-core", { chart_a: chartB }),
       ].join("\n");

@@ -1,5 +1,9 @@
 import { computeDailyTransitInfo, type TransitScope } from "../components/DailyTransitBar";
 import {
+  filterAttachedItemsForSession,
+  validateCrossSystemSubCardIdentity,
+} from "./guideExplainer/crossSystemGuided";
+import {
   extractChartTerms,
   getFullBookPromptHeading,
   getFullBookProvenanceInfo,
@@ -32,6 +36,10 @@ import {
   buildStructuredOutputFormatExtras,
   resolvePromptCapabilities,
 } from "./promptEnhancements";
+import {
+  classifyHexagramMovingState,
+  filterEligibleDirectionsForChart,
+} from "./promptDirectionRanker";
 import { evaluateNineStepPrompt, type NineStepAuditReport } from "./promptNineStep";
 import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
 
@@ -62,8 +70,10 @@ export interface BuildPromptOptions {
   /** U06: 四档详细程度与古籍引用模式 */
   depth?: PromptDepth;
   citationMode?: ClassicCitationMode;
-  /** U10 & U11: 用户从命盘点选的要素或从古籍选取的真实原文引用（自动去重） */
+  /** U10 & U11: 用户从命盘点选的要素或从古籍选取的真实原文引用（自动去重与作用域校验） */
   attachedItems?: PromptAttachedItem[];
+  /** V5-S6-C.3: 当前报告 ID（用于严格拦截跨报告/跨子盘/跨人物污染） */
+  reportId?: string;
   /** V5 S4: S2/S3 导游溯源上下文（仅用于九步核验元数据，不改变标准提示词正文基线） */
   guideContext?: ReportGuideContext;
 }
@@ -398,12 +408,27 @@ function buildRoleAndFormatHeader(
             ...cards.map((card, idx) => {
               const title = card.chapter_title ? `${card.chapter_title} · ${card.system_name}` : card.system_name;
               const ts = card.time_scale_label ? `｜时间尺度：${card.time_scale_label}` : "";
-              const resp = card.responsibility ? `｜职责：${card.responsibility}` : "";
+              const cardSubCtx =
+                card.sub_context && typeof card.sub_context === "object" && !Array.isArray(card.sub_context) && Object.keys(card.sub_context).length > 0
+                  ? (card.sub_context as Record<string, unknown>)
+                  : { summary_zh: card.summary_zh || "" };
+              const cardHexState = classifyHexagramMovingState(card.system_id, cardSubCtx);
+              const cleanedResp =
+                card.responsibility && cardHexState && cardHexState.state !== "moving"
+                  ? card.responsibility.replace(/与动变爻|动变爻|动爻/g, "与实盘本卦依据")
+                  : card.responsibility;
+              const resp = cleanedResp ? `｜职责：${cleanedResp}` : "";
+              const hexBoundaryExtra =
+                cardHexState?.state === "static"
+                  ? "；当前为静卦，仅依本卦与静态依据分析，严禁补造动爻或变卦"
+                  : cardHexState?.state === "missing_or_invalid"
+                  ? "；当前动爻/卦象数据缺失或无效，须明确标缺，不臆断为静卦，亦不补造动变"
+                  : "";
               const boundary = card.forbid_natal_life_domains
-                ? "｜边界：仅围绕当次事件、盘面证据、近期应期与针对性准备作答，严禁扩写无关领域或超出盘面的长周期推演"
+                ? `｜边界：仅围绕当次事件、盘面证据、近期应期与针对性准备作答，严禁扩写无关领域或超出盘面的长周期推演${hexBoundaryExtra}`
                 : card.timing_unavailable_reason
-                ? `｜边界：${card.timing_unavailable_reason}`
-                : "｜边界：仅依本盘真实字段与有效运限推演，缺项标缺";
+                ? `｜边界：${card.timing_unavailable_reason}${hexBoundaryExtra}`
+                : `｜边界：仅依本盘真实字段与有效运限推演，缺项标缺${hexBoundaryExtra}`;
               return `${idx + 1}. **分章 ${idx + 1}（${title}）**${ts}${resp}${boundary}`;
             }),
           ]
@@ -450,30 +475,82 @@ function buildRoleAndFormatHeader(
 
   const spec = getSkillPromptSpec(skillId);
   const cAny = (contextJson && typeof contextJson === "object" ? contextJson : {}) as any;
+  const hexState = classifyHexagramMovingState(skillId, contextJson);
   const isKp249Prashna =
     skillId === "vedic-prashna" &&
     (Boolean(cAny?.kp_mapping) ||
       (Number.isInteger(cAny?.kp_number) && cAny.kp_number >= 1 && cAny.kp_number <= 249) ||
       /kp\s*1[-–]?249|报数编号[：:]\s*第\s*\d+\s*号/i.test(String(cAny?.prashna_mode || cAny?.summary_zh || "")));
-  const profile = isKp249Prashna
-    ? {
-        role: "你是精通印度 KP 1–249 报数卜卦的资深占星师，专精报数第一宫上升（子分区起点）、星座主/宿主/子主星（Sub-Lord）三级裁决与短期月亮过境应期；严禁混淆起盘时刻即时上升，亦不跨体系借用其他典籍。",
-        format: [
-          "## 一、问事速览（紧扣原始提问给出成败与节奏定性，严禁扩写完整人生）",
-          "## 二、KP 报数上升与三级主星拆解（严格依据报数编号对应的星座主、宿主、子主星与起止度分秒分析，不得用起盘即时上升替代报数上升）",
-          "## 三、阻力条件与短期月亮过境应期（仅基于已提供的 7 日过境与当盘信息推演，缺项标缺）",
-          "## 四、末尾摘要与现实行动建议（短段落、重点加粗）",
-        ],
-      }
-    : spec || SKILL_ROLE_CONFIG[skillId] || {
-    role: `你是精通【${skillName}】体系的资深中文术数分析师，严格依照本门典籍理法与固定盘面数据进行客观推演。`,
-    format: [
-      "1. 盘面核心结构与理法解析",
-      "2. 针对所问事项的深度推演",
-      "3. 关键时间节点与趋势研判",
-      "4. 务实行动建议与风险提醒",
-    ],
-  };
+
+  let effectiveBoundaryNote = spec?.boundaryNote;
+  let profile: { role: string; format: string[] };
+
+  if (isKp249Prashna) {
+    profile = {
+      role: "你是精通印度 KP 1–249 报数卜卦的资深占星师，专精报数第一宫上升（子分区起点）、星座主/宿主/子主星（Sub-Lord）三级裁决与短期月亮过境应期；严禁混淆起盘时刻即时上升，亦不跨体系借用其他典籍。",
+      format: [
+        "## 一、问事速览（紧扣原始提问给出成败与节奏定性，严禁扩写完整人生）",
+        "## 二、KP 报数上升与三级主星拆解（严格依据报数编号对应的星座主、宿主、子主星与起止度分秒分析，不得用起盘即时上升替代报数上升）",
+        "## 三、阻力条件与短期月亮过境应期（仅基于已提供的 7 日过境与当盘信息推演，缺项标缺）",
+        "## 四、末尾摘要与现实行动建议（短段落、重点加粗）",
+      ],
+    };
+  } else if (skillId === "dayan-yijing" && hexState?.state === "static") {
+    profile = {
+      role: "你是精通《周易》经传与大衍筮法的资深易学研习者，熟读《周易·系辞》《彖传》《象传》，当前为六爻安静静卦，专精本卦卦辞、上下卦象与时位义理推演。",
+      format: [
+        "## 一、问事速览（简短回应原始所问事项，不离题扩写人生）",
+        "## 二、本卦卦辞与上下卦象（当前为六爻安静静卦，严格引用实际起出的本卦卦辞与上下卦象推演，严禁改卦或补造动爻/变卦）",
+        "## 三、静卦义理与处境映射（以本卦卦辞、《彖传》《象传》及上下卦时位关系研判当下态势，不强行引入未出现的动爻爻辞）",
+        "## 四、末尾摘要与进退策略（短段落、重点加粗，给出可核实行动建议）",
+      ],
+    };
+    effectiveBoundaryNote = "严格锁定十八变原卦（当前为静卦，无动爻与变卦），仅依本卦与静态依据推演，不重起、不编造未给出的动爻或变卦。";
+  } else if (skillId === "dayan-yijing" && hexState?.state === "missing_or_invalid") {
+    profile = {
+      role: "你是精通《周易》经传与大衍筮法的资深易学研习者，熟读《周易·系辞》《彖传》《象传》，坚持依据真实成卦数据严谨推演，缺项标缺、不臆断静卦亦不补造动变。",
+      format: [
+        "## 一、问事速览（简短回应原始所问事项，并先说明当前卦象/动爻数据缺失或无效的边界，不离题扩写人生）",
+        "## 二、已有本卦依据核验（仅依据实际提供的已核实字段拆解；缺失或无效的卦象、爻位与动爻信息必须明确标缺，严禁臆断为静卦或补造变卦）",
+        "## 三、缺失项标明与补全条件（说明需补全真实六爻与有效动爻记录后方可进一步推演，不得强行展开未提供的动爻分析）",
+        "## 四、末尾摘要与现实核实建议（短段落、重点加粗，给出谨慎可核实的行动建议）",
+      ],
+    };
+    effectiveBoundaryNote = "当前盘面缺少完整卦象或有效动爻记录，必须明确标缺，严禁臆断为静卦，亦严禁补造动爻、变卦或未给出的爻辞。";
+  } else if (skillId === "liuyao-divination" && hexState?.state === "static") {
+    profile = {
+      role: "你是精通六爻纳甲预测学的资深断卦师，熟读《增删卜易》《卜筮正宗》《黄金策》，当前为六爻安静静卦，专精取用神、世应关系、六神、原神忌神仇神静态生克、旬空月破与日辰月建旺衰。",
+      format: [
+        "## 一、问事速览（紧扣原始问事给出直截了当的初步定性，严禁扩写完整人生）",
+        "## 二、取用神与日月旺衰（明确取用依据、世应关系、月建日辰生克与旬空月破状态）",
+        "## 三、静卦六神与原忌仇神生克（当前为六爻安静静卦，仅拆解本卦用神、世应、六神及原神/忌神/仇神静态生克与暗动/旬空条件；严禁补造动爻或变卦）",
+        "## 四、成败判断与应期窗口（紧扣当次起卦的时间尺度与静态旺衰、冲合出空应期节点展开）",
+        "## 五、末尾摘要与现实应对建议（短段落、重点加粗，列出可执行建议与核实条件）",
+      ],
+    };
+    effectiveBoundaryNote = "紧扣原始问事，当前为静卦，仅依本卦、世应、日月建与静态生克断卦，不重摇原卦，严禁补造动爻或变卦。";
+  } else if (skillId === "liuyao-divination" && hexState?.state === "missing_or_invalid") {
+    profile = {
+      role: "你是精通六爻纳甲预测学的资深断卦师，熟读《增删卜易》《卜筮正宗》《黄金策》，坚持依据真实起卦排盘数据严谨推演，缺项标缺、不臆断静卦亦不补造动变。",
+      format: [
+        "## 一、问事速览（紧扣原始问事并先说明当前排盘/动爻数据缺失或无效的边界，严禁扩写完整人生）",
+        "## 二、已有排盘要素核验（仅依据实际提供的干支、旬空、世应或卦象字段展开；未提供或无效的爻位与动爻信息必须明确标缺，严禁臆断为静卦或补造变卦）",
+        "## 三、缺失项标明与补全条件（明确指出因缺少有效动爻或完整六爻记录，暂停动变推演，严禁无据补造）",
+        "## 四、现实应对与核实建议（短段落、重点加粗，列出可执行建议与补全排盘后的核验条件）",
+      ],
+    };
+    effectiveBoundaryNote = "当前排盘缺少完整六爻或有效动爻记录，必须明确标缺，严禁臆断为静卦，亦严禁补造动爻、变卦或世应信息。";
+  } else {
+    profile = spec || SKILL_ROLE_CONFIG[skillId] || {
+      role: `你是精通【${skillName}】体系的资深中文术数分析师，严格依照本门典籍理法与固定盘面数据进行客观推演。`,
+      format: [
+        "1. 盘面核心结构与理法解析",
+        "2. 针对所问事项的深度推演",
+        "3. 关键时间节点与趋势研判",
+        "4. 务实行动建议与风险提醒",
+      ],
+    };
+  }
 
   return [
     "# 角色",
@@ -485,7 +562,7 @@ function buildRoleAndFormatHeader(
     "- 每条核心论断须从盘面实证与参考古籍理法清晰推导，给出具体时间节点与务实建议。",
     ...(spec
       ? [
-          `- 专业边界：${spec.boundaryNote}`,
+          `- 专业边界：${effectiveBoundaryNote || spec.boundaryNote}`,
           "- 盘面未提供的数据或细节资料必须明确标缺，严禁补造数据或伪造引文。",
           mobileMarkdownRule,
         ]
@@ -635,10 +712,17 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
   }
 
   if (skillId === "liuyao-divination" && Array.isArray(c?.yao_rows)) {
+    const liuyaoState = classifyHexagramMovingState("liuyao-divination", ctx);
     lines.push("├六爻纳甲排盘");
     lines.push(`│ ├起卦时间：${c.time || "-"}（干支：${c.sizhu || "-"}，日空：${c.xunkong || "-"}）`);
     lines.push(`│ ├占问类别：${c.intent || "通用"}`);
-    lines.push(`│ ├本卦变卦：${c.original_hexagram} → ${c.changed_hexagram}`);
+    if (liuyaoState?.state === "static") {
+      lines.push(`│ ├本卦卦象：${c.original_hexagram || "-"}（静卦，无动爻与变卦）`);
+    } else if (liuyaoState?.state === "missing_or_invalid") {
+      lines.push(`│ ├本卦卦象：${c.original_hexagram || "缺失"}（动爻状态缺失或无效，不臆断为静卦）`);
+    } else {
+      lines.push(`│ ├本卦变卦：${c.original_hexagram} → ${c.changed_hexagram}`);
+    }
     const rev = [...c.yao_rows].reverse();
     rev.forEach((r: any, idx: number) => {
       const mark = idx === rev.length - 1 ? "│ └" : "│ ├";
@@ -649,10 +733,21 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
   }
 
   if (skillId === "dayan-yijing") {
+    const dayanState = classifyHexagramMovingState("dayan-yijing", ctx);
     lines.push("├大衍筮法成卦");
     lines.push(`│ ├起卦时间：${c.time || "-"}（干支：${c.gan_zhi || "-"}）`);
-    lines.push(`│ ├本卦变卦：${c.original_hexagram} → ${c.changed_hexagram}`);
-    lines.push(`│ └六爻明细：${(c.lines || []).join("、")}（动爻：${(c.moving_lines || []).join("、") || "无动爻"}）`);
+    if (dayanState?.state === "static") {
+      lines.push(`│ ├本卦卦象：${c.original_hexagram || "-"}（静卦，无动爻与变卦）`);
+      lines.push(`│ └六爻明细：${Array.isArray(c.lines) && c.lines.length > 0 ? c.lines.join("、") : "未提供"}（静卦，无动爻）`);
+    } else if (dayanState?.state === "missing_or_invalid") {
+      lines.push(`│ ├本卦卦象：${c.original_hexagram || "缺失（未提供有效卦象数据）"}`);
+      lines.push(
+        `│ └六爻与动爻：${Array.isArray(c.lines) && c.lines.length > 0 ? `${c.lines.join("、")}（动爻状态缺失或无效，不臆断为静卦）` : "缺失或无效（数据不足，不臆断为静卦）"}`
+      );
+    } else {
+      lines.push(`│ ├本卦变卦：${c.original_hexagram} → ${c.changed_hexagram}`);
+      lines.push(`│ └六爻明细：${(c.lines || []).join("、")}（动爻：${(c.moving_lines || []).join("、")}）`);
+    }
     return lines.join("\n");
   }
 
@@ -682,7 +777,19 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
         ? `【分章 ${idx + 1}：${card.chapter_title} · ${card.system_name}】`
         : `【分盘 ${idx + 1}：${card.system_name}】`;
       lines.push(heading);
-      if (card.responsibility) lines.push(`├分章职责：${card.responsibility}`);
+      const cardSubCtx =
+        card.sub_context &&
+        typeof card.sub_context === "object" &&
+        !Array.isArray(card.sub_context) &&
+        Object.keys(card.sub_context).length > 0
+          ? (card.sub_context as Record<string, unknown>)
+          : { summary_zh: card.summary_zh || "" };
+      const cardHexState = classifyHexagramMovingState(card.system_id, cardSubCtx);
+      const cleanedResp =
+        card.responsibility && cardHexState && cardHexState.state !== "moving"
+          ? card.responsibility.replace(/与动变爻|动变爻|动爻/g, "与实盘本卦依据")
+          : card.responsibility;
+      if (cleanedResp) lines.push(`├分章职责：${cleanedResp}`);
       if (card.time_scale_label) lines.push(`├时间尺度：${card.time_scale_label}`);
       if (Array.isArray(card.required_inputs) && card.required_inputs.length > 0) {
         lines.push(`├所需输入：${card.required_inputs.join("、")}`);
@@ -1025,6 +1132,18 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     const seenQuoteIds = new Set<string>();
 
     for (const card of evidenceCards) {
+      // V5-S6-C.3+: 显式空/无效 sub_context 或不完整甲乙身份时禁用本分盘古籍引用，保持与导游/智能讲解一致
+      const hasInvalidStructuredSubCtx =
+        card.sub_context !== undefined &&
+        (!card.sub_context ||
+          typeof card.sub_context !== "object" ||
+          Array.isArray(card.sub_context) ||
+          Object.keys(card.sub_context).length === 0);
+      const hasInvalidIdentity =
+        card.person_scope !== undefined && !validateCrossSystemSubCardIdentity(card).valid;
+      if (hasInvalidStructuredSubCtx || hasInvalidIdentity) {
+        continue;
+      }
       const cardTerms =
         Array.isArray(card.chart_terms) && card.chart_terms.length > 0
           ? card.chart_terms
@@ -1234,11 +1353,33 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     anchorYear,
     question: opts.question,
   });
+  const sanitizedSelectedDirections = filterEligibleDirectionsForChart(
+    opts.skillId,
+    opts.selectedDirections,
+    opts.contextJson
+  );
+  const sanitizedPerSystemDirections = opts.perSystemDirections
+    ? Object.fromEntries(
+        Object.entries(opts.perSystemDirections).map(([sid, dirs]) => {
+          const matchedCard = evidenceCards?.find((c) => c.system_id === sid);
+          const cardCtx =
+            matchedCard?.sub_context &&
+            typeof matchedCard.sub_context === "object" &&
+            !Array.isArray(matchedCard.sub_context) &&
+            Object.keys(matchedCard.sub_context).length > 0
+              ? (matchedCard.sub_context as Record<string, unknown>)
+              : matchedCard
+              ? { summary_zh: matchedCard.summary_zh || "" }
+              : undefined;
+          return [sid, filterEligibleDirectionsForChart(sid, dirs, cardCtx) ?? []];
+        })
+      )
+    : undefined;
   const enhancementArgs = {
     skillId: opts.skillId,
     question: opts.question,
     contextJson: opts.contextJson,
-    selectedDirections: opts.selectedDirections,
+    selectedDirections: sanitizedSelectedDirections,
     selectedDomains: opts.selectedDomains,
     includeFiveYearTrend: opts.includeFiveYearTrend,
     includeCoreAdvice: opts.includeCoreAdvice,
@@ -1256,10 +1397,18 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   const enhancementBlock = buildStructuredEnhancementBlock(enhancementArgs);
   const personalizationLines = buildPersonalizationLines({
     ...opts,
+    selectedDirections: sanitizedSelectedDirections,
+    perSystemDirections: sanitizedPerSystemDirections,
     allowLifeDomains: cap.allowLifeDomains,
   });
   const headerWithPersonalization =
-    opts.stance || opts.expression || opts.depth || opts.citationMode || opts.selectedDirections?.length
+    opts.stance ||
+    opts.expression ||
+    opts.depth ||
+    opts.citationMode ||
+    (sanitizedSelectedDirections && sanitizedSelectedDirections.length > 0) ||
+    (sanitizedPerSystemDirections &&
+      Object.values(sanitizedPerSystemDirections).some((dirs) => dirs.length > 0))
       ? `${baseHeaderBlock}\n\n## 个性化分析配置\n${personalizationLines.join("\n")}`
       : baseHeaderBlock;
   const headerBlock = `${headerWithPersonalization}\n\n${enhancementBlock}`;
@@ -1290,29 +1439,42 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     `${headerBlock}${langInstruction}${refSections ? `\n\n${refSections}` : ""}`,
     locale
   );
-  const dedupAttached: PromptAttachedItem[] = [];
-  if (opts.attachedItems && opts.attachedItems.length > 0) {
-    const seen = new Set<string>();
-    for (const item of opts.attachedItems) {
-      if (!item.id || seen.has(item.id)) continue;
-      seen.add(item.id);
-      dedupAttached.push(item);
-    }
-  }
-  const chartFactorBlock = dedupAttached.filter((i) => i.kind === "chart_factor").length > 0
+  const dedupAttached = filterAttachedItemsForSession(
+    opts.attachedItems,
+    opts.reportId,
+    opts.skillId,
+    opts.contextJson
+  );
+  const chartFactorItems = dedupAttached.filter(
+    (i) => i.kind === "chart_factor" || i.provenanceTier === "project_rule" || i.provenanceTier === "compiled_digest"
+  );
+  const verbatimQuoteItems = dedupAttached.filter(
+    (i) =>
+      i.kind === "classic_quote" &&
+      i.provenanceTier !== "project_rule" &&
+      i.provenanceTier !== "compiled_digest"
+  );
+  const formatScopeTag = (i: PromptAttachedItem): string => {
+    if (opts.skillId !== "cross-system") return "";
+    const parts = [
+      i.chapterTitle && !i.label.includes(i.chapterTitle) ? i.chapterTitle : "",
+      i.systemName && !i.label.includes(i.systemName) ? i.systemName : "",
+      i.personScopeLabel && !i.label.includes("甲方") && !i.label.includes("双人") ? i.personScopeLabel : "",
+    ].filter(Boolean);
+    return parts.length > 0 ? `[${parts.join(" · ")}] ` : "";
+  };
+  const chartFactorBlock = chartFactorItems.length > 0
     ? [
-        "【用户点选的盘面分析重点（请优先结合以下要素展开）】",
-        ...dedupAttached
-          .filter((i) => i.kind === "chart_factor")
-          .map((i, idx) => `${idx + 1}. ${i.label}：${i.detail}`),
+        "【用户点选的盘面分析重点（含整理释义/项目规则，非古籍原文，请优先结合以下要素展开）】",
+        ...chartFactorItems.map((i, idx) => `${idx + 1}. ${formatScopeTag(i)}${i.label}：${i.detail}`),
       ].join("\n")
     : "";
-  const classicQuoteBlock = dedupAttached.filter((i) => i.kind === "classic_quote").length > 0
+  const classicQuoteBlock = verbatimQuoteItems.length > 0
     ? [
         "【用户自选附带的古籍原文（带真实出处，请结合核验）】",
-        ...dedupAttached
-          .filter((i) => i.kind === "classic_quote")
-          .map((i, idx) => `${idx + 1}. ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`),
+        ...verbatimQuoteItems.map(
+          (i, idx) => `${idx + 1}. ${formatScopeTag(i)}${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`
+        ),
       ].join("\n")
     : "";
 
@@ -1349,11 +1511,23 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
   if (evidenceCards && evidenceCards.length > 0) {
     crossSystemSegments = evidenceCards.map((card) => {
       const forbidNatal = Boolean(card.forbid_natal_life_domains);
+      const cardCtx: Record<string, unknown> =
+        card.sub_context &&
+        typeof card.sub_context === "object" &&
+        !Array.isArray(card.sub_context) &&
+        Object.keys(card.sub_context).length > 0
+          ? (card.sub_context as Record<string, unknown>)
+          : { summary_zh: card.summary_zh || "" };
+      const subDirs = filterEligibleDirectionsForChart(
+        card.system_id,
+        sanitizedPerSystemDirections?.[card.system_id] ?? sanitizedSelectedDirections,
+        cardCtx
+      );
       const subEnhArgs = {
         skillId: card.system_id,
         question: opts.question,
-        contextJson: { summary_zh: card.summary_zh || "" },
-        selectedDirections: opts.perSystemDirections?.[card.system_id] ?? opts.selectedDirections,
+        contextJson: cardCtx,
+        selectedDirections: subDirs,
         selectedDomains: forbidNatal ? undefined : opts.selectedDomains,
         includeFiveYearTrend: forbidNatal
           ? false
@@ -1372,13 +1546,18 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         opts.tone,
         "independent_then_compare",
         subFormatExtras,
-        { summary_zh: card.summary_zh || "" }
+        cardCtx
       );
       const subEnhancement = buildStructuredEnhancementBlock(subEnhArgs);
       const subRef = perCardRefMap.get(card.system_id) || "";
+      const cardHexState = classifyHexagramMovingState(card.system_id, cardCtx);
+      const cleanedResp =
+        card.responsibility && cardHexState && cardHexState.state !== "moving"
+          ? card.responsibility.replace(/与动变爻|动变爻|动爻/g, "与实盘本卦依据")
+          : card.responsibility;
       const roleLines = [
         card.chapter_title ? `【本分章主题】${card.chapter_title}` : "",
-        card.responsibility ? `【本分章职责】${card.responsibility}` : "",
+        cleanedResp ? `【本分章职责】${cleanedResp}` : "",
         card.time_scale_label ? `【时间尺度】${card.time_scale_label}` : "",
       ].filter(Boolean);
       const subPrompt = formatByLocale(
@@ -1430,7 +1609,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     contextJson: opts.contextJson,
     fullStandalonePrompt,
     anchorYear,
-    selectedDirections: opts.selectedDirections,
+    selectedDirections: sanitizedSelectedDirections,
     crossSystemMode: crossMode,
     classics,
     fullBookExcerpts: fullBookExcerptsAll,

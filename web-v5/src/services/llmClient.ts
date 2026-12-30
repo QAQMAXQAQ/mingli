@@ -1,5 +1,9 @@
 import { loadSettings } from "../storage";
-import { buildUnifiedPrompt, type RuleInjectionMode } from "./promptBuilder";
+import {
+  buildCrossSystemPersonScope,
+  filterAttachedItemsForSession,
+} from "./guideExplainer/crossSystemGuided";
+import { buildUnifiedPrompt, formatChartDataChinese, type RuleInjectionMode } from "./promptBuilder";
 import { buildStructuredEnhancementBlock, resolvePromptCapabilities } from "./promptEnhancements";
 import { computePromptFingerprint, type NineStepAuditReport } from "./promptNineStep";
 import { estimatePromptStats, type PromptTextStats } from "./promptWorkspaceUtils";
@@ -8,6 +12,7 @@ import type {
   AppSettings,
   ChatMessage,
   ClassicCitationMode,
+  CrossSystemEvidenceCard,
   CrossSystemMode,
   KanxiangFeature,
   LifeDomainKey,
@@ -266,6 +271,7 @@ export interface InterpretDirectParams {
   includeCoreAdvice?: boolean;
   crossSystemMode?: CrossSystemMode;
   attachedItems?: PromptAttachedItem[];
+  reportId?: string;
   guideContext?: ReportGuideContext;
   /** U08 & V5-S4: 预览区/编辑区确认后的完整提示词稿件，保证预览 = 复制 = 内置发送 100% 一致 */
   customEditedPrompt?: string;
@@ -326,6 +332,7 @@ export async function resolveBuiltinAiSendPayload(
     includeCoreAdvice: params.includeCoreAdvice,
     crossSystemMode: params.crossSystemMode,
     attachedItems: params.attachedItems,
+    reportId: params.reportId,
     guideContext: params.guideContext,
   });
 
@@ -482,6 +489,7 @@ function getFollowupToneConstraint(tone: ToneMode): string {
 }
 
 export interface FollowupDirectParams {
+  reportId?: string;
   skillId: string;
   contextJson: Record<string, unknown>;
   history: ChatMessage[];
@@ -491,6 +499,7 @@ export interface FollowupDirectParams {
   readingSummary?: string;
   transitDate?: string;
   transitScope?: "natal_only" | "single_day" | "next_7_days";
+  crossSystemMode?: CrossSystemMode;
   attachedItems?: PromptAttachedItem[];
   signal?: AbortSignal;
 }
@@ -503,11 +512,14 @@ export async function resolveBuiltinFollowupPayload(
   const baseSysPrompt = await loadSkillSystemPrompt(params.skillId, params.tone);
   const toneConstraint = getFollowupToneConstraint(params.tone);
   const anchorYear = Number((params.transitDate || "").slice(0, 4)) || new Date().getFullYear();
+  const isCross = params.skillId === "cross-system";
   const cap = resolvePromptCapabilities(params.skillId, params.contextJson, {
     anchorYear,
     question: params.message || params.originalQuestion,
   });
-  const timingGuard = !cap.allowFiveYearTrend
+  const timingGuard = isCross
+    ? "【合参分章与防串用约束】严格按照各分章独立核查，严禁跨体系补数据、不得把双人对象混入单人或事件分章、严禁把整理释义或项目规则冒充古籍原文，缺项必须明确标缺。"
+    : !cap.allowFiveYearTrend
     ? cap.purpose === "natal_birth"
       ? "【运限边界约束】当前盘面运限区间未完整覆盖基准年前后 5 年，追问中严禁强行推演或补造前后 5 年走势。"
       : "【适用范围约束】本轮追问仅围绕当前所问事项与本门盘面既有信息展开，紧扣本体系口径、关键条件与针对性建议，严禁擅自扩写无关领域、超出盘面依据的长周期推演或混入其他体系术语。"
@@ -530,18 +542,63 @@ export async function resolveBuiltinFollowupPayload(
       ? "仅本命/原卦"
       : "当日流日";
 
-  const attachedFocuses = (params.attachedItems || []).filter((i) => i.kind === "chart_factor");
-  const attachedQuotes = (params.attachedItems || []).filter((i) => i.kind === "classic_quote");
+  const sanitizedAttached = filterAttachedItemsForSession(
+    params.attachedItems,
+    params.reportId,
+    params.skillId,
+    params.contextJson
+  );
+  const attachedFocuses = sanitizedAttached.filter(
+    (i) => i.kind === "chart_factor" || i.provenanceTier === "project_rule" || i.provenanceTier === "compiled_digest"
+  );
+  const attachedQuotes = sanitizedAttached.filter(
+    (i) =>
+      i.kind === "classic_quote" &&
+      i.provenanceTier !== "project_rule" &&
+      i.provenanceTier !== "compiled_digest"
+  );
   const attachedContextBlock =
     attachedFocuses.length > 0 || attachedQuotes.length > 0
       ? [
-          "【用户选定分析重点与引文依据（本轮追问请延续参考）】",
-          ...attachedFocuses.map((i, idx) => `- [重点 ${idx + 1}] ${i.label}：${i.detail}`),
+          "【用户选定分析重点与引文依据（本轮追问请延续参考；整理释义/项目规则与古籍原文已分层）】",
+          ...attachedFocuses.map((i, idx) => `- [重点/释义 ${idx + 1}] ${i.label}：${i.detail}`),
           ...attachedQuotes.map(
-            (i, idx) => `- [引文 ${idx + 1}] ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`
+            (i, idx) => `- [古籍原文 ${idx + 1}] ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`
           ),
         ].join("\n")
       : "";
+
+  let lockedChartBlock: string;
+  if (isCross && Array.isArray((params.contextJson as { evidence_cards?: unknown })?.evidence_cards)) {
+    const cards = (params.contextJson as { evidence_cards: CrossSystemEvidenceCard[] }).evidence_cards;
+    const scopeLines = cards.map((card, idx) => {
+      const pScope = buildCrossSystemPersonScope(card);
+      const chapterLabel = card.chapter_title
+        ? `分章 ${idx + 1}：${card.chapter_title}（${card.system_name}）`
+        : `分盘 ${idx + 1}：${card.system_name}`;
+      return `- ${chapterLabel}｜作用域：${pScope.label}${card.forbid_natal_life_domains ? "｜严禁套用通用六领域与多年大运" : ""}`;
+    });
+    const compactCtx = {
+      ...params.contextJson,
+      evidence_cards: cards.map(({ sub_context: _omitSub, ...rest }) => rest),
+    };
+    lockedChartBlock = [
+      "【合参分章作用域与独立证据（严禁跨体系或跨人物混用，严禁重排）】",
+      ...scopeLines,
+      "",
+      formatChartDataChinese("cross-system", params.contextJson),
+      "```json",
+      JSON.stringify(compactCtx).slice(0, 12000),
+      "```",
+    ].join("\n");
+  } else {
+    lockedChartBlock = [
+      "【已锁定的原始确定性盘面/卦象数据（严禁重排、严禁改卦）】",
+      "```json",
+      JSON.stringify(params.contextJson).slice(0, 12000),
+      "```",
+    ].join("\n");
+  }
 
   const userPrompt = [
     `当前追问模块：${params.skillId}`,
@@ -549,10 +606,7 @@ export async function resolveBuiltinFollowupPayload(
     params.transitDate ? `分析基准日期与范围：${params.transitDate}（${scopeLabel}）` : "",
     params.readingSummary ? `【已有报告解读依据摘要】\n${params.readingSummary.slice(0, 1200)}` : "",
     attachedContextBlock,
-    "【已锁定的原始确定性盘面/卦象数据（严禁重排、严禁改卦）】",
-    "```json",
-    JSON.stringify(params.contextJson).slice(0, 12000),
-    "```",
+    lockedChartBlock,
     histText ? `\n【历史对话】\n${histText}\n` : "",
     `【本轮用户追问】\n${params.message}`,
   ]

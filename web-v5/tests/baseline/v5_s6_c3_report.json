@@ -1,0 +1,140 @@
+{
+  "stage": "V5-S6-C.3",
+  "title": "多术数合参分体系导游讲解、作用域防污染与全链路一致验收报告",
+  "generated_at": "2026-12-30T12:25:00+08:00",
+  "baseline_commit": "aef8cd6",
+  "scope_isolation": {
+    "modified_directory": "web-v5/",
+    "v4_untouched": true,
+    "mingyu_frozen_and_untouched": true,
+    "docs_untouched": true,
+    "workflows_untouched": true,
+    "git_committed_or_pushed": false,
+    "s7_not_started": true
+  },
+  "delivered_changes": [
+    {
+      "file": "web-v5/src/types.ts",
+      "summary": "扩展 CrossSystemEvidenceCard（sub_card_id、sub_context、person_scope、person_a、person_b、cast_meta）与 PromptAttachedItem（reportId、subCardId、systemId、systemName、chapterTitle、personScopeKey、personScopeLabel、provenanceTier）。"
+    },
+    {
+      "file": "web-v5/src/services/crossSystemExecutor.ts",
+      "summary": "为每个合参分盘写入独立 sub_card_id、原始离线引擎 sub_context、person_scope 与按需人物/起课元数据（非生辰体系不混入个人生辰，单人体系不混入乙方），并对同名甲乙双人档案显式区分标识。"
+    },
+    {
+      "file": "web-v5/src/services/guideExplainer/crossSystemGuided.ts",
+      "summary": "新增合参分体系导游提取器 extractCrossSystemGuidedOverview、子盘出处解析 resolveCrossSystemFocusDetail、作用域绑定 bindAttachedItemToScope、以及防跨报告/跨体系/跨人物/同名/取消替换污染的 filterAttachedItemsForSession；强制项目整理规则与整理释义不得伪装逐字古籍原文。"
+    },
+    {
+      "file": "web-v5/src/services/guideExplainerPilot.ts",
+      "summary": "统一门面导出合参导游与作用域隔离 API。"
+    },
+    {
+      "file": "web-v5/src/components/v5/GuidedCrossSystemPanel.tsx",
+      "summary": "新增多术数合参分体系导游面板：支持分盘筛选、单人/双人同名/起课作用域标注、动态重点白话讲解与实际字段回查、独立选入/取消重点与核查本体系古籍、以及无损切换专业四栏。"
+    },
+    {
+      "file": "web-v5/src/components/KnowledgeCitationSheet.tsx",
+      "summary": "支持 resolveAttachId 子盘作用域映射与 provenanceTier 显式标注，防止多体系共享词条串用及整理释义/项目规则冒充逐字原文。"
+    },
+    {
+      "file": "web-v5/src/screens/ReportChatScreen.tsx",
+      "summary": "接入 crossSystemOverview 导游模式与无损 Guide<->Pro 模式切换；加载与切换报告时自动过滤失效/跨报告已选项；出处弹窗绑定当前报告与子盘；透传 reportId 与 crossSystemMode 至提示词、内置 AI 与追问。"
+    },
+    {
+      "file": "web-v5/src/services/promptBuilder.ts",
+      "summary": "在生成提示词前执行 filterAttachedItemsForSession 作用域过滤，将盘面重点/整理释义/项目规则与逐字古籍原文严格分层展示，默认无附带项时保持 174 份基线逐字节不变。"
+    },
+    {
+      "file": "web-v5/src/services/promptWorkspaceUtils.ts",
+      "summary": "离线外部 AI 追问生成器接入合参分章作用域、时间尺度与边界、以及已绑定当前报告的重点与古籍原文（无需 API Key）。"
+    },
+    {
+      "file": "web-v5/src/components/ExternalFollowupModal.tsx",
+      "summary": "透传 reportId、crossSystemMode 与 attachedItems 至 buildExternalFollowupPrompt。"
+    },
+    {
+      "file": "web-v5/src/components/PromptExportSheet.tsx",
+      "summary": "透传 reportId 至 buildUnifiedPrompt 及 ExternalFollowupModal，并同步合参模式与已选重点/引文。"
+    },
+    {
+      "file": "web-v5/src/services/llmClient.ts",
+      "summary": "在 resolveBuiltinAiSendPayload 与 resolveBuiltinFollowupPayload 中透传 reportId 与作用域过滤；合参内置追问显式输出分章作用域与独立证据并剔除冗余 sub_context 防止 12,000 字符截断后半章。"
+    }
+  ],
+  "verification_results": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 149,
+      "failed": 0,
+      "new_tests_added": [
+        "V5-S6-C3-01",
+        "V5-S6-C3-02",
+        "V5-S6-C3-03",
+        "V5-S6-C3-04"
+      ]
+    },
+    "regression_new_york_tz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 149,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "5.91s",
+      "notes": "保留既有 Vite >500 kB chunk 体积提示，留待 S9 统一优化。"
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 49,
+      "failed": 0,
+      "new_tests_added": [
+        "V5-S6-C3-E2E-01",
+        "V5-S6-C3-E2E-02"
+      ]
+    },
+    "playwright_prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0
+    },
+    "baseline_174_prompt_matrix": {
+      "expected_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "changed_count": 0,
+      "mingyu_4_scenarios_changed": 0,
+      "explanation": "未改动任何排盘/抽牌算法与默认无附带项的提示词正文，174 份默认基准 0 差异。"
+    }
+  },
+  "channel_parity_and_model_separation": {
+    "offline_no_key_verified": true,
+    "channels_verified": {
+      "prompt_preview": "PASS（与实际剪贴板复制、内置 AI 发送载荷逐字一致）",
+      "actual_clipboard_copy": "PASS（移动端 390px 实测复制文本 === 预览文本）",
+      "builtin_ai_send_mock": "PASS（拦截模拟接口请求体 messages[1].content === 预览文本，严格保留限定词与分章）",
+      "builtin_followup_mock": "PASS（预览与实际模拟请求体均包含合参分章作用域、独立证据、严格限定词与已绑定重点/古籍原文）",
+      "external_followup_offline": "PASS（零密钥离线生成并复制，包含合参分章作用域、限定词、已选重点与古籍原文，未混入整理释义冒充原文）"
+    },
+    "mock_vs_real_model_record": {
+      "mock_api_calls": "已通过 Playwright route 拦截 https://mock-s6c3-llm.example.test/v1/chat/completions 完成首次解读与内置追问载荷核验（0 真实费用）。",
+      "real_paid_model_calls": "未执行（按要求禁用真实密钥与付费 API 调用，真模型实测效果与真实线上延迟留待人工或后续真机阶段另行验证）。"
+    }
+  },
+  "limitations_and_uncovered_items": [
+    "未调用真实付费大模型 API 或真实个人密钥，内置 AI 与内置追问仅验证了本地载荷构造、模拟 HTTP 请求体与 UI 渲染闭环。",
+    "未在真实物理 Android / iOS 手机设备上实测触控与系统剪贴板（当前由 Playwright 390x844 移动端视口与剪贴板 Spy 验证，真机验收按路线图归入 S9）。",
+    "旧版历史合参记录（未保存 sub_context 字段的早期会话）在合参导游模式下按「无据不编」原则显示结构化字段缺失提示，不反推或编造重点。",
+    "命宇综合（mingyu）仍按路线图保持冻结暂缓，未纳入合参导游重点提取。",
+    "生产构建仍存在 Vite >500 kB chunk 体积提醒，按路线图留待 S9 专项优化。",
+    "S7 外部 AI 回答检查与 S8 事件档案/隐私复盘未提前开发。"
+  ]
+}

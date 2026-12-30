@@ -648,8 +648,8 @@ export const S3_UNADAPTED_MODULE_REASONS: Readonly<Record<string, string>> = {
   "tenpai-kanxiang": "依赖照片上传与外部视觉 API Key，无离线识图模型，不纳入离线自动推荐。",
   "vedic-reader": "依赖外部星盘截图上传与视觉 API Key，不纳入离线自动推荐。",
   "vedic-rectifier": "属于需要多条过往重大事件年表人工校验的生时校准辅助工具，暂未适配自动推荐。",
-  mingyu: "属于多子体系综合汇总入口，导游推荐优先指向职责单一的独立术数模块。",
-  "vedic-calculator": "属于专业恒星黄道参数计算器，导游推荐统一由吠陀本命模块承接。",
+  mingyu: "属于多子体系综合汇总入口，智能推荐优先指向职责单一的独立术数模块。",
+  "vedic-calculator": "属于专业恒星黄道参数计算器，智能推荐统一由吠陀本命模块承接。",
   "lianshan-yi": "先秦《连山》原典早已散佚，仅保留在探索页供象数思路研习，不自动推荐。",
   "taiyi-skill": "属于年份级宏观大势历数模型，不适用于日常个人或具体事件自动推荐。",
   lingqijing: "属于古占藏经阁专题，保留探索页手动体验，不纳入首轮自动推荐。",
@@ -703,6 +703,6 @@ export function getModuleV5Meta(skillId: string): ModuleV5Metadata & {
     scopeAndLimits: "请结合实际问题与手头资料谨慎参考。",
     knownGaps: "待补充详细元信息。",
     recommendationStatus: "unadapted",
-    unadaptedReason: "模块尚未完成 V5 导游适配验证，仅支持探索页手动选用。",
+    unadaptedReason: "模块尚未完成 V5 智能适配验证，仅支持探索页手动选用。",
   };
 }

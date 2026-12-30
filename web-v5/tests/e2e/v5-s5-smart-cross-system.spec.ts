@@ -95,7 +95,7 @@ test.describe("V5 S5 Smart Cross-System Mobile Browser E2E", () => {
       await expect(page.getByTestId("v5-s5-evidence-card-bazi")).toBeVisible();
       await expect(page.getByTestId("v5-s5-evidence-card-liuyao-divination")).toBeVisible();
       const lockedLiuyaoText = await page.getByTestId("v5-s5-evidence-card-liuyao-divination").innerText();
-      expect(lockedLiuyaoText).toContain("本卦变卦");
+      expect(lockedLiuyaoText).toMatch(/本卦变卦|本卦卦象/);
 
       // Switch to Prompt tab and verify split-chapter prompt, nine-step pass, and mode toggle
       await page.getByRole("tab", { name: "提示词" }).click();

@@ -5,6 +5,8 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Edit3,
   Info,
@@ -117,6 +119,11 @@ export const GuideRecommendationView: React.FC<Props> = ({
   const [selectedCrossMode, setSelectedCrossMode] = useState<CrossSystemMode>(
     crossRec.plan?.defaultCrossMode ?? "independent_then_compare"
   );
+  const [showPrimaryDetails, setShowPrimaryDetails] = useState(false);
+  const [expandedAltDetails, setExpandedAltDetails] = useState<Record<string, boolean>>({});
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+
+  const visibleAlternatives = useMemo(() => result.alternatives.slice(0, 2), [result.alternatives]);
 
   useEffect(() => {
     setCustomPlan(crossRec.plan);
@@ -607,37 +614,59 @@ export const GuideRecommendationView: React.FC<Props> = ({
               )}
 
               <div className="space-y-2 text-xs sm:text-sm leading-relaxed">
-                <p className="text-ink">
-                  <span className="font-semibold text-gold">推荐理由：</span>
+                <p data-testid="v5-s3-primary-reason" className="text-ink font-bold">
+                  <span className="text-gold">推荐理由：</span>
                   {result.primary.reason}
                 </p>
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-xs text-inkMuted font-medium">所需资料清单：</span>
-                  {result.primary.requiredMaterials.map((m) => (
-                    <span
-                      key={m}
-                      className="text-[11px] px-2 py-0.5 rounded-lg bg-obsidian border border-line text-ink"
-                    >
-                      {m}
-                    </span>
-                  ))}
-                </div>
+                <button
+                  type="button"
+                  data-testid="v5-s3-primary-details-toggle"
+                  onClick={() => setShowPrimaryDetails((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold font-medium"
+                >
+                  <span>
+                    {showPrimaryDetails
+                      ? "收起所需资料与适用限制"
+                      : `展开所需资料（${result.primary.requiredMaterials.length} 项）与适用限制`}
+                  </span>
+                  {showPrimaryDetails ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
 
-                <div className="rounded-2xl bg-obsidian border border-line/80 p-3 space-y-1 text-xs text-inkMuted">
-                  <div>
-                    <strong className="text-ink">适用范围与限制：</strong>
-                    {result.primary.scopeAndLimits}
+                {showPrimaryDetails && (
+                  <div data-testid="v5-s3-primary-details-body" className="space-y-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-inkMuted font-medium">所需资料清单：</span>
+                      {result.primary.requiredMaterials.map((m) => (
+                        <span
+                          key={m}
+                          className="text-[11px] px-2 py-0.5 rounded-lg bg-obsidian border border-line text-ink"
+                        >
+                          {m}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="rounded-2xl bg-obsidian border border-line/80 p-3 space-y-1 text-xs text-inkMuted">
+                      <div>
+                        <strong className="text-ink">适用范围与限制：</strong>
+                        {result.primary.scopeAndLimits}
+                      </div>
+                      <div>
+                        <strong className="text-ink">时间尺度：</strong>
+                        {result.primary.supportedTimeRange}
+                      </div>
+                      <div>
+                        <strong className="text-ink">验证依据层级：</strong>
+                        {result.primary.evidenceTierLabel}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <strong className="text-ink">时间尺度：</strong>
-                    {result.primary.supportedTimeRange}
-                  </div>
-                  <div>
-                    <strong className="text-ink">验证依据层级：</strong>
-                    {result.primary.evidenceTierLabel}
-                  </div>
-                </div>
+                )}
               </div>
 
               <button
@@ -652,52 +681,77 @@ export const GuideRecommendationView: React.FC<Props> = ({
             </article>
           )}
 
-          {/* Alternative Recommendation Cards (at most 2) */}
-          {result.alternatives.length > 0 && (
+          {/* Alternative Recommendation Cards (strictly at most 2) */}
+          {visibleAlternatives.length > 0 && (
             <div className="space-y-2.5">
               <div className="text-xs font-semibold text-inkMuted px-0.5">
                 备选术数（最多 2 项 · 可按偏好改选）
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {result.alternatives.map((alt) => (
-                  <article
-                    key={alt.skillId}
-                    data-testid={`v5-s3-alt-card-${alt.skillId}`}
-                    data-skill-id={alt.skillId}
-                    className="rounded-2xl bg-panel border border-line hover:border-gold/55 p-4 shadow-sm flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <h4 className="font-cn-serif text-sm font-bold text-ink">{alt.skillName}</h4>
-                        <MaterialStatusBadge status={alt.materialMatchStatus} />
-                      </div>
-                      <p className="text-xs text-ink leading-relaxed">{alt.reason}</p>
-                      <div className="flex flex-wrap gap-1">
-                        {alt.requiredMaterials.map((m) => (
-                          <span
-                            key={m}
-                            className="text-[10px] px-1.5 py-0.5 rounded bg-obsidian border border-line/80 text-inkMuted"
-                          >
-                            {m}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-inkMuted leading-relaxed">
-                        限制：{alt.scopeAndLimits}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      data-testid={`v5-s3-use-alt-${alt.skillId}`}
-                      onClick={() => handleOpenRecommendedSkill(alt, "s3_alternative")}
-                      className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-obsidian border border-gold/45 hover:border-gold text-gold text-xs font-semibold flex items-center justify-center gap-1.5 btn-press"
+                {visibleAlternatives.map((alt) => {
+                  const altExpanded = Boolean(expandedAltDetails[alt.skillId]);
+                  return (
+                    <article
+                      key={alt.skillId}
+                      data-testid={`v5-s3-alt-card-${alt.skillId}`}
+                      data-skill-id={alt.skillId}
+                      className="rounded-2xl bg-panel border border-line hover:border-gold/55 p-4 shadow-sm flex flex-col justify-between gap-3"
                     >
-                      <span>改选此术数</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </article>
-                ))}
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <h4 className="font-cn-serif text-sm font-bold text-ink">{alt.skillName}</h4>
+                          <MaterialStatusBadge status={alt.materialMatchStatus} />
+                        </div>
+                        <p className="text-xs text-ink leading-relaxed">{alt.reason}</p>
+                        <button
+                          type="button"
+                          data-testid={`v5-s3-alt-details-toggle-${alt.skillId}`}
+                          onClick={() =>
+                            setExpandedAltDetails((prev) => ({
+                              ...prev,
+                              [alt.skillId]: !prev[alt.skillId],
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
+                        >
+                          <span>{altExpanded ? "收起资料与限制" : "查看资料与限制"}</span>
+                          {altExpanded ? (
+                            <ChevronUp className="w-3 h-3" />
+                          ) : (
+                            <ChevronDown className="w-3 h-3" />
+                          )}
+                        </button>
+                        {altExpanded && (
+                          <div className="space-y-1.5 pt-0.5">
+                            <div className="flex flex-wrap gap-1">
+                              {alt.requiredMaterials.map((m) => (
+                                <span
+                                  key={m}
+                                  className="text-[10px] px-1.5 py-0.5 rounded bg-obsidian border border-line/80 text-inkMuted"
+                                >
+                                  {m}
+                                </span>
+                              ))}
+                            </div>
+                            <p className="text-[11px] text-inkMuted leading-relaxed">
+                              限制：{alt.scopeAndLimits}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        data-testid={`v5-s3-use-alt-${alt.skillId}`}
+                        onClick={() => handleOpenRecommendedSkill(alt, "s3_alternative")}
+                        className="w-full min-h-[40px] px-3 py-2 rounded-xl bg-obsidian border border-gold/45 hover:border-gold text-gold text-xs font-semibold flex items-center justify-center gap-1.5 btn-press"
+                      >
+                        <span>改选此术数</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </article>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1138,26 +1192,56 @@ export const GuideRecommendationView: React.FC<Props> = ({
           )}
         </section>
 
-        {/* Manual Override / Explore 41 Modules / Pro Mode */}
-        <section className="pt-1 flex flex-col sm:flex-row gap-2.5">
-          <button
-            type="button"
-            data-testid="v5-s3-manual-explore"
-            onClick={onManualExplore}
-            className="flex-1 min-h-[46px] px-4 py-2.5 rounded-2xl bg-panel border border-gold/45 hover:border-gold text-gold text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 btn-press"
-          >
-            <Compass className="w-4 h-4 shrink-0" />
-            <span>手动改选 · 去探索页浏览全部 41 项</span>
-          </button>
-          <button
-            type="button"
-            data-testid="v5-s3-enter-pro"
-            onClick={onSwitchToPro}
-            className="sm:w-auto min-h-[46px] px-4 py-2.5 rounded-2xl bg-panel border border-line hover:border-gold/60 text-ink text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 btn-press"
-          >
-            <Layers className="w-4 h-4 text-gold shrink-0" />
-            <span>进入专业模式</span>
-          </button>
+        {/* Manual Override / Explore 41 Modules / Collapsible More Options */}
+        <section className="pt-1 space-y-2">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              data-testid="v5-s3-manual-explore"
+              onClick={onManualExplore}
+              className="flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-panel border border-gold/45 hover:border-gold text-gold text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 btn-press"
+            >
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>手动改选 · 浏览全部 41 项术数</span>
+            </button>
+            <button
+              type="button"
+              data-testid="v5-s3-more-options-toggle"
+              onClick={() => setShowMoreOptions((v) => !v)}
+              className="sm:w-auto min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-panel border border-line hover:border-gold/55 text-inkMuted hover:text-ink text-xs font-medium inline-flex items-center justify-center gap-1.5 btn-press"
+            >
+              <span>{showMoreOptions ? "收起更多选项" : "更多选项（专业模式）"}</span>
+              {showMoreOptions ? (
+                <ChevronUp className="w-3.5 h-3.5 text-gold" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 text-gold" />
+              )}
+            </button>
+          </div>
+          {showMoreOptions && (
+            <div
+              data-testid="v5-s3-more-options-body"
+              className="rounded-2xl bg-panel border border-line p-3 flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                data-testid="v5-s3-enter-pro"
+                onClick={onSwitchToPro}
+                className="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-obsidian border border-line hover:border-gold/60 text-ink text-xs font-medium flex items-center justify-center gap-1.5 btn-press"
+              >
+                <Layers className="w-3.5 h-3.5 text-gold shrink-0" />
+                <span>进入专业模式</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenManualCrossSystem}
+                className="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-obsidian border border-line hover:border-gold/60 text-ink text-xs font-medium flex items-center justify-center gap-1.5 btn-press"
+              >
+                <Zap className="w-3.5 h-3.5 text-gold shrink-0" />
+                <span>手动多盘工作台</span>
+              </button>
+            </div>
+          )}
         </section>
       </main>
     </div>

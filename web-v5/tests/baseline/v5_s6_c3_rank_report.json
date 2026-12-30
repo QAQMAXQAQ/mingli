@@ -1,0 +1,77 @@
+{
+  "stage": "V5-S6-C.3-Direction-Ranking-Audit-and-UI-Revision",
+  "baselineCommit": "aef8cd6",
+  "generatedAt": "2026-12-30T14:06:00+08:00",
+  "scopeIsolation": {
+    "modifiedRoot": "web-v5/",
+    "untouchedDirectories": [
+      "backend/",
+      "mobile/",
+      "mobile-v2/",
+      "mobile-v3/",
+      "mobile-v4/",
+      "docs/",
+      ".github/"
+    ],
+    "mingyuStatus": "strictly_frozen_deferred_unchanged",
+    "gitActionsPerformed": "none (no commit, no push, no reset)",
+    "realPaidApiCalls": 0
+  },
+  "rootCauseAndFix": {
+    "reproducedIssue": "PromptOptionsPanel.rankDirectionsDynamically previously checked only key names (Object.keys().includes('moving')) and always padded recommendedSet to Math.min(2, scored.length) via origIdx < 2, causing dayan-yijing to recommend '动爻爻辞与变象' even when moving_lines was [] (static hexagram) or invalid.",
+    "fixArchitecture": {
+      "newModule": "web-v5/src/services/promptDirectionRanker.ts",
+      "actualValueInspection": [
+        "inspectChartDirectionEvidence() verifies real chart validity via 40-module extractGuidedPilotOverview / extractCrossSystemGuidedOverview (never key-name presence alone).",
+        "extractValidMovingLines() strictly validates integer line numbers 1..6; rejects [], missing, null, 0, 7, -1, 1.5, NaN, and non-numeric strings.",
+        "detectChangedHexagram() forbids changed-hexagram claims when explicit moving-line fields contain zero valid moving lines.",
+        "detectTimingData(), detectPartnerData(), detectAspectsData(), detectOrientationsData(), detectD9Data(), detectCeziStrokesData() inspect actual non-empty values."
+      ],
+      "hardEligibilityGates": [
+        "Empty chart ({}), empty nested shell, wrong-system payload, or deferred mingyu => hasValidChartEvidence=false and recommendedSet.size === 0 (zero forced padding).",
+        "Static / invalid moving_lines => '动爻|变爻|变象|动变' and '变卦|之卦' directions are strictly ineligible; cannot regain recommendation via question keywords, origIdx < 2, or quota padding.",
+        "Missing timing (da_yun/da_xian/dasha/transits & allowFiveYearTrend=false), missing partner (person_b/chart_b), empty aspects, missing card/rune orientations, missing D9, or missing cezi strokes => dependent directions strictly ineligible."
+      ],
+      "uiAndSelectionSync": [
+        "PromptOptionsPanel.tsx consumes rankDirectionsDynamically(..., skillId), displays honest notice when recommendedSet.size === 0, marks data-ineligible='true' with tooltip reason, keeps bold '推荐' badge distinct from checkbox aria-pressed, and never auto-reselects canceled directions.",
+        "PromptExportSheet.tsx filters ineligible directions out of initial saved module directions & default reset so switching from a moving hexagram to a static hexagram never leaks stale '动爻爻辞与变象' into initial selection or prompt preview/copy/send."
+      ]
+    }
+  },
+  "fortyModuleCoverage": {
+    "availableModulesAudited": 40,
+    "deferredModulesFrozen": ["mingyu"],
+    "verifiedPerModule": [
+      "Real-engine deterministic chart positive ranking (1..2 eligible recommendations, all in module focusDirections, zero ineligible recommendations)",
+      "Empty object {} and empty-shell { nested: {}, list: [], text: '   ' } negative guard (0 recommendations even with dense question keywords)",
+      "Static vs moving hexagram strict value guards (dayan-yijing & liuyao-divination across [], undefined, null, [0], [7], [-1], [1.5], ['2'], [NaN] vs [2])",
+      "Missing timing (bazi), missing partner (vedic-synastry), empty aspects (western-astro), missing orientations (tarot), missing D9 (vedic-love), missing strokes (cezi) strict negative guards",
+      "Preview === Built-in AI send parity and preserved strict guardrails"
+    ]
+  },
+  "verificationResults": {
+    "typecheck": "PASS (0 errors)",
+    "regressionDefaultTZ": "PASS (154/154)",
+    "regressionAmericaNewYorkTZ": "PASS (154/154)",
+    "productionBuild": "PASS (vite build 8.16s)",
+    "playwrightE2E": "PASS (52/52, 1.1m)",
+    "playwrightProdOfflineE2E": "PASS (4/4, 23.5s)",
+    "default174PromptBaseline": {
+      "sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "changedCount": 0,
+      "mingyuChangedCount": 0
+    },
+    "newTestsAdded": [
+      "V5-S6-C3-RANK-01: dayan-yijing & liuyao static/missing/out-of-range/invalid moving_lines vs valid [2]",
+      "V5-S6-C3-RANK-02: all 40 available modules real-chart positive + empty/shell 0-recommendation + mingyu freeze + preview===send parity",
+      "V5-S6-C3-RANK-03: missing timing/partner/aspects/orientations/D9/cezi-strokes strict negatives",
+      "V5-S6-C3-UI-E2E-03: 360px mobile interactive Dayan Yijing static (moving_lines:[]) vs moving ([2]) ranking, uncheck persistence, and zero stale leak on switch"
+    ]
+  },
+  "uncoveredAndLimitations": [
+    "No real paid LLM API requests were executed; built-in AI send and follow-up were verified via deterministic offline payload parity and Playwright mocks.",
+    "No physical Android/iOS device testing performed (desktop Chromium mobile-viewport Playwright 360px/390px only; real-device testing tracked in S9).",
+    "Vite >500 kB chunk warning remains tracked for S9 optimization.",
+    "mingyu (命宇综合) remains strictly deferred/frozen per roadmap."
+  ]
+}

@@ -36,6 +36,8 @@ interface Props {
   onAttachToPrompt?: (item: PromptAttachedItem) => void;
   onRemoveAttachedItem?: (id: string) => void;
   attachedIds?: Set<string>;
+  /** V5-S6-C.3: 将原始条目 ID 映射到当前报告/子盘作用域 ID，确保多体系同名或共享引文互不串用 */
+  resolveAttachId?: (rawId: string) => string;
 }
 
 export const KnowledgeCitationSheet: React.FC<Props> = ({
@@ -57,7 +59,9 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   onAttachToPrompt,
   onRemoveAttachedItem,
   attachedIds,
+  resolveAttachId,
 }) => {
+  const resolveId = (rawId: string) => (resolveAttachId ? resolveAttachId(rawId) : rawId);
   const [tab, setTab] = useState<"fulltext" | "classics" | "quotes">(
     initialTab || (fullBookExcerpts.length > 0 ? "fulltext" : classics.length > 0 ? "classics" : "quotes")
   );
@@ -191,7 +195,8 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
             </div>
             {projectRules.map((rule) => {
               const attachId = `project_rule_${rule.id}`;
-              const isAttached = attachedIds?.has(attachId);
+              const scopedId = resolveId(attachId);
+              const isAttached = attachedIds?.has(scopedId) || attachedIds?.has(attachId);
               return (
                 <div key={rule.id} className="rounded-xl bg-panel/60 border border-line/70 p-2.5 space-y-1.5 text-xs">
                   <div className="flex items-start justify-between gap-2">
@@ -205,7 +210,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                         data-testid={`citation-attach-rule-${rule.id}`}
                         onClick={() => {
                           if (isAttached && onRemoveAttachedItem) {
-                            onRemoveAttachedItem(attachId);
+                            onRemoveAttachedItem(attachedIds?.has(scopedId) ? scopedId : attachId);
                             return;
                           }
                           onAttachToPrompt({
@@ -214,6 +219,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                             label: `[项目规则] ${rule.title}`,
                             detail: `${rule.matched_reason ? `命中依据：${rule.matched_reason}；` : ""}${rule.summary}（${rule.disclaimer}）`,
                             moduleId: rule.skill_id,
+                            provenanceTier: "project_rule",
                           });
                         }}
                         className="shrink-0 flex items-center gap-0.5 text-[11px] text-gold font-medium"
@@ -338,14 +344,17 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                           精读
                         </button>
                       )}
-                      {onAttachToPrompt && (
+                      {onAttachToPrompt && (() => {
+                        const attachId = `classic_full_${ex.id}`;
+                        const scopedId = resolveId(attachId);
+                        const isAttached = attachedIds?.has(scopedId) || attachedIds?.has(attachId);
+                        return (
                         <button
                           type="button"
                           data-testid={`citation-attach-full-${ex.id}`}
                           onClick={() => {
-                            const attachId = `classic_full_${ex.id}`;
-                            if (attachedIds?.has(attachId) && onRemoveAttachedItem) {
-                              onRemoveAttachedItem(attachId);
+                            if (isAttached && onRemoveAttachedItem) {
+                              onRemoveAttachedItem(attachedIds?.has(scopedId) ? scopedId : attachId);
                               return;
                             }
                             onAttachToPrompt({
@@ -354,22 +363,24 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                               label: `[${prov.shortBadge}] 《${ex.bookTitle}》·${ex.chapterTitle}`,
                               detail: ex.excerpt,
                               source: `${ex.bookTitle}·${ex.chapterTitle}（${prov.excerptTag} / ${ex.edition || ex.author}）`,
+                              provenanceTier: "verbatim_original",
                             });
                           }}
                           className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
                         >
-                          {attachedIds?.has(`classic_full_${ex.id}`) ? (
+                          {isAttached ? (
                             <Check className="w-3 h-3 text-[#2e7d47]" />
                           ) : (
                             <Plus className="w-3 h-3" />
                           )}
-                          {attachedIds?.has(`classic_full_${ex.id}`)
+                          {isAttached
                             ? onRemoveAttachedItem
                               ? "已加入 · 取消"
                               : "已加入"
                             : "加提示词"}
                         </button>
-                      )}
+                        );
+                      })()}
                       <button
                         type="button"
                         onClick={() =>
@@ -423,14 +434,17 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {onAttachToPrompt && (
+                        {onAttachToPrompt && (() => {
+                          const attachId = `classic_digest_${c.id}`;
+                          const scopedId = resolveId(attachId);
+                          const isAttached = attachedIds?.has(scopedId) || attachedIds?.has(attachId);
+                          return (
                           <button
                             type="button"
                             data-testid={`citation-attach-digest-${c.id}`}
                             onClick={() => {
-                              const attachId = `classic_digest_${c.id}`;
-                              if (attachedIds?.has(attachId) && onRemoveAttachedItem) {
-                                onRemoveAttachedItem(attachId);
+                              if (isAttached && onRemoveAttachedItem) {
+                                onRemoveAttachedItem(attachedIds?.has(scopedId) ? scopedId : attachId);
                                 return;
                               }
                               onAttachToPrompt(
@@ -441,6 +455,7 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                                       label: `[体系整理释义] ${c.book}·${c.chapter}`,
                                       detail: `${c.original_text}（非原书逐字原文，不可冒充古籍引文）`,
                                       moduleId: c.category,
+                                      provenanceTier: "compiled_digest",
                                     }
                                   : {
                                       id: attachId,
@@ -448,17 +463,18 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                                       label: `《${c.book}》·${c.chapter}`,
                                       detail: c.original_text,
                                       source: `${c.book}·${c.chapter}${c.edition ? `（${c.edition}）` : ""}`,
+                                      provenanceTier: "verbatim_original",
                                     }
                               );
                             }}
                             className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
                           >
-                            {attachedIds?.has(`classic_digest_${c.id}`) ? (
+                            {isAttached ? (
                               <Check className="w-3 h-3 text-[#2e7d47]" />
                             ) : (
                               <Plus className="w-3 h-3" />
                             )}
-                            {attachedIds?.has(`classic_digest_${c.id}`)
+                            {isAttached
                               ? isCompiled
                                 ? onRemoveAttachedItem
                                   ? "已加分析重点 · 取消"
@@ -470,7 +486,8 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                               ? "加整理释义"
                               : "带出处加提示词"}
                           </button>
-                        )}
+                          );
+                        })()}
                         <button
                           type="button"
                           onClick={() =>

@@ -69,7 +69,7 @@ export const GuideMeView: React.FC<Props> = ({
               <span>本地离线网页版 · 无需登录</span>
             </div>
             <p className="text-xs text-inkMuted leading-relaxed">
-              当前为 V5 导游模式（离线排盘 · 动态提示词 · 双通道）。所有档案（{profileCount} 份）、记录（{historyCount} 条）与个人密钥均仅存于当前浏览器 `shushu_v5_*` 空间。
+              当前为 V5 智能模式（离线排盘 · 动态提示词 · 双通道）。所有档案（{profileCount} 份）、记录（{historyCount} 条）与个人密钥均仅存于当前浏览器 `shushu_v5_*` 空间。
             </p>
           </div>
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-obsidian border border-line text-inkMuted shrink-0">

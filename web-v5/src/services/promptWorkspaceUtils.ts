@@ -1,7 +1,14 @@
+import {
+  buildCrossSystemPersonScope,
+  filterAttachedItemsForSession,
+} from "./guideExplainer/crossSystemGuided";
 import { resolvePromptCapabilities } from "./promptEnhancements";
 import type {
   ClassicCitationMode,
+  CrossSystemEvidenceCard,
+  CrossSystemMode,
   ExternalFollowupKind,
+  PromptAttachedItem,
   PromptDepth,
   PromptExpression,
   PromptStance,
@@ -102,29 +109,89 @@ export interface ExternalFollowupParams {
   pastedAnswer?: string;
   extraInput?: string;
   transitDate?: string;
+  /** V5-S6-C.3: 透传当前报告 ID、合参模式与已选重点/引文，保持与主提示词分章、作用域与出处一致 */
+  reportId?: string;
+  crossSystemMode?: CrossSystemMode;
+  attachedItems?: PromptAttachedItem[];
 }
 
-/** U09: 100% 离线生成外部 AI 下一轮追问提示词（支持可选粘贴原回答，无需 API Key） */
+/** U09 & V5-S6-C.3: 100% 离线生成外部 AI 下一轮追问提示词（支持合参分章与已选重点/引文，无需 API Key） */
 export function buildExternalFollowupPrompt(params: ExternalFollowupParams): string {
   const preset =
     EXTERNAL_FOLLOWUP_PRESETS.find((p) => p.id === params.kind) || EXTERNAL_FOLLOWUP_PRESETS[0];
   const pasted = (params.pastedAnswer || "").trim().slice(0, 3500);
   const extra = (params.extraInput || "").trim();
   const anchorYear = Number((params.transitDate || "").slice(0, 4)) || new Date().getFullYear();
+  const isCross = params.skillId === "cross-system";
   const cap = params.skillId
     ? resolvePromptCapabilities(params.skillId, params.contextJson, {
         anchorYear,
         question: extra || params.originalQuestion,
       })
     : null;
-  const boundaryLine =
-    cap && !cap.allowFiveYearTrend
-      ? cap.purpose === "natal_birth"
-        ? "- 当前盘面运限区间未完整覆盖基准年前后 5 年，严禁补造或硬推前后 5 年走势。"
-        : "- 本轮追问仅围绕当前所问事项与本门盘面既有信息展开，紧扣本体系口径、关键条件与针对性建议，严禁擅自扩写无关领域、超出盘面依据的长周期推演或混入其他体系术语。"
-      : cap && cap.shortTermQuestionDetected
-      ? "- 本轮提问偏向单一短期事件，请聚焦当下事件与应期，勿默认发散至长周期。"
-      : "";
+  const boundaryLine = isCross
+    ? "- 严格按照已锁定的各分章体系独立核查，严禁跨体系补数据、严禁把双人合盘对象混入单人或事件分章、严禁把整理释义或项目规则冒充古籍原文。"
+    : cap && !cap.allowFiveYearTrend
+    ? cap.purpose === "natal_birth"
+      ? "- 当前盘面运限区间未完整覆盖基准年前后 5 年，严禁补造或硬推前后 5 年走势。"
+      : "- 本轮追问仅围绕当前所问事项与本门盘面既有信息展开，紧扣本体系口径、关键条件与针对性建议，严禁擅自扩写无关领域、超出盘面依据的长周期推演或混入其他体系术语。"
+    : cap && cap.shortTermQuestionDetected
+    ? "- 本轮提问偏向单一短期事件，请聚焦当下事件与应期，勿默认发散至长周期。"
+    : "";
+
+  const crossChapterLines: string[] = [];
+  if (isCross && Array.isArray((params.contextJson as { evidence_cards?: unknown } | undefined)?.evidence_cards)) {
+    const cards = (params.contextJson as { evidence_cards: CrossSystemEvidenceCard[] }).evidence_cards;
+    const modeNote =
+      params.crossSystemMode === "independent_only"
+        ? "仅分章独立核查，不做综合汇总"
+        : params.crossSystemMode === "divergence_focus"
+        ? "先分章核查，再重点拆解分歧来源与适用条件"
+        : params.crossSystemMode === "focused_cross"
+        ? "围绕所问专题先分章核查再交叉对照"
+        : "先分体系独立核查，再对照共识与分歧";
+    crossChapterLines.push("", `## 合参分章作用域与边界（${modeNote}）`);
+    cards.forEach((card, idx) => {
+      const pScope = buildCrossSystemPersonScope(card);
+      const chapterLabel = card.chapter_title
+        ? `分章 ${idx + 1}：${card.chapter_title}（${card.system_name}）`
+        : `分盘 ${idx + 1}：${card.system_name}`;
+      const limit = card.forbid_natal_life_domains
+        ? "仅限当次事项/本分章口径，不得套用通用六领域或多年大运"
+        : card.timing_unavailable_reason || "按本分章实际盘面数据作答，缺项标缺";
+      crossChapterLines.push(
+        `- ${chapterLabel}｜作用域：${pScope.label}${card.time_scale_label ? `｜时间尺度：${card.time_scale_label}` : ""}｜边界：${limit}`
+      );
+    });
+  }
+
+  const sanitizedAttached = params.skillId
+    ? filterAttachedItemsForSession(params.attachedItems, params.reportId, params.skillId, params.contextJson)
+    : [];
+  const attachedLines: string[] = [];
+  if (sanitizedAttached.length > 0) {
+    const focusOrRules = sanitizedAttached.filter(
+      (i) => i.kind === "chart_factor" || i.provenanceTier === "project_rule" || i.provenanceTier === "compiled_digest"
+    );
+    const verbatimQuotes = sanitizedAttached.filter(
+      (i) =>
+        i.kind === "classic_quote" &&
+        i.provenanceTier !== "project_rule" &&
+        i.provenanceTier !== "compiled_digest"
+    );
+    if (focusOrRules.length > 0) {
+      attachedLines.push("", "## 已选盘面重点与整理释义（非古籍原文，请优先核查）");
+      focusOrRules.forEach((i, idx) => {
+        attachedLines.push(`${idx + 1}. ${i.label}：${i.detail}`);
+      });
+    }
+    if (verbatimQuotes.length > 0) {
+      attachedLines.push("", "## 已附带本体系古籍原文（带真实出处，请逐条核验）");
+      verbatimQuotes.forEach((i, idx) => {
+        attachedLines.push(`${idx + 1}. ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`);
+      });
+    }
+  }
 
   const lines: string[] = [
     `# 外部 AI 追问任务（${params.skillName} · ${preset.label}）`,
@@ -139,6 +206,8 @@ export function buildExternalFollowupPrompt(params: ExternalFollowupParams): str
     params.originalQuestion ? `- 原始所问事项：${params.originalQuestion}` : "",
     params.transitDate ? `- 原分析日期基准：${params.transitDate}` : "",
     extra ? `- 本轮补充要求 / 指定主题或年份：${extra}` : "",
+    ...crossChapterLines,
+    ...attachedLines,
   ];
 
   if (pasted) {

@@ -1,0 +1,107 @@
+{
+  "report_id": "v5_s6_c3_static_report",
+  "phase": "V5-S6-C.3 + Smart UI Final Revision (Dayan Yijing & Liuyao Static / Missing Moving-Line Prompt Fix)",
+  "generated_at": "2026-12-30T15:18:00+08:00",
+  "git_baseline_commit": "aef8cd6",
+  "scope_compliance": {
+    "modified_directory": "web-v5/ ONLY",
+    "untouched_paths": [
+      "mobile/",
+      "mobile-v2/",
+      "mobile-v3/",
+      "mobile-v4/",
+      "mingyu (strictly deferred)",
+      "docs/",
+      ".github/"
+    ],
+    "committed_or_pushed": false,
+    "paid_api_calls": 0
+  },
+  "root_cause_and_fixes": [
+    {
+      "id": "FIX-01",
+      "area": "Single Source of Truth Classification",
+      "file": "web-v5/src/services/promptDirectionRanker.ts",
+      "summary": "Added classifyHexagramMovingState() distinguishing moving (valid integer 1-6 moving lines) vs static (verified hexagram base with explicit empty moving_lines=[] or 6 static lines/yao_rows) vs missing_or_invalid (empty {}, missing moving_lines without 6 lines, non-array/null/out-of-range/float/string moving_lines, or shell {moving_lines:[]} without hexagram base). Added filterEligibleDirectionsForChart() to strip moving/changed-hexagram directions from stale options on static or missing/invalid hexagrams (both single-system and cross-system)."
+    },
+    {
+      "id": "FIX-02",
+      "area": "Static & Missing/Invalid Prompt Templates, Chart Formatting & Cross-System Isolation",
+      "file": "web-v5/src/services/promptBuilder.ts",
+      "summary": "Updated buildRoleAndFormatHeader(), formatChartDataChinese(), buildUnifiedPrompt(), and crossSystemSegments so: (1) static Dayan Yijing (e.g. 泽水困) analyzes only ben-gua & static evidence (本卦卦辞与上下卦象 / 静卦义理与处境映射), removing forced 本卦与变卦象意 & 动爻义理与处境映射; (2) static Liuyao (e.g. 天火同人) analyzes only ben-gua & static evidence (静卦六神与原忌仇神生克), removing forced 动变生克与因果链（拆解动爻、变爻…）; (3) missing/invalid moving-line data marks gaps explicitly and NEVER assumes static hexagram (fixing formatChartDataChinese previously emitting 动爻：无动爻 on empty {}); (4) stale selectedDirections & perSystemDirections are sanitized before prompt generation; (5) cross-system cards sanitize static responsibility wording and pass real sub_context into crossSystemSegments; (6) normal moving hexagrams preserve full moving-line & changed-hexagram prompts and strict qualifiers unchanged."
+    },
+    {
+      "id": "FIX-03",
+      "area": "School Rule Wording Alignment",
+      "file": "web-v5/src/services/promptEnhancements.ts",
+      "summary": "Aligned buildStructuredEnhancementBlock() school wording for dayan-yijing and liuyao-divination across moving, static, and missing_or_invalid states so static/missing prompts never leak 动变用神 or assume static on missing data."
+    },
+    {
+      "id": "FIX-04",
+      "area": "UI Old-Draft Sanitization & Ineligible Direction Block",
+      "files": [
+        "web-v5/src/components/PromptExportSheet.tsx",
+        "web-v5/src/components/PromptOptionsPanel.tsx",
+        "web-v5/src/services/crossSystemRecommender.ts"
+      ],
+      "summary": "Filtered initialState.selectedDirections and live selectedDirections against current chart state so old drafts or moving->static switches never leak moving-line directions; disabled ineligible moving/changed chips on dayan-yijing & liuyao-divination and scoped Select-All to eligible directions; updated crossSystemRecommender Liuyao responsibility wording from 动变爻 to 实盘卦象."
+    }
+  ],
+  "baseline_174_audit": {
+    "previous_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+    "new_sha256": "094c7da0ee0518a821b856467c1b9524d9863ce8c4eea86e548ecaa9e862b329",
+    "total_scenarios": 174,
+    "changed_scenarios": 8,
+    "unchanged_scenarios": 166,
+    "changed_chart_hashes": 0,
+    "changed_mingyu_scenarios": 0,
+    "changed_classic_or_fullbook_ids": 0,
+    "changed_entries_with_evidence": [
+      {
+        "key": "liuyao-divination::short",
+        "reason": "Deterministic chart is genuine static hexagram 水地比 (moving_lines=[], all 6 yao_rows static 7/8); removed forced 动变生克与因果链 heading."
+      },
+      {
+        "key": "liuyao-divination::general",
+        "reason": "Deterministic chart is genuine static hexagram 水地比 (moving_lines=[], all 6 yao_rows static 7/8); removed forced 动变生克与因果链 heading."
+      },
+      {
+        "key": "liuyao-divination::legacy_forced",
+        "reason": "Deterministic chart is genuine static hexagram 水地比 (moving_lines=[], all 6 yao_rows static 7/8); removed forced 动变生克与因果链 heading."
+      },
+      {
+        "key": "liuyao-divination::empty_chart",
+        "reason": "Empty context {} now explicitly marks missing hexagram/moving-line data without forcing moving-line analysis or assuming static."
+      },
+      {
+        "key": "dayan-yijing::short",
+        "reason": "Deterministic chart is genuine static hexagram 地泽临 (lines=[7,7,8,8,8,8], moving_lines=[]); removed forced 本卦与变卦象意 & 动爻义理与处境映射."
+      },
+      {
+        "key": "dayan-yijing::general",
+        "reason": "Deterministic chart is genuine static hexagram 地泽临 (lines=[7,7,8,8,8,8], moving_lines=[]); removed forced 本卦与变卦象意 & 动爻义理与处境映射."
+      },
+      {
+        "key": "dayan-yijing::legacy_forced",
+        "reason": "Deterministic chart is genuine static hexagram 地泽临 (lines=[7,7,8,8,8,8], moving_lines=[]); removed forced 本卦与变卦象意 & 动爻义理与处境映射."
+      },
+      {
+        "key": "dayan-yijing::empty_chart",
+        "reason": "Empty context {} previously misprinted 动爻：无动爻; now explicitly marks missing hexagram/moving-line data without assuming static."
+      }
+    ]
+  },
+  "verification_results": {
+    "typecheck": "PASS (0 errors)",
+    "regression_default_tz": "PASS (159/159, including 5 new V5-S6-C3-STATIC-01..05 tests)",
+    "regression_america_new_york_tz": "PASS (159/159)",
+    "production_build": "PASS (tsc -b && vite build)",
+    "playwright_e2e": "PASS (52/52, including extended V5-S6-C3-UI-E2E-03 static vs moving live prompt preview & disabled chip check)",
+    "playwright_prod_offline_e2e": "PASS (4/4)"
+  },
+  "remaining_notes_and_unverified": [
+    "Vite >500 kB chunk warning (calendar-vendor, index) remains tracked for S9 optimization.",
+    "mingyu remains strictly frozen/deferred per docs/v5/README.md.",
+    "External real-model live API response quality is not called (mock/offline verification only)."
+  ]
+}

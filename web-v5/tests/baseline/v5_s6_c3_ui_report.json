@@ -1,0 +1,100 @@
+{
+  "stage": "V5-S6-C.3-Fix-and-UI-Polish",
+  "baselineCommit": "aef8cd6",
+  "generatedAt": "2026-12-30T13:52:00+08:00",
+  "scopeIsolation": {
+    "modifiedRoot": "web-v5/",
+    "untouchedDirectories": [
+      "backend/",
+      "mobile/",
+      "mobile-v2/",
+      "mobile-v3/",
+      "mobile-v4/",
+      "docs/",
+      ".github/"
+    ],
+    "mingyuStatus": "strictly_frozen_deferred_unchanged",
+    "gitActionsPerformed": "none (no commit, no push, no reset)",
+    "realPaidApiCalls": 0
+  },
+  "part1_independentAcceptanceFixes": {
+    "failure1_emptySubContextFilterBypass": {
+      "reproduction": "Using C3-02 real same-name 3-chart sample (bazi + vedic-synastry + xiuyao-hehun), mutating bazi card sub_context to {} previously allowed filterAttachedItemsForSession to pass old bazi focus & allowed promptBuilder to still fetch bazi classics.",
+      "fix": [
+        "Added getValidatedSubCardContext() and computeStableContextHash() in web-v5/src/services/guideExplainer/crossSystemGuided.ts.",
+        "filterAttachedItemsForSession() now validates every active sub-card (non-deferred, supported, valid person_a/person_b identity, non-empty valid sub_context yielding real focuses) and checks subContextHash.",
+        "promptBuilder.ts now skips classic citation lookup for cross-system cards with explicitly empty/invalid sub_context or incomplete person identity while keeping 0/174 legacy baseline drift.",
+        "ReportChatScreen.tsx re-filters attachedItems whenever session.contextJson mutates in-place and disables classics lookup for non-ready sub-cards."
+      ],
+      "verifiedBy": "V5-S6-C3-05 (all 5 channels: preview, clipboard copy, built-in AI send, external follow-up, built-in follow-up purge stale bazi focus & quote)"
+    },
+    "failure2_pairMissingPersonBStillReady": {
+      "reproduction": "Deleting person_b from pair_ab cards (vedic-synastry / xiuyao-hehun) previously still returned status='ready' with 3 focuses.",
+      "fix": [
+        "Added validateCrossSystemSubCardIdentity() enforcing complete person_a & person_b (non-empty name & solar_date, distinct profileId) for pair_ab / pair systems, and valid person_a for single_a.",
+        "Incomplete identity now returns status='empty_chart', focuses=[], subContext=null, disables resolveCrossSystemFocusDetail() and hides '核查本体系古籍' in GuidedCrossSystemPanel.tsx.",
+        "filterAttachedItemsForSession() purges all focuses & citations bound to invalid-identity cards."
+      ],
+      "verifiedBy": "V5-S6-C3-05"
+    },
+    "sameIdDataMutationGuard": {
+      "description": "Added subContextHash (deterministic FNV-1a canonical JSON fingerprint) on PromptAttachedItem so mutating sub_context data while keeping the same reportId, subCardId, systemId, and person_a immediately purges stale focuses & citations.",
+      "verifiedBy": "V5-S6-C3-05"
+    }
+  },
+  "part2_uiPolish": {
+    "terminologyRename": {
+      "from": "导游模式 / 导游讲解 / 导游推荐",
+      "to": "智能模式 / 智能讲解 / 智能推荐",
+      "internalKeysPreserved": [
+        "AppMode = 'guide' | 'pro'",
+        "shushu_v5_app_mode_v1 storage key",
+        "internal guide routes & testids"
+      ],
+      "filesUpdated": [
+        "web-v5/index.html",
+        "web-v5/src/utils/i18nScript.ts",
+        "web-v5/src/App.tsx",
+        "web-v5/src/components/v5/GuideMeView.tsx",
+        "web-v5/src/components/SettingsExtraGroups.tsx",
+        "web-v5/src/components/v5/GuidedPilotPanel.tsx",
+        "web-v5/src/components/v5/GuidedCrossSystemPanel.tsx",
+        "web-v5/src/screens/ReportChatScreen.tsx",
+        "web-v5/src/registry/moduleMetadataV5.ts",
+        "web-v5/src/services/questionClarifier.ts",
+        "web-v5/src/services/guideExplainer/crossSystemGuided.ts"
+      ],
+      "remainingUserVisibleOldTermCount": 0
+    },
+    "cognitiveLoadReduction": {
+      "recommendationView": "Primary recommendation card bolds title & clear reason, caps alternatives at <=2, folds verbose required-materials/limits details and secondary Pro/Workbench options behind collapsible toggles while keeping manual explore directly reachable.",
+      "dynamicRankingAndSelectionSeparation": "PromptOptionsPanel.tsx adds rankDirectionsDynamically() (question intent + actual chart fields + timing applicability), bolds top 2 recommended directions with distinct '推荐' badge separate from checkbox 'aria-pressed' state; unchecking a recommended direction or focus never auto-reselects it. GuidedPilotPanel.tsx and GuidedCrossSystemPanel.tsx similarly highlight top 2 focuses with '推荐' badge distinct from '已选 · 取消' and fold remaining focuses.",
+      "collapsibleLongLists": "Style/depth/citation options fold with selected summary bar; personal templates fold with saved count; >4 analysis directions fold with selected count; CrossSystemScreen 25-system selector adds collapsible toggle with selected count and chip summary; Pro mode retains full controls; fixed bottom copy button remains thumb-reachable."
+    }
+  },
+  "verificationResults": {
+    "typecheck": "PASS (0 errors)",
+    "regressionDefaultTZ": "PASS (151/151)",
+    "regressionAmericaNewYorkTZ": "PASS (151/151)",
+    "productionBuild": "PASS (vite build 8.42s)",
+    "playwrightE2E": "PASS (51/51, 55.8s)",
+    "playwrightProdOfflineE2E": "PASS (4/4, 20.0s)",
+    "default174PromptBaseline": {
+      "sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "changedCount": 0,
+      "mingyuChangedCount": 0
+    },
+    "newTestsAdded": [
+      "V5-S6-C3-05 (regression): empty sub_context {}, missing person_b/person_a, same-person pair, same-ID data mutation across all 5 channels",
+      "V5-S6-C3-06 (regression): rankDirectionsDynamically intent & timing applicability ranking",
+      "V5-S6-C3-UI-E2E-01 (mobile 360px E2E): zero user-visible '导游', bold primary + <=2 alts, focus & direction uncheck never auto-reselects, folded long lists, reachable copy, zero horizontal overflow",
+      "V5-S6-C3-UI-E2E-02 (mobile 390px E2E): cross-system 25-system list fold/unfold with selected summary, 智能/专业 mode switch"
+    ]
+  },
+  "uncoveredAndLimitations": [
+    "No real paid LLM API requests were executed; built-in AI send and built-in follow-up were verified via deterministic mocks and exact payload parity checks.",
+    "No physical Android/iOS device testing performed (desktop Chromium mobile-viewport Playwright 360px/390px only; real-device touch/keyboard testing tracked in S9).",
+    "Vite >500 kB production chunk size warning remains tracked for S9 optimization.",
+    "mingyu (命宇综合) remains strictly deferred/frozen per roadmap."
+  ]
+}

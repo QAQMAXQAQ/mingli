@@ -37,10 +37,19 @@ import { QizhengChartView } from "../components/charts/QizhengChartView";
 import { VedicChartView } from "../components/charts/VedicChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import { GuidedPilotPanel } from "../components/v5/GuidedPilotPanel";
+import { GuidedCrossSystemPanel } from "../components/v5/GuidedCrossSystemPanel";
 import { resolveTarotCardImageUrl } from "../engines/tarotEngine";
 import {
+  bindAttachedItemToScope,
+  buildCrossSystemPersonScope,
+  extractCrossSystemGuidedOverview,
   extractGuidedPilotOverview,
+  filterAttachedItemsForSession,
+  getCrossSystemSubCardId,
+  resolveCrossSystemFocusDetail,
   resolveGuidedPilotFocusDetail,
+  validateCrossSystemSubCardIdentity,
+  type CrossSystemSubChartGuidedOverview,
   type GuidedPilotFocus,
   type PilotActualBasisField,
   type PilotGlossaryTerm,
@@ -149,8 +158,13 @@ export const ReportChatScreen: React.FC<Props> = ({
 }) => {
   const initialSnap = reportViewStateCache.get(session.id);
   const persistedWs = session.promptWorkspace;
-  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(
-    initialSnap?.attachedItems ?? persistedWs?.attachedItems ?? []
+  const [attachedItems, setAttachedItems] = useState<PromptAttachedItem[]>(() =>
+    filterAttachedItemsForSession(
+      initialSnap?.attachedItems ?? persistedWs?.attachedItems ?? [],
+      session.id,
+      session.skillId,
+      session.contextJson
+    )
   );
   const attachedIdSet = useMemo(() => new Set(attachedItems.map((i) => i.id)), [attachedItems]);
   const quickChartFactors = useMemo(() => {
@@ -165,12 +179,22 @@ export const ReportChatScreen: React.FC<Props> = ({
   }, [session.skillId, session.skillName, session.contextJson]);
 
   const toggleAttachedItem = (item: PromptAttachedItem) => {
+    const bound = bindAttachedItemToScope(item, {
+      reportId: session.id,
+      systemId: item.systemId ?? session.skillId,
+      systemName: item.systemName ?? session.skillName,
+    });
     setAttachedItems((prev) =>
-      prev.some((x) => x.id === item.id) ? prev.filter((x) => x.id !== item.id) : [...prev, item]
+      prev.some((x) => x.id === bound.id) ? prev.filter((x) => x.id !== bound.id) : [...prev, bound]
     );
   };
   const addAttachedItem = (item: PromptAttachedItem) => {
-    setAttachedItems((prev) => (prev.some((x) => x.id === item.id) ? prev : [...prev, item]));
+    const bound = bindAttachedItemToScope(item, {
+      reportId: session.id,
+      systemId: item.systemId ?? session.skillId,
+      systemName: item.systemName ?? session.skillName,
+    });
+    setAttachedItems((prev) => (prev.some((x) => x.id === bound.id) ? prev : [...prev, bound]));
   };
   const removeAttachedItem = (id: string) => {
     setAttachedItems((prev) => prev.filter((x) => x.id !== id));
@@ -372,7 +396,14 @@ export const ReportChatScreen: React.FC<Props> = ({
         text: (promptDraftRef.current?.editedPrompt ?? "") || "",
         isEdited: Boolean(promptDraftRef.current?.editedPrompt),
       };
-      setAttachedItems(snap?.attachedItems ?? savedWs?.attachedItems ?? []);
+      setAttachedItems(
+        filterAttachedItemsForSession(
+          snap?.attachedItems ?? savedWs?.attachedItems ?? [],
+          session.id,
+          session.skillId,
+          session.contextJson
+        )
+      );
       setFlippedCards({});
       setZoomTarotCard(null);
       setTarotZoomScale(1);
@@ -384,11 +415,33 @@ export const ReportChatScreen: React.FC<Props> = ({
     }
   }, [session.id, session.imagesBase64, session.tone, session.aiInterpreted, session.skillId]);
 
+  // 同报告 ID 换数据 / 子盘失效时立即清理旧重点与旧引文，保持所有通道一致
+  useEffect(() => {
+    setAttachedItems((prev) => {
+      if (prev.length === 0) return prev;
+      const filtered = filterAttachedItemsForSession(
+        prev,
+        session.id,
+        session.skillId,
+        session.contextJson
+      );
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [session.id, session.skillId, session.contextJson]);
+
   const pilotOverview = useMemo(
     () => extractGuidedPilotOverview(session.skillId, session.contextJson, liveQuestion),
     [session.skillId, session.contextJson, liveQuestion]
   );
-  const isPilotGuidedView = appMode === "guide" && Boolean(pilotOverview);
+  const crossSystemOverview = useMemo(
+    () =>
+      session.skillId === "cross-system"
+        ? extractCrossSystemGuidedOverview(session.contextJson, liveQuestion, session.id)
+        : null,
+    [session.skillId, session.contextJson, liveQuestion, session.id]
+  );
+  const hasGuidedOverview = Boolean(pilotOverview || crossSystemOverview);
+  const isPilotGuidedView = appMode === "guide" && hasGuidedOverview;
 
   useLayoutEffect(() => {
     const [s0, s1, s2, s3] = scrollTopsRef.current;
@@ -500,6 +553,8 @@ export const ReportChatScreen: React.FC<Props> = ({
     glossaryTerms?: PilotGlossaryTerm[];
     noMatchNotice?: string;
     jumpTarget?: ClassicJumpTarget;
+    subCard?: CrossSystemEvidenceCard;
+    subCardIndex?: number;
   } | null>(null);
   const [liveCitations, setLiveCitations] = useState<{
     classics: ClassicEntry[];
@@ -522,8 +577,23 @@ export const ReportChatScreen: React.FC<Props> = ({
         : null;
 
     if (crossCards && crossCards.length > 0) {
+      const validCrossCards = crossCards.filter((card) => {
+        if (!card || typeof card.system_id !== "string" || !card.system_id.trim()) return false;
+        if (!validateCrossSystemSubCardIdentity(card).valid) return false;
+        const sc = card.sub_context;
+        if (!sc || typeof sc !== "object" || Array.isArray(sc) || Object.keys(sc).length === 0) {
+          return false;
+        }
+        return true;
+      });
+      if (validCrossCards.length === 0) {
+        setLiveCitations({ classics: [], fullBookExcerpts: [], skillQuotes: [], projectRules: [] });
+        return () => {
+          active = false;
+        };
+      }
       Promise.all(
-        crossCards.map((card) => {
+        validCrossCards.map((card) => {
           const cardTerms =
             Array.isArray(card.chart_terms) && card.chart_terms.length > 0
               ? card.chart_terms
@@ -531,7 +601,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           return searchDualCitations(card.system_id, cardTerms, {
             strict: true,
             question: session.question,
-            contextJson: { summary_zh: card.summary_zh || "" },
+            contextJson: card.sub_context || { summary_zh: card.summary_zh || "" },
           });
         })
       ).then((results) => {
@@ -662,6 +732,7 @@ export const ReportChatScreen: React.FC<Props> = ({
         includeCoreAdvice: draft?.includeCoreAdvice,
         crossSystemMode: draft?.crossSystemMode,
         attachedItems,
+        reportId: session.id,
         guideContext: session.guideContext,
       });
       text = prepared.previewText;
@@ -675,8 +746,71 @@ export const ReportChatScreen: React.FC<Props> = ({
     }, 1800);
   };
 
+  const handleInspectCrossFocus = async (
+    subChart: CrossSystemSubChartGuidedOverview,
+    focus: GuidedPilotFocus
+  ) => {
+    if (subChart.status !== "ready" || !subChart.subContext) return;
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const detail = await resolveCrossSystemFocusDetail(subChart, focus, liveQuestion);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: `${subChart.chapterTitle ? `${subChart.chapterTitle} · ` : ""}${subChart.systemName} · ${focus.label}`,
+      classics: [...detail.verifiedOriginals, ...detail.compiledDigests],
+      skillQuotes: detail.skillQuotes,
+      fullBookExcerpts: detail.fullBookExcerpts,
+      projectRules: detail.projectRules,
+      initialTab: detail.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
+      matchReason:
+        focus.questionRelevanceNote ||
+        `由【${subChart.systemName} / ${subChart.personScope.detailLine}】真实字段（${focus.actualBasis
+          .map((b) => `${b.label}=${b.value}`)
+          .join("、")}）提取。`,
+      structuralInterpretation: `${subChart.personScope.label}。${focus.provenanceBoundaryNote}`,
+      vernacularSummary: focus.vernacularSummary,
+      actualBasis: focus.actualBasis,
+      glossaryTerms: focus.glossaryTerms,
+      noMatchNotice: detail.noMatchNotice,
+      jumpTarget: detail.jumpTarget,
+      subCard: subChart.card,
+      subCardIndex: subChart.chapterIndex,
+    });
+  };
+
+  const handleInspectCrossSubChartClassics = async (subChart: CrossSystemSubChartGuidedOverview) => {
+    if (subChart.status !== "ready" || !subChart.subContext) return;
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const cardTerms =
+      Array.isArray(subChart.card.chart_terms) && subChart.card.chart_terms.length > 0
+        ? subChart.card.chart_terms
+        : (subChart.card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
+    const res = await searchDualCitations(subChart.systemId, cardTerms, {
+      strict: true,
+      question: liveQuestion,
+      contextJson: subChart.subContext || { summary_zh: subChart.card.summary_zh || "" },
+    });
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: `${subChart.chapterTitle ? `${subChart.chapterTitle} · ` : ""}${subChart.systemName} · 本体系古籍出处`,
+      classics: res.classics,
+      skillQuotes: res.skillQuotes,
+      fullBookExcerpts: res.fullBookExcerpts,
+      projectRules: res.projectRules,
+      initialTab: res.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
+      structuralInterpretation: `${subChart.personScope.label}。${subChart.provenanceScopeNote}`,
+      noMatchNotice:
+        res.fullBookExcerpts.length === 0 && res.classics.length === 0 && res.projectRules.length === 0
+          ? "本地本体系书库暂未检索到与该分盘直接对应的可靠原文或整理词条，已按无据不编原则不跨体系补位。"
+          : undefined,
+      subCard: subChart.card,
+      subCardIndex: subChart.chapterIndex,
+    });
+  };
+
   const handleSwitchModeLossless = (nextMode: AppMode) => {
-    if (!onSwitchAppMode || !pilotOverview || nextMode === appMode) return;
+    if (!onSwitchAppMode || !hasGuidedOverview || nextMode === appMode) return;
     if (viewport.current) {
       if (isPilotGuidedView) guideScrollTopRef.current = viewport.current.scrollTop;
       else scrollTopsRef.current[0] = viewport.current.scrollTop;
@@ -842,6 +976,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       includeCoreAdvice: draft?.includeCoreAdvice,
       crossSystemMode: draft?.crossSystemMode,
       attachedItems,
+      reportId: session.id,
       guideContext: session.guideContext,
     });
     if (!mountedRef.current || sessionIdRef.current !== session.id) return;
@@ -857,6 +992,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     if (!msg || isBusy) return;
     const targetSession = sessionLatestRef.current;
     const prepared = await resolveBuiltinFollowupPayload({
+      reportId: targetSession.id,
       skillId: targetSession.skillId,
       contextJson: targetSession.contextJson,
       history: targetSession.history,
@@ -866,6 +1002,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       readingSummary: targetSession.readingMarkdown,
       transitDate,
       transitScope,
+      crossSystemMode: promptDraftRef.current?.crossSystemMode,
       attachedItems,
     });
     if (!mountedRef.current || sessionIdRef.current !== targetSession.id) return;
@@ -919,6 +1056,7 @@ export const ReportChatScreen: React.FC<Props> = ({
         includeCoreAdvice: draft?.includeCoreAdvice,
         crossSystemMode: draft?.crossSystemMode,
         attachedItems,
+        reportId: targetSession.id,
         guideContext: targetSession.guideContext,
         customEditedPrompt: exactPrompt,
       });
@@ -987,6 +1125,7 @@ export const ReportChatScreen: React.FC<Props> = ({
     try {
       patchSettings({ preferredAiChannel: "builtin_key" });
       const reply = await sendFollowupDirect({
+        reportId: targetSession.id,
         skillId: targetSession.skillId,
         contextJson: targetSession.contextJson,
         history: targetSession.history,
@@ -996,6 +1135,7 @@ export const ReportChatScreen: React.FC<Props> = ({
         readingSummary: targetSession.readingMarkdown,
         transitDate,
         transitScope,
+        crossSystemMode: promptDraftRef.current?.crossSystemMode,
         attachedItems,
         signal: controller.signal,
       });
@@ -1073,7 +1213,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           </div>
         </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            {onSwitchAppMode && pilotOverview && (
+            {onSwitchAppMode && hasGuidedOverview && (
               <button
                 type="button"
                 data-testid="report-mode-toggle"
@@ -1081,7 +1221,7 @@ export const ReportChatScreen: React.FC<Props> = ({
                 className="min-h-[42px] inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-[11px] sm:text-xs shadow-sm hover:bg-gold/10 btn-press"
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" />
-                <span>{appMode === "guide" ? "专业模式" : "导游讲解"}</span>
+                <span>{appMode === "guide" ? "专业模式" : "智能讲解"}</span>
               </button>
             )}
             <button
@@ -1173,7 +1313,7 @@ export const ReportChatScreen: React.FC<Props> = ({
             {session.guideContext && (
               <section
                 data-testid="v5-s4-guide-context-card"
-                aria-label="本次导游问题与选术依据"
+                aria-label="本次智能问题与选术依据"
                 className="rounded-2xl bg-panel border border-gold/35 p-3.5 space-y-1.5 text-xs shadow-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1181,9 +1321,9 @@ export const ReportChatScreen: React.FC<Props> = ({
                     <Compass className="w-3.5 h-3.5 shrink-0" />
                     <span>
                       {session.guideContext.source === "s3_primary"
-                        ? "导游首选推荐 · 已贯通原问题"
+                        ? "智能首选推荐 · 已贯通原问题"
                         : session.guideContext.source === "s3_alternative"
-                        ? "导游备选改选 · 已贯通原问题"
+                        ? "智能备选改选 · 已贯通原问题"
                         : session.guideContext.source === "s5_smart_cross"
                         ? "智能合参推荐 · 分章独立推演"
                         : "探索手选 · 已贯通原问题"}
@@ -1227,6 +1367,22 @@ export const ReportChatScreen: React.FC<Props> = ({
                   </p>
                 )}
               </section>
+            )}
+            {appMode === "guide" && crossSystemOverview && (
+              <GuidedCrossSystemPanel
+                overview={crossSystemOverview}
+                question={liveQuestion}
+                aiInterpreted={Boolean(session.aiInterpreted)}
+                attachedItems={attachedItems}
+                attachedIdSet={attachedIdSet}
+                onToggleFocusAttach={(focus) => toggleAttachedItem(focus.attachPayload)}
+                onRemoveAttachedItem={removeAttachedItem}
+                onInspectFocus={(sub, focus) => void handleInspectCrossFocus(sub, focus)}
+                onInspectSubChartClassics={(sub) => void handleInspectCrossSubChartClassics(sub)}
+                onSwitchToPro={() => handleSwitchModeLossless("pro")}
+                onGoPromptTab={() => switchPage(1)}
+                onGoAiTab={() => switchPage(2)}
+              />
             )}
             {appMode === "guide" && pilotOverview && (
               <GuidedPilotPanel
@@ -1393,7 +1549,7 @@ export const ReportChatScreen: React.FC<Props> = ({
                         void searchDualCitations(card.system_id, cardTerms, {
                           strict: true,
                           question: session.question,
-                          contextJson: { summary_zh: card.summary_zh || "" },
+                          contextJson: card.sub_context || { summary_zh: card.summary_zh || "" },
                         }).then((res) => {
                           if (!mountedRef.current || sessionIdRef.current !== session.id) return;
                           setCitationModal({
@@ -1402,6 +1558,8 @@ export const ReportChatScreen: React.FC<Props> = ({
                             skillQuotes: res.skillQuotes,
                             fullBookExcerpts: res.fullBookExcerpts,
                             projectRules: res.projectRules,
+                            subCard: card,
+                            subCardIndex: idx,
                           });
                         });
                       }}
@@ -1743,7 +1901,7 @@ export const ReportChatScreen: React.FC<Props> = ({
         </div>
         {!full && (
           <div className="report-dock">
-            {appMode === "guide" && pilotOverview ? (
+            {appMode === "guide" && hasGuidedOverview ? (
               <>
                 <button
                   type="button"
@@ -1784,6 +1942,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       >
         <PromptExportSheet
           key={session.id}
+          reportId={session.id}
           skillId={session.skillId}
           skillName={session.skillName}
           defaultQuestion={session.question}
@@ -2362,9 +2521,33 @@ export const ReportChatScreen: React.FC<Props> = ({
               : undefined
           }
           onClose={() => setCitationModal(null)}
-          onAttachToPrompt={toggleAttachedItem}
+          onAttachToPrompt={(item) =>
+            toggleAttachedItem(
+              bindAttachedItemToScope(item, {
+                reportId: session.id,
+                subCard: citationModal.subCard,
+                subCardIndex: citationModal.subCardIndex,
+                systemId: citationModal.subCard?.system_id ?? session.skillId,
+                systemName: citationModal.subCard?.system_name ?? session.skillName,
+              })
+            )
+          }
           onRemoveAttachedItem={removeAttachedItem}
           attachedIds={attachedIdSet}
+          resolveAttachId={
+            citationModal.subCard
+              ? (rawId) => {
+                  const subId = getCrossSystemSubCardId(
+                    citationModal.subCard!,
+                    citationModal.subCardIndex ?? 0
+                  );
+                  const pKey = buildCrossSystemPersonScope(citationModal.subCard!).key;
+                  return rawId.startsWith("cs_")
+                    ? rawId
+                    : `cs_item_${session.id}_${subId}_${pKey}_${rawId}`;
+                }
+              : undefined
+          }
         />
       )}
 

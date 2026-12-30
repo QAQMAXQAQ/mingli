@@ -214,10 +214,47 @@ export interface SmartCrossSystemPlan {
   originalQuestion: string;
 }
 
+export type CrossSystemPersonScope =
+  | "single_a"
+  | "pair_ab"
+  | "event_only"
+  | "environment_only"
+  | "date_only"
+  | "macro_year";
+
+export interface CrossSystemPersonSummary {
+  profileId?: string;
+  name: string;
+  gender?: "male" | "female";
+  solar_date?: string;
+  time_str?: string;
+  city?: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+  dst_preference?: DstPreference;
+}
+
+export interface CrossSystemCastMeta {
+  cast_time?: string;
+  cast_timezone?: string;
+  dst_preference?: DstPreference;
+  city?: string;
+}
+
 export interface CrossSystemEvidenceCard {
+  /** V5-S6-C.3: 稳定子盘唯一标识（绑定当前合参报告内分盘序号与体系 ID） */
+  sub_card_id?: string;
   system_id: string;
   system_name: string;
   summary_zh: string;
+  /** V5-S6-C.3: 本分盘实际离线引擎结构化盘面（仅限本分盘，严禁混入其他体系或无关人物） */
+  sub_context?: Record<string, unknown>;
+  /** V5-S6-C.3: 本分盘人物与时间作用域隔离元数据 */
+  person_scope?: CrossSystemPersonScope;
+  person_a?: CrossSystemPersonSummary;
+  person_b?: CrossSystemPersonSummary;
+  cast_meta?: CrossSystemCastMeta;
   /** V5-S6-B: 真实排盘提取的本体系检索关键词与结构化摘要条件（避免合参仅凭泛文本误匹配古籍） */
   chart_terms?: string[];
   /** V5-S5 可选结构化分章元信息（旧版合参记录缺失时无缝向后兼容） */
@@ -269,7 +306,13 @@ export interface UserPromptTemplate {
   createdAt: string;
 }
 
-/** U10 & U11: 从命盘点选的要素或从古籍选取的真实原文引用 */
+export type PromptAttachmentProvenanceTier =
+  | "chart_factor"
+  | "verbatim_original"
+  | "compiled_digest"
+  | "project_rule";
+
+/** U10 & U11 & V5-S6-C.3: 从命盘点选的要素或从古籍选取的真实原文引用（含报告/子盘/人物/出处分层绑定） */
 export interface PromptAttachedItem {
   id: string;
   kind: "chart_factor" | "classic_quote";
@@ -277,6 +320,18 @@ export interface PromptAttachedItem {
   detail: string;
   source?: string;
   moduleId?: string;
+  /** V5-S6-C.3: 严格作用域绑定，防止跨报告/跨体系/跨人物/同名污染 */
+  reportId?: string;
+  subCardId?: string;
+  systemId?: string;
+  systemName?: string;
+  chapterTitle?: string;
+  personScopeKey?: string;
+  personScopeLabel?: string;
+  /** V5-S6-C.3+: 绑定来源盘面/子盘的稳定内容指纹，同报告同子盘 ID 换数据时立即失效旧重点与旧引文 */
+  subContextHash?: string;
+  /** V5-S6-C.3: 明确区分原典逐字原文、整理词条译介、项目整理规则与盘面要素，防止整理释义伪装原文 */
+  provenanceTier?: PromptAttachmentProvenanceTier;
 }
 
 /** U11: 古籍阅读进度、书签与批注 */

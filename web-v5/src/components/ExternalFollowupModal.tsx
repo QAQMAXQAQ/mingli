@@ -6,23 +6,29 @@ import {
   estimatePromptStats,
   EXTERNAL_FOLLOWUP_PRESETS,
 } from "../services/promptWorkspaceUtils";
-import type { ExternalFollowupKind } from "../types";
+import type { CrossSystemMode, ExternalFollowupKind, PromptAttachedItem } from "../types";
 
 interface Props {
+  reportId?: string;
   skillId?: string;
   skillName: string;
   originalQuestion: string;
   contextJson?: Record<string, unknown>;
   transitDate?: string;
+  crossSystemMode?: CrossSystemMode;
+  attachedItems?: PromptAttachedItem[];
   onClose: () => void;
 }
 
 export const ExternalFollowupModal: React.FC<Props> = ({
+  reportId,
   skillId,
   skillName,
   originalQuestion,
   contextJson,
   transitDate,
+  crossSystemMode,
+  attachedItems,
   onClose,
 }) => {
   const [kind, setKind] = useState<ExternalFollowupKind>("verify_classics");
@@ -34,6 +40,7 @@ export const ExternalFollowupModal: React.FC<Props> = ({
     () =>
       buildExternalFollowupPrompt({
         kind,
+        reportId,
         skillId,
         skillName,
         originalQuestion,
@@ -41,8 +48,22 @@ export const ExternalFollowupModal: React.FC<Props> = ({
         pastedAnswer,
         extraInput,
         transitDate,
+        crossSystemMode,
+        attachedItems,
       }),
-    [kind, skillId, skillName, originalQuestion, contextJson, pastedAnswer, extraInput, transitDate]
+    [
+      kind,
+      reportId,
+      skillId,
+      skillName,
+      originalQuestion,
+      contextJson,
+      pastedAnswer,
+      extraInput,
+      transitDate,
+      crossSystemMode,
+      attachedItems,
+    ]
   );
 
   const stats = useMemo(() => estimatePromptStats(generated), [generated]);

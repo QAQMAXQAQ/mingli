@@ -70,7 +70,7 @@ test.describe("V5 S4 Dynamic 9-Step Prompt, Dual-Channel AI & True Offline E2E",
     // Verify S2/S3 guide context card connected into Report
     const guideCard = page.getByTestId("v5-s4-guide-context-card");
     await expect(guideCard).toBeVisible();
-    await expect(guideCard).toContainText("导游首选推荐");
+    await expect(guideCard).toContainText("智能首选推荐");
     await expect(guideCard).toContainText(confirmedQ);
 
     // Zero automatic paid requests

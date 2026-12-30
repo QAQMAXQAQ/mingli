@@ -237,7 +237,7 @@ function getSlotResponsibility(skillId: string, roleId: CrossSystemSlotRoleId): 
         chapterTitle: "眼前面试与近期变动事件",
         responsibility:
           skillId === "liuyao-divination"
-            ? "以当次摇卦世应、用神与动变爻聚焦眼前面试反馈、岗位取舍阻力与近期应期，严禁扩写无关人生领域。"
+            ? "以当次摇卦世应、用神与实盘卦象聚焦眼前面试反馈、岗位取舍阻力与近期应期，严禁扩写无关人生领域。"
             : skillId === "qimen-forecast"
             ? "以当次奇门九宫八门研判本次换工作/面试中的主客博弈、谈判策略与近期窗口，严禁扩写无关人生领域。"
             : skillId === "meihua-yishu"

@@ -170,7 +170,7 @@ export function applyDocumentScript(locale: ScriptLocale): void {
   try {
     walkSubtree(root, locale);
     if (document.title) {
-      document.title = locale === "zh-TW" ? "術數口袋 V5 · AI 術數導遊" : "术数口袋 V5 · AI 术数导游";
+      document.title = locale === "zh-TW" ? "術數口袋 V5 · 智能模式" : "术数口袋 V5 · 智能模式";
     }
   } finally {
     isApplying = false;

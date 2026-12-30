@@ -1,4 +1,5 @@
 import type { LifeDomainKey } from "../types";
+import { classifyHexagramMovingState } from "./promptDirectionRanker";
 
 export type { LifeDomainKey };
 
@@ -797,6 +798,26 @@ export function buildStructuredEnhancementBlock(opts: StructuredEnhancementOptio
     purpose: "divination" as const,
   };
   let effectiveSchool = baseRule.school;
+  if (opts.skillId === "dayan-yijing" || opts.skillId === "liuyao-divination") {
+    const hexState = classifyHexagramMovingState(opts.skillId, opts.contextJson);
+    if (opts.skillId === "dayan-yijing") {
+      if (hexState?.state === "static") {
+        effectiveSchool =
+          "《周易·系辞》大衍四营十八变古筮法（6/7/8/9 非对称概率 · 静卦专依本卦卦辞与《彖》《象》义理）";
+      } else if (hexState?.state === "missing_or_invalid") {
+        effectiveSchool =
+          "《周易·系辞》大衍四营十八变古筮法（严守真实成卦记录，缺项标缺，不臆断静卦或动变）";
+      }
+    } else if (opts.skillId === "liuyao-divination") {
+      if (hexState?.state === "static") {
+        effectiveSchool =
+          "京房纳甲 + 《增删卜易》野鹤实战派（三币真随机 · 静卦专论日月旺衰、世应用神与静态生克）";
+      } else if (hexState?.state === "missing_or_invalid") {
+        effectiveSchool =
+          "京房纳甲 + 《增删卜易》野鹤实战派（严守真实起卦记录，缺项标缺，不臆断静卦或动变）";
+      }
+    }
+  }
   if (opts.skillId === "vedic-prashna") {
     const cAny = (opts.contextJson && typeof opts.contextJson === "object" ? opts.contextJson : {}) as any;
     const isKp249 =

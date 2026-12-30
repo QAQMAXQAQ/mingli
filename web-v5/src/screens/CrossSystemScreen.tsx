@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Layers,
   Loader2,
@@ -163,6 +165,7 @@ export const CrossSystemScreen: React.FC<Props> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lockedSummary, setLockedSummary] = useState("");
+  const [systemsListExpanded, setSystemsListExpanded] = useState(true);
 
   // 甲方（本人）与乙方（对方）独立选择状态，严格允许自由切换并在同人时明确阻止
   const [profileAId, setProfileAId] = useState<string>(profile.id);
@@ -699,36 +702,69 @@ export const CrossSystemScreen: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Free Multi-select 2-6 Systems */}
+            {/* Free Multi-select 2-6 Systems (with collapsible fold + selected count summary) */}
             <div className="rounded-2xl bg-panel border border-line p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-gold flex items-center gap-1.5">
-                  <Layers className="w-4 h-4" />
-                  勾选联动体系（已选 {selected.length}/6，至少 2 个）
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-gold flex items-center gap-1.5 min-w-0">
+                  <Layers className="w-4 h-4 shrink-0" />
+                  <span className="truncate">勾选联动体系（已选 {selected.length}/6，至少 2 个）</span>
                 </span>
+                <button
+                  type="button"
+                  data-testid="v5-s5-systems-fold-toggle"
+                  onClick={() => setSystemsListExpanded((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-obsidian border border-line hover:border-gold text-[11px] text-inkMuted hover:text-gold shrink-0 btn-press"
+                >
+                  <span>{systemsListExpanded ? "收起列表" : `展开全部 ${SYSTEMS.length} 项`}</span>
+                  {systemsListExpanded ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                {SYSTEMS.map((s) => {
-                  const active = selected.includes(s.id);
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      data-testid={`v5-s5-sys-chip-${s.id}`}
-                      onClick={() => toggleSystem(s.id)}
-                      className={`p-2.5 rounded-xl border text-left flex items-center justify-between btn-press ${
-                        active ? "border-gold bg-gold/15 text-ink" : "border-line bg-obsidian text-inkMuted"
-                      }`}
-                    >
-                      <div>
-                        <div className="text-xs font-semibold">{s.label}</div>
-                        <div className="text-[10px] opacity-75">{s.tag}</div>
-                      </div>
-                      {active && <Check className="w-4 h-4 text-gold shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+              {!systemsListExpanded && (
+                <div
+                  data-testid="v5-s5-systems-collapsed-summary"
+                  className="flex flex-wrap gap-1.5 pt-0.5"
+                >
+                  {selected.map((id) => {
+                    const meta = SYSTEMS.find((s) => s.id === id);
+                    return (
+                      <span
+                        key={id}
+                        className="px-2 py-1 rounded-lg bg-gold/15 border border-gold/40 text-xs font-semibold text-gold"
+                      >
+                        {meta?.label || id}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              {systemsListExpanded && (
+                <div className="grid grid-cols-2 gap-2">
+                  {SYSTEMS.map((s) => {
+                    const active = selected.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        data-testid={`v5-s5-sys-chip-${s.id}`}
+                        onClick={() => toggleSystem(s.id)}
+                        className={`p-2.5 rounded-xl border text-left flex items-center justify-between btn-press ${
+                          active ? "border-gold bg-gold/15 text-ink" : "border-line bg-obsidian text-inkMuted"
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-semibold">{s.label}</div>
+                          <div className="text-[10px] opacity-75">{s.tag}</div>
+                        </div>
+                        {active && <Check className="w-4 h-4 text-gold shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <p className="text-[11px] text-inkMuted leading-relaxed pt-1 border-t border-line/60">
                 仅展示已通过输入/证据/提示词核验的 {SYSTEMS.length} 项合参术数；其余 {RESTRICTED_STANDALONE_COUNT} 项（含暂缓的命宇综合、视觉识图、生时校准及专项藏经阁术数）不支持占位合参，请前往探索页独立使用。
               </p>

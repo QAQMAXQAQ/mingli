@@ -36,3 +36,17 @@ export {
   listGuidedModuleSpecs,
   resolveGuidedPilotFocusDetail,
 } from "./guideExplainer/registry";
+
+export {
+  bindAttachedItemToScope,
+  buildCrossSystemPersonScope,
+  computeStableContextHash,
+  extractCrossSystemGuidedOverview,
+  filterAttachedItemsForSession,
+  getCrossSystemSubCardId,
+  resolveCrossSystemFocusDetail,
+  validateCrossSystemSubCardIdentity,
+  type CrossSystemGuidedOverview,
+  type CrossSystemPersonScopeInfo,
+  type CrossSystemSubChartGuidedOverview,
+} from "./guideExplainer/crossSystemGuided";

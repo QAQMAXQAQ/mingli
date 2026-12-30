@@ -951,7 +951,7 @@ export function App() {
                         术数口袋
                       </h1>
                       <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-gold/15 border border-gold/30 text-gold font-medium shrink-0">
-                        V5 导游
+                        智能模式
                       </span>
                     </div>
                     <p className="hidden sm:block text-[11px] text-inkMuted mt-0.5 truncate">
@@ -1124,12 +1124,12 @@ export function App() {
                     type="button"
                     data-testid="v5-mode-switch-guide"
                     onClick={() => switchMode("guide")}
-                    aria-label="切换回 V5 导游模式"
+                    aria-label="切换回 V5 智能模式"
                     className="min-h-[38px] px-2 sm:px-2.5 rounded-xl bg-gold/12 border border-gold/45 text-[11px] sm:text-xs font-semibold text-gold hover:border-gold flex items-center gap-1 btn-press whitespace-nowrap"
-                    title="返回 V5 导游首页"
+                    title="返回 V5 智能首页"
                   >
                     <Compass className="w-3.5 h-3.5 shrink-0" />
-                    <span>导游</span>
+                    <span>智能</span>
                   </button>
                   <button
                     type="button"

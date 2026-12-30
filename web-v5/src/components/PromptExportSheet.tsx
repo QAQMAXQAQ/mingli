@@ -27,6 +27,10 @@ import {
   resolvePromptCapabilities,
 } from "../services/promptEnhancements";
 import {
+  filterEligibleDirectionsForChart,
+  rankDirectionsDynamically,
+} from "../services/promptDirectionRanker";
+import {
   computePromptFingerprint,
   type NineStepAuditReport,
 } from "../services/promptNineStep";
@@ -82,6 +86,7 @@ const CROSS_MODES: ReadonlyArray<{ id: CrossSystemMode; label: string }> = [
 ];
 
 interface Props {
+  reportId?: string;
   skillId: string;
   skillName: string;
   defaultQuestion: string;
@@ -102,6 +107,7 @@ interface Props {
 const EMPTY_ATTACHED_ITEMS: PromptAttachedItem[] = [];
 
 export const PromptExportSheet: React.FC<Props> = ({
+  reportId,
   skillId,
   skillName,
   defaultQuestion,
@@ -146,15 +152,6 @@ export const PromptExportSheet: React.FC<Props> = ({
       savedPrefs.defaultCitationMode ??
       (initialState?.includeClassics === false ? "none" : "moderate")
   );
-  const [selectedDirections, setSelectedDirections] = useState<string[]>(() => {
-    if (initialState?.selectedDirections) return initialState.selectedDirections;
-    const saved = loadModuleDirections(skillId);
-    return saved ?? availableDirections.slice(0, 3);
-  });
-  const [ruleMode, setRuleMode] = useState<RuleInjectionMode>(initialState?.ruleMode ?? "matched");
-  const [tScope, setTScope] = useState<TransitScope>(initialState?.tScope ?? transitScope);
-  const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
-  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
   const [question, setQuestion] = useState(initialState?.question ?? defaultQuestion);
   const anchorYear = useMemo(
     () => Number((transitDate || "").slice(0, 4)) || new Date().getFullYear(),
@@ -164,6 +161,44 @@ export const PromptExportSheet: React.FC<Props> = ({
     () => resolvePromptCapabilities(skillId, contextJson, { anchorYear, question }),
     [skillId, contextJson, anchorYear, question]
   );
+  const [selectedDirections, setSelectedDirections] = useState<string[]>(() => {
+    const initCaps = resolvePromptCapabilities(skillId, contextJson, {
+      anchorYear: Number((transitDate || "").slice(0, 4)) || new Date().getFullYear(),
+      question: initialState?.question ?? defaultQuestion,
+    });
+    const initRank = rankDirectionsDynamically(
+      availableDirections,
+      initialState?.question ?? defaultQuestion,
+      contextJson,
+      initCaps,
+      skillId
+    );
+    if (initialState?.selectedDirections) {
+      const cleaned = filterEligibleDirectionsForChart(
+        skillId,
+        initialState.selectedDirections,
+        contextJson
+      ) ?? [];
+      return cleaned.filter((d) => !initRank.ineligibleReasons[d]);
+    }
+    const saved = loadModuleDirections(skillId);
+    if (saved) {
+      const cleaned = filterEligibleDirectionsForChart(skillId, saved, contextJson) ?? [];
+      return cleaned.filter((d) => !initRank.ineligibleReasons[d]);
+    }
+    if (initRank.recommendedSet.size > 0) {
+      return Array.from(initRank.recommendedSet);
+    }
+    return availableDirections.filter((d) => !initRank.ineligibleReasons[d]).slice(0, 2);
+  });
+  const effectiveSelectedDirections = useMemo(
+    () => filterEligibleDirectionsForChart(skillId, selectedDirections, contextJson) ?? [],
+    [skillId, selectedDirections, contextJson]
+  );
+  const [ruleMode, setRuleMode] = useState<RuleInjectionMode>(initialState?.ruleMode ?? "matched");
+  const [tScope, setTScope] = useState<TransitScope>(initialState?.tScope ?? transitScope);
+  const [includeClassics, setIncludeClassics] = useState(initialState?.includeClassics ?? true);
+  const [includeSkillQuotes, setIncludeSkillQuotes] = useState(initialState?.includeSkillQuotes ?? false);
   const [manualDomains, setManualDomains] = useState<LifeDomainKey[] | null>(() => {
     if (capabilities.allowLifeDomains && initialState?.isAutoDomains === false && initialState.selectedDomains) {
       return initialState.selectedDomains;
@@ -240,7 +275,7 @@ export const PromptExportSheet: React.FC<Props> = ({
       expression,
       depth,
       citationMode,
-      selectedDirections,
+      selectedDirections: effectiveSelectedDirections,
       selectedDomains: capabilities.allowLifeDomains ? effectiveDomains : undefined,
       isAutoDomains: capabilities.allowLifeDomains ? isAutoDomains : true,
       includeFiveYearTrend: effectiveIncludeFiveYear,
@@ -281,11 +316,12 @@ export const PromptExportSheet: React.FC<Props> = ({
       expression,
       depth,
       citationMode,
-      selectedDirections,
+      selectedDirections: effectiveSelectedDirections,
       selectedDomains: capabilities.allowLifeDomains ? manualDomains ?? undefined : undefined,
       includeFiveYearTrend: effectiveIncludeFiveYear,
       includeCoreAdvice: effectiveIncludeCoreAdvice,
       attachedItems,
+      reportId,
       guideContext,
     })
       .then((res) => {
@@ -311,7 +347,7 @@ export const PromptExportSheet: React.FC<Props> = ({
     retry, skillId, skillName, question, contextJson, tone, ruleMode,
     includeClassics, includeSkillQuotes, transitDate, tScope, crossMode, stance, expression, depth, citationMode,
     selectedDirections, capabilities.allowLifeDomains, manualDomains,
-    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, attachedItems, guideContext,
+    effectiveIncludeFiveYear, effectiveIncludeCoreAdvice, attachedItems, reportId, guideContext,
   ]);
 
   const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
@@ -503,13 +539,16 @@ export const PromptExportSheet: React.FC<Props> = ({
           depth={depth}
           citationMode={citationMode}
           availableDirections={availableDirections}
-          selectedDirections={selectedDirections}
+          selectedDirections={effectiveSelectedDirections}
           capabilities={capabilities}
           selectedDomains={effectiveDomains}
           isAutoDomains={isAutoDomains}
           includeFiveYearTrend={effectiveIncludeFiveYear}
           includeCoreAdvice={effectiveIncludeCoreAdvice}
           templates={templates}
+          question={question}
+          skillId={skillId}
+          contextJson={contextJson}
           onChangeStance={(v) =>
             guardOptionChange(() => {
               setStance(v);
@@ -537,7 +576,17 @@ export const PromptExportSheet: React.FC<Props> = ({
           }
           onResetDirections={() =>
             guardOptionChange(() => {
-              const def = availableDirections.slice(0, 3);
+              const ranked = rankDirectionsDynamically(
+                availableDirections,
+                question,
+                contextJson,
+                capabilities,
+                skillId
+              );
+              const def =
+                ranked.recommendedSet.size > 0
+                  ? Array.from(ranked.recommendedSet)
+                  : availableDirections.filter((d) => !ranked.ineligibleReasons[d]).slice(0, 2);
               setSelectedDirections(def);
               saveModuleDirections(skillId, def);
             })
@@ -825,11 +874,14 @@ export const PromptExportSheet: React.FC<Props> = ({
 
       {showExternalFollowup && (
         <ExternalFollowupModal
+          reportId={reportId}
           skillId={skillId}
           skillName={skillName}
           originalQuestion={question || defaultQuestion}
           contextJson={contextJson}
           transitDate={transitDate}
+          crossSystemMode={skillId === "cross-system" ? crossMode : undefined}
+          attachedItems={attachedItems}
           onClose={() => setShowExternalFollowup(false)}
         />
       )}
