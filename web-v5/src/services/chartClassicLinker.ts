@@ -353,43 +353,67 @@ function extractVedicFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
 
 function extractTarotFocuses(skillId: string, ctx: any): ChartClassicFocus[] {
   const out: ChartClassicFocus[] = [];
-  const cards: any[] = Array.isArray(ctx?.cards) ? ctx.cards : [];
-  cards.slice(0, 4).forEach((c, idx) => {
-    const name = String(c?.name_zh || c?.name || "").trim();
-    if (!name) return;
-    const ori = String(c?.orientation || "正位");
-    const pos = String(c?.position || `第${idx + 1}位`);
+  if (!ctx || typeof ctx !== "object" || Array.isArray(ctx)) return out;
+  const school = typeof ctx.school === "string" ? ctx.school.trim() : "";
+  if (school && school !== "tarot") return out;
+  const cards: unknown[] = Array.isArray(ctx.cards) ? ctx.cards : [];
+  const seedStr =
+    typeof ctx.seed === "string"
+      ? ctx.seed.trim()
+      : typeof ctx.seed === "number" && Number.isFinite(ctx.seed)
+      ? String(ctx.seed)
+      : "";
+
+  for (let origIdx = 0; origIdx < cards.length && out.length < 4; origIdx++) {
+    const c = cards[origIdx] as any;
+    if (!c || typeof c !== "object" || Array.isArray(c)) continue;
+    const name =
+      typeof c.name_zh === "string" && c.name_zh.trim()
+        ? c.name_zh.trim()
+        : typeof c.name === "string" && c.name.trim()
+        ? c.name.trim()
+        : "";
+    if (!name) continue;
+    const rawOri = typeof c.orientation === "string" ? c.orientation.trim() : "";
+    const ori = rawOri === "正位" || rawOri === "逆位" ? rawOri : "";
+    const pos = typeof c.position === "string" ? c.position.trim() : "";
+    const explicitIsMajor = typeof c.is_major === "boolean" ? c.is_major : null;
     const terms: string[] = [name];
-    if (c?.name_en) terms.push(String(c.name_en));
-    if (c?.is_major) {
+    if (typeof c.name_en === "string" && c.name_en.trim()) terms.push(c.name_en.trim());
+    if (explicitIsMajor === true) {
       terms.push("大阿卡纳");
-    } else {
+    } else if (explicitIsMajor === false) {
       for (const suit of ["权杖", "圣杯", "宝剑", "星币"]) {
         if (name.startsWith(suit)) terms.push(suit);
       }
       if (/侍从|骑士|王后|国王/.test(name)) terms.push("宫廷牌");
       else terms.push("数字牌");
+    } else {
+      for (const suit of ["权杖", "圣杯", "宝剑", "星币"]) {
+        if (name.startsWith(suit)) terms.push(suit);
+      }
     }
     if (ori === "逆位") terms.push("逆位");
+
+    const basisFields: string[] = [`cards[${origIdx}].name_zh=${name}`];
+    if (ori) basisFields.push(`cards[${origIdx}].orientation=${ori}`);
+    if (pos) basisFields.push(`cards[${origIdx}].position=${pos}`);
+    if (seedStr) basisFields.push(`seed=${seedStr}`);
+
     out.push(
       mk(
         skillId,
-        `tarot_card_${idx}_${name}`,
-        `${pos}·${name}（${ori}）`,
+        `tarot_card_${origIdx}_${name}`,
+        `${pos ? `${pos}·` : ""}${name}${ori ? `（${ori}）` : ""}`,
         "牌阵核心牌",
-        100 - idx * 4,
-        `由当前抽牌随机码（${ctx?.seed || "锁定牌阵"}）实抽第 ${idx + 1} 张「${name}·${ori}」提取。`,
-        `「${name}」落于「${pos}」且呈${ori}，需结合前后牌张元素呼应判断当下主题与阻碍。`,
+        100 - origIdx * 4,
+        `由当前实抽第 ${origIdx + 1} 张「${name}${ori ? `·${ori}` : ""}」${seedStr ? `（随机码：${seedStr}）` : ""}提取。`,
+        `「${name}」${pos ? `落于「${pos}」` : ""}${ori ? `且呈${ori}` : ""}，需结合前后牌张元素呼应判断当下主题与阻碍。`,
         terms,
-        [
-          `cards[${idx}].name_zh=${name}`,
-          `cards[${idx}].orientation=${ori}`,
-          `cards[${idx}].position=${pos}`,
-          ...(ctx?.seed ? [`seed=${String(ctx.seed)}`] : []),
-        ]
+        basisFields
       )
     );
-  });
+  }
   return out;
 }
 

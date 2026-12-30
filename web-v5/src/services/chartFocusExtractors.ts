@@ -165,11 +165,14 @@ export function extractBaziFocuses(skillId: string, bazi: any): ChartClassicFocu
 
 export function extractZiweiFocuses(skillId: string, ziwei: any): ChartClassicFocus[] {
   const out: ChartClassicFocus[] = [];
-  if (!ziwei) return out;
+  if (!ziwei || typeof ziwei !== "object" || Array.isArray(ziwei)) return out;
   const palaces: any[] = Array.isArray(ziwei.palaces) ? ziwei.palaces : [];
-  const ming = palaces.find((p) => p.name === "命宫" || p.is_ming);
-  const majorStars: string[] = Array.isArray(ming?.major_stars)
-    ? ming.major_stars.map((s: any) => (typeof s === "string" ? s : String(s?.name || ""))).filter(Boolean)
+  const ming = palaces.find((p) => p && typeof p === "object" && (p.name === "命宫" || p.is_ming === true));
+  const hasMajorArr = Boolean(ming && Array.isArray(ming.major_stars));
+  const majorStars: string[] = hasMajorArr
+    ? ming.major_stars
+        .map((s: any) => (typeof s === "string" ? s.trim() : s && typeof s === "object" && typeof s.name === "string" ? s.name.trim() : ""))
+        .filter(Boolean)
     : [];
 
   if (majorStars.length > 0) {
@@ -184,7 +187,7 @@ export function extractZiweiFocuses(skillId: string, ziwei: any): ChartClassicFo
       interpretation: `命宫坐${starLabel}，决定先天禀赋与行事底色，须兼看三方四正（财帛、官禄、迁移）会照吉煞。`,
       searchTerms: [...majorStars.slice(0, 2), "命宫"],
     });
-  } else if (ming) {
+  } else if (ming && hasMajorArr && ming.major_stars.length === 0) {
     addFocus(out, {
       id: "ziwei_ming_empty",
       skillId,
@@ -198,21 +201,25 @@ export function extractZiweiFocuses(skillId: string, ziwei: any): ChartClassicFo
   }
 
   const mutagens: any[] = Array.isArray(ziwei.birth_mutagens) ? ziwei.birth_mutagens : [];
-  mutagens.slice(0, 2).forEach((m, idx) => {
-    const star = String(m.star || "").trim();
-    const mut = String(m.mutagen || "").trim();
-    if (!star || !mut) return;
+  let mutCount = 0;
+  for (let idx = 0; idx < mutagens.length && mutCount < 2; idx++) {
+    const m = mutagens[idx];
+    if (!m || typeof m !== "object") continue;
+    const star = typeof m.star === "string" ? m.star.trim() : "";
+    const mut = typeof m.mutagen === "string" ? m.mutagen.trim() : "";
+    if (!star || !mut) continue;
     addFocus(out, {
       id: `ziwei_sihua_${star}_${mut}`,
       skillId,
       label: `${star}${mut}`,
       category: "生年四化",
-      priority: 94 - idx * 3,
+      priority: 94 - mutCount * 3,
       reason: `由当前生年干四化表实算命中「${star}${mut}」。`,
       interpretation: `生年${mut}落于${star}，为全盘气机枢纽之一，须察其所落宫位及大限流年叠宫引动。`,
       searchTerms: [`${star}${mut}`, star, mut],
     });
-  });
+    mutCount++;
+  }
 
   if (ziwei.five_elements_class) {
     const cls = String(ziwei.five_elements_class);

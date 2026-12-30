@@ -36,6 +36,14 @@ import { QimenGridView } from "../components/charts/QimenGridView";
 import { QizhengChartView } from "../components/charts/QizhengChartView";
 import { VedicChartView } from "../components/charts/VedicChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
+import { GuidedPilotPanel } from "../components/v5/GuidedPilotPanel";
+import {
+  extractGuidedPilotOverview,
+  resolveGuidedPilotFocusDetail,
+  type GuidedPilotFocus,
+  type PilotActualBasisField,
+  type PilotGlossaryTerm,
+} from "../services/guideExplainerPilot";
 import {
   extractChartClassicFocuses,
   resolveClassicForChartLookup,
@@ -64,6 +72,7 @@ import { buildOneClickSummaryCopy } from "../services/promptBuilder";
 import { computePromptFingerprint } from "../services/promptNineStep";
 import { patchSettings } from "../storage";
 import type {
+  AppMode,
   ChatMessage,
   CrossSystemEvidenceCard,
   PromptAttachedItem,
@@ -76,6 +85,8 @@ import { getDeviceToday, subscribeDeviceDateChange } from "../utils/dateTime";
 
 interface Props {
   session: ReportSession;
+  appMode?: AppMode;
+  onSwitchAppMode?: (nextMode: AppMode) => void;
   onUpdateSession: (next: ReportSession) => void;
   onBack: () => void;
   onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void, jumpTarget?: ClassicJumpTarget) => void;
@@ -108,6 +119,7 @@ interface ReportViewSnapshot {
   tone: ToneMode;
   showRaw: boolean;
   scrollTops: [number, number, number, number];
+  guideScrollTop?: number;
   promptDraft?: PromptDraftState;
   attachedItems?: PromptAttachedItem[];
 }
@@ -127,6 +139,8 @@ function setCachedViewState(id: string, snap: ReportViewSnapshot) {
 
 export const ReportChatScreen: React.FC<Props> = ({
   session,
+  appMode = "pro",
+  onSwitchAppMode,
   onUpdateSession,
   onBack,
   onOpenClassicsReader,
@@ -204,6 +218,11 @@ export const ReportChatScreen: React.FC<Props> = ({
   const scrollTopsRef = useRef<[number, number, number, number]>(
     initialSnap?.scrollTops ? [...initialSnap.scrollTops] : [0, 0, 0, 0]
   );
+  const guideScrollTopRef = useRef<number>(initialSnap?.guideScrollTop ?? 0);
+  const [liveQuestion, setLiveQuestion] = useState<string>(
+    initialSnap?.promptDraft?.question ?? persistedWs?.question ?? session.question
+  );
+  const [copiedGuidePrompt, setCopiedGuidePrompt] = useState(false);
   const promptDraftRef = useRef<PromptDraftState | undefined>(
     initialSnap?.promptDraft ?? persistedWs
   );
@@ -302,6 +321,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       tone,
       showRaw,
       scrollTops: [...scrollTopsRef.current] as [number, number, number, number],
+      guideScrollTop: guideScrollTopRef.current,
       promptDraft: promptDraftRef.current,
       attachedItems,
       ...overrides,
@@ -332,7 +352,10 @@ export const ReportChatScreen: React.FC<Props> = ({
       setTone(snap?.tone ?? session.tone);
       setShowRaw(snap?.showRaw ?? false);
       scrollTopsRef.current = snap?.scrollTops ? [...snap.scrollTops] : [0, 0, 0, 0];
+      guideScrollTopRef.current = snap?.guideScrollTop ?? 0;
       promptDraftRef.current = snap?.promptDraft ?? savedWs;
+      setLiveQuestion(snap?.promptDraft?.question ?? savedWs?.question ?? session.question);
+      setCopiedGuidePrompt(false);
       lastPersistedWsJsonRef.current = savedWs ? JSON.stringify(savedWs) : "";
       livePromptRef.current = {
         text: (promptDraftRef.current?.editedPrompt ?? "") || "",
@@ -348,14 +371,22 @@ export const ReportChatScreen: React.FC<Props> = ({
     }
   }, [session.id, session.imagesBase64, session.tone, session.aiInterpreted, session.skillId]);
 
+  const pilotOverview = useMemo(
+    () => extractGuidedPilotOverview(session.skillId, session.contextJson, liveQuestion),
+    [session.skillId, session.contextJson, liveQuestion]
+  );
+  const isPilotGuidedView = appMode === "guide" && Boolean(pilotOverview);
+
   useLayoutEffect(() => {
     const [s0, s1, s2, s3] = scrollTopsRef.current;
-    if (viewport.current) viewport.current.scrollTop = s0;
+    if (viewport.current) {
+      viewport.current.scrollTop = isPilotGuidedView ? guideScrollTopRef.current : s0;
+    }
     const p1 = pane1WrapRef.current?.querySelector(".report-scroll");
     if (p1) p1.scrollTop = s1;
     if (pane2ScrollRef.current) pane2ScrollRef.current.scrollTop = s2;
     if (pane3ScrollRef.current) pane3ScrollRef.current.scrollTop = s3;
-  }, [session.id]);
+  }, [session.id, isPilotGuidedView]);
 
   useEffect(() => {
     return subscribeDeviceDateChange((nextDate) => {
@@ -451,6 +482,9 @@ export const ReportChatScreen: React.FC<Props> = ({
     initialTab?: "fulltext" | "classics" | "quotes";
     matchReason?: string;
     structuralInterpretation?: string;
+    vernacularSummary?: string;
+    actualBasis?: PilotActualBasisField[];
+    glossaryTerms?: PilotGlossaryTerm[];
     noMatchNotice?: string;
     jumpTarget?: ClassicJumpTarget;
   } | null>(null);
@@ -562,6 +596,79 @@ export const ReportChatScreen: React.FC<Props> = ({
       noMatchNotice: res.noMatchNotice,
       jumpTarget: res.jumpTarget,
     });
+  };
+
+  const handleInspectPilotFocus = async (focus: GuidedPilotFocus) => {
+    const seq = ++lookupSeqRef.current;
+    const targetSessionId = session.id;
+    const detail = await resolveGuidedPilotFocusDetail(focus, session.contextJson, liveQuestion);
+    if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
+    setCitationModal({
+      title: `${focus.category} · ${focus.label}`,
+      classics: [...detail.verifiedOriginals, ...detail.compiledDigests],
+      skillQuotes: detail.skillQuotes,
+      fullBookExcerpts: detail.fullBookExcerpts,
+      projectRules: detail.projectRules,
+      initialTab: detail.fullBookExcerpts.length > 0 ? "fulltext" : "classics",
+      matchReason:
+        focus.questionRelevanceNote ||
+        `由当前盘面真实字段（${focus.actualBasis.map((b) => `${b.label}=${b.value}`).join("、")}）提取。`,
+      structuralInterpretation: focus.provenanceBoundaryNote,
+      vernacularSummary: focus.vernacularSummary,
+      actualBasis: focus.actualBasis,
+      glossaryTerms: focus.glossaryTerms,
+      noMatchNotice: detail.noMatchNotice,
+      jumpTarget: detail.jumpTarget,
+    });
+  };
+
+  const handleCopyGuideLivePrompt = async () => {
+    const targetSessionId = session.id;
+    let text = livePromptRef.current.text.trim();
+    if (!text) {
+      const draft = promptDraftRef.current;
+      const prepared = await resolveBuiltinAiSendPayload({
+        skillId: session.skillId,
+        skillName: session.skillName,
+        question: draft?.question?.trim() || session.question,
+        contextJson: session.contextJson,
+        tone,
+        ruleMode: draft?.ruleMode ?? "matched",
+        includeClassics: draft?.includeClassics,
+        includeSkillQuotes: draft?.includeSkillQuotes,
+        transitDate,
+        transitScope: draft?.tScope ?? transitScope,
+        stance: draft?.stance,
+        expression: draft?.expression,
+        depth: draft?.depth,
+        citationMode: draft?.citationMode,
+        selectedDirections: draft?.selectedDirections,
+        selectedDomains: draft?.isAutoDomains === false ? draft?.selectedDomains : undefined,
+        includeFiveYearTrend: draft?.includeFiveYearTrend,
+        includeCoreAdvice: draft?.includeCoreAdvice,
+        crossSystemMode: draft?.crossSystemMode,
+        attachedItems,
+        guideContext: session.guideContext,
+      });
+      text = prepared.previewText;
+    }
+    if (!mountedRef.current || sessionIdRef.current !== targetSessionId) return;
+    await copyTextToClipboard(text);
+    patchSettings({ preferredAiChannel: "external_copy" });
+    setCopiedGuidePrompt(true);
+    window.setTimeout(() => {
+      if (mountedRef.current) setCopiedGuidePrompt(false);
+    }, 1800);
+  };
+
+  const handleSwitchModeLossless = (nextMode: AppMode) => {
+    if (!onSwitchAppMode || !pilotOverview || nextMode === appMode) return;
+    if (viewport.current) {
+      if (isPilotGuidedView) guideScrollTopRef.current = viewport.current.scrollTop;
+      else scrollTopsRef.current[0] = viewport.current.scrollTop;
+    }
+    persistSnapshot();
+    onSwitchAppMode(nextMode);
   };
 
   const handleOpenFocusClassic = async (focus: ChartClassicFocus) => {
@@ -745,6 +852,7 @@ export const ReportChatScreen: React.FC<Props> = ({
       readingSummary: targetSession.readingMarkdown,
       transitDate,
       transitScope,
+      attachedItems,
     });
     if (!mountedRef.current || sessionIdRef.current !== targetSession.id) return;
     setAiPreviewModal({
@@ -874,6 +982,7 @@ export const ReportChatScreen: React.FC<Props> = ({
         readingSummary: targetSession.readingMarkdown,
         transitDate,
         transitScope,
+        attachedItems,
         signal: controller.signal,
       });
       if (!mountedRef.current || aiReqSeqRef.current !== seq || sessionIdRef.current !== targetSession.id) {
@@ -949,18 +1058,31 @@ export const ReportChatScreen: React.FC<Props> = ({
             {session.question !== session.skillName && <p className="text-xs text-inkMuted truncate mt-0.5">{session.question}</p>}
           </div>
         </div>
-          <button
-            type="button"
-            onClick={handleCopyCoreSummary}
-            className="min-h-[46px] flex items-center justify-center gap-1 px-2 py-2.5 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
-          >
-            {copiedSummary ? (
-              <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
-            ) : (
-              <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onSwitchAppMode && pilotOverview && (
+              <button
+                type="button"
+                data-testid="report-mode-toggle"
+                onClick={() => handleSwitchModeLossless(appMode === "guide" ? "pro" : "guide")}
+                className="min-h-[42px] inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-[11px] sm:text-xs shadow-sm hover:bg-gold/10 btn-press"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" />
+                <span>{appMode === "guide" ? "专业模式" : "导游讲解"}</span>
+              </button>
             )}
-            <span className="truncate">{copiedSummary ? "已复制" : "复制摘要"}</span>
-          </button>
+            <button
+              type="button"
+              onClick={handleCopyCoreSummary}
+              className="min-h-[42px] flex items-center justify-center gap-1 px-2 py-2 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
+            >
+              {copiedSummary ? (
+                <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
+              ) : (
+                <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
+              )}
+              <span className="truncate">{copiedSummary ? "已复制" : "复制摘要"}</span>
+            </button>
+          </div>
 
       </header>
       <nav className="report-tabs" role="tablist" aria-label="报告分栏">
@@ -1025,7 +1147,11 @@ export const ReportChatScreen: React.FC<Props> = ({
           ref={viewport}
           data-scale={scale}
           onScroll={(e) => {
-            scrollTopsRef.current[0] = e.currentTarget.scrollTop;
+            if (isPilotGuidedView) {
+              guideScrollTopRef.current = e.currentTarget.scrollTop;
+            } else {
+              scrollTopsRef.current[0] = e.currentTarget.scrollTop;
+            }
             persistSnapshot();
           }}
         >
@@ -1087,6 +1213,21 @@ export const ReportChatScreen: React.FC<Props> = ({
                   </p>
                 )}
               </section>
+            )}
+            {appMode === "guide" && pilotOverview && (
+              <GuidedPilotPanel
+                overview={pilotOverview}
+                question={liveQuestion}
+                aiInterpreted={Boolean(session.aiInterpreted)}
+                attachedItems={attachedItems}
+                attachedIdSet={attachedIdSet}
+                onToggleFocusAttach={(focus) => toggleAttachedItem(focus.attachPayload)}
+                onRemoveAttachedItem={removeAttachedItem}
+                onInspectFocus={(focus) => void handleInspectPilotFocus(focus)}
+                onSwitchToPro={() => handleSwitchModeLossless("pro")}
+                onGoPromptTab={() => switchPage(1)}
+                onGoAiTab={() => switchPage(2)}
+              />
             )}
             <div className="chart-stage space-y-4">
         {/* Global Daily Transit Bar (精细到流日 / 未来 7 日) */}
@@ -1334,31 +1475,60 @@ export const ReportChatScreen: React.FC<Props> = ({
         )}
 
         {/* Tarot interactive 3D flip cards + live offline card artwork */}
-        {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (
+        {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (() => {
+          const validCards = ((session.contextJson as any).cards as unknown[])
+            .map((c, origIdx) => ({ c: c as any, origIdx }))
+            .filter(({ c }) => {
+              if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+              const nm =
+                typeof c.name_zh === "string" && c.name_zh.trim()
+                  ? c.name_zh.trim()
+                  : typeof c.card === "string" && c.card.trim()
+                  ? c.card.trim()
+                  : typeof c.name === "string" && c.name.trim()
+                  ? c.name.trim()
+                  : "";
+              return Boolean(nm);
+            });
+          if (validCards.length === 0) return null;
+          const rawSeed = (session.contextJson as any)?.seed;
+          const seedBadge =
+            typeof rawSeed === "string" && rawSeed.trim()
+              ? rawSeed.trim()
+              : typeof rawSeed === "number" && Number.isFinite(rawSeed)
+              ? String(rawSeed)
+              : "";
+          return (
           <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs font-medium text-gold">单牌原图与 3D 翻面（轻点翻转，再点查《塔罗图钥》）</div>
-              {(session.contextJson as any)?.seed && (
+              {seedBadge && (
                 <span className="text-[10px] font-mono text-inkMuted">
-                  #{String((session.contextJson as any).seed).slice(0, 6)}
+                  #{seedBadge.slice(0, 6)}
                 </span>
               )}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {((session.contextJson as any).cards as any[]).map((c, idx) => {
-                const flipped = Boolean(flippedCards[idx]);
-                const imgSrc = c.image_url || (c.id ? `./tarot/${c.id}.webp` : "");
-                const isReversed = c.rotation_degrees === 180 || c.orientation === "逆位";
+              {validCards.map(({ c, origIdx }) => {
+                const flipped = Boolean(flippedCards[origIdx]);
+                const cardName = (typeof c.name_zh === "string" && c.name_zh.trim()) || (typeof c.card === "string" && c.card.trim()) || (typeof c.name === "string" && c.name.trim()) || "";
+                const rawOri = typeof c.orientation === "string" ? c.orientation.trim() : "";
+                const oriLabel = rawOri === "正位" || rawOri === "逆位" ? rawOri : "";
+                const posLabel = typeof c.position === "string" ? c.position.trim() : "";
+                const imgSrc =
+                  (typeof c.image_url === "string" && c.image_url.trim()) ||
+                  (typeof c.id === "string" && c.id.trim() ? `./tarot/${c.id.trim()}.webp` : "");
+                const isReversed = c.rotation_degrees === 180 || oriLabel === "逆位";
                 return (
-                  <div key={`${session.id}_${c.id || idx}_${idx}`} className="tarot-3d-scene h-64">
+                  <div key={`${session.id}_${c.id || origIdx}_${origIdx}`} className="tarot-3d-scene h-64">
                     <button
                       type="button"
                       onClick={() => {
-                        setFlippedCards((prev) => ({ ...prev, [idx]: !prev[idx] }));
+                        setFlippedCards((prev) => ({ ...prev, [origIdx]: !prev[origIdx] }));
                         if (flipped) {
-                          handleLookupTerms(`单牌典籍 · ${c.name_zh || c.card}（${c.orientation || "正位"}）`, [
-                            c.name_zh || c.card || "",
-                            c.orientation || "",
+                          handleLookupTerms(`单牌典籍 · ${cardName}${oriLabel ? `（${oriLabel}）` : ""}`, [
+                            cardName,
+                            ...(oriLabel ? [oriLabel] : []),
                             "塔罗",
                           ]);
                         }
@@ -1367,32 +1537,34 @@ export const ReportChatScreen: React.FC<Props> = ({
                     >
                       <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2 flex flex-col justify-between text-left shadow-sm overflow-hidden">
                         <div className="text-[10px] text-gold font-medium truncate">
-                          {idx + 1}. {c.position || "指引位"}
+                          {posLabel ? `${origIdx + 1}. ${posLabel}` : `#${origIdx + 1}`}
                         </div>
                         <div className="relative flex-1 my-1.5 rounded-lg overflow-hidden bg-[#121420] border border-gold/25 flex items-center justify-center">
                           {imgSrc ? (
                             <img
                               src={imgSrc}
-                              alt={c.name_zh || c.card}
+                              alt={cardName}
                               className={`w-full h-full object-contain ${isReversed ? "rotate-180" : ""}`}
                             />
                           ) : (
-                            <span className="text-xs font-bold text-gold">{c.name_zh || c.card}</span>
+                            <span className="text-xs font-bold text-gold">{cardName}</span>
                           )}
                         </div>
                         <div className="flex items-center justify-between gap-1 text-[11px]">
-                          <span className="font-bold text-ink truncate">{c.name_zh || c.card}</span>
-                          <span className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}>
-                            {c.orientation || "正位"}
-                          </span>
+                          <span className="font-bold text-ink truncate">{cardName}</span>
+                          {oriLabel && (
+                            <span className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}>
+                              {oriLabel}
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-3 flex flex-col items-center justify-center text-center shadow-md">
                         <span className="text-[#d4b483] text-lg">✦</span>
                         <span className="text-xs font-semibold text-[#ede9e0] mt-1.5">
-                          {c.name_zh || c.card}（{c.orientation || "正位"}）
+                          {cardName}{oriLabel ? `（${oriLabel}）` : ""}
                         </span>
-                        <span className="text-[10px] text-[#b4adc8] mt-1">{c.position || "指引位"}</span>
+                        {posLabel && <span className="text-[10px] text-[#b4adc8] mt-1">{posLabel}</span>}
                         <span className="text-[10px] text-[#d4b483] mt-2 px-2 py-0.5 rounded-full border border-[#d4b483]/40">
                           再点查《塔罗图钥》
                         </span>
@@ -1403,7 +1575,8 @@ export const ReportChatScreen: React.FC<Props> = ({
               })}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {session.features && session.features.length > 0 && (
           <div className="rounded-2xl bg-panel border border-line p-4 space-y-2">
@@ -1462,12 +1635,30 @@ export const ReportChatScreen: React.FC<Props> = ({
         </div>
         {!full && (
           <div className="report-dock">
-            <button type="button" className="bg-gold text-btnInk" onClick={() => switchPage(1)}>
-              生成 AI 提示词
-            </button>
-            <button type="button" className="border border-line text-ink" onClick={() => switchPage(2)}>
-              AI 解读
-            </button>
+            {appMode === "guide" && pilotOverview ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="v5-s6c1-guide-copy-btn"
+                  className="bg-gold text-btnInk"
+                  onClick={() => void handleCopyGuideLivePrompt()}
+                >
+                  {copiedGuidePrompt ? "已复制提示词" : "一键复制给 AI"}
+                </button>
+                <button type="button" className="border border-line text-ink" onClick={() => switchPage(1)}>
+                  编辑提示词
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="bg-gold text-btnInk" onClick={() => switchPage(1)}>
+                  生成 AI 提示词
+                </button>
+                <button type="button" className="border border-line text-ink" onClick={() => switchPage(2)}>
+                  AI 解读
+                </button>
+              </>
+            )}
           </div>
         )}
       </section>
@@ -1497,6 +1688,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           externalEditedSync={externalEditedSync}
           onStateChange={(st) => {
             promptDraftRef.current = st;
+            if (st.question !== liveQuestion) setLiveQuestion(st.question);
             persistSnapshot({ promptDraft: st });
             schedulePersistWorkspace(st, attachedItems);
           }}
@@ -2048,6 +2240,9 @@ export const ReportChatScreen: React.FC<Props> = ({
           initialTab={citationModal.initialTab}
           matchReason={citationModal.matchReason}
           structuralInterpretation={citationModal.structuralInterpretation}
+          vernacularSummary={citationModal.vernacularSummary}
+          actualBasis={citationModal.actualBasis}
+          glossaryTerms={citationModal.glossaryTerms}
           noMatchNotice={citationModal.noMatchNotice}
           jumpTarget={citationModal.jumpTarget}
           onJumpToReader={
@@ -2060,6 +2255,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           }
           onClose={() => setCitationModal(null)}
           onAttachToPrompt={toggleAttachedItem}
+          onRemoveAttachedItem={removeAttachedItem}
           attachedIds={attachedIdSet}
         />
       )}

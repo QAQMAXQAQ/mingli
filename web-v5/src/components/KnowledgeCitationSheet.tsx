@@ -11,6 +11,10 @@ import {
   type KnowledgeEntry,
   type ProjectRuleNote,
 } from "../services/knowledgeIndex";
+import type {
+  PilotActualBasisField,
+  PilotGlossaryTerm,
+} from "../services/guideExplainerPilot";
 import type { PromptAttachedItem } from "../types";
 
 interface Props {
@@ -22,11 +26,15 @@ interface Props {
   initialTab?: "fulltext" | "classics" | "quotes";
   matchReason?: string;
   structuralInterpretation?: string;
+  vernacularSummary?: string;
+  actualBasis?: PilotActualBasisField[];
+  glossaryTerms?: PilotGlossaryTerm[];
   noMatchNotice?: string;
   jumpTarget?: ClassicJumpTarget;
   onJumpToReader?: (target: ClassicJumpTarget) => void;
   onClose: () => void;
   onAttachToPrompt?: (item: PromptAttachedItem) => void;
+  onRemoveAttachedItem?: (id: string) => void;
   attachedIds?: Set<string>;
 }
 
@@ -39,11 +47,15 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
   initialTab,
   matchReason,
   structuralInterpretation,
+  vernacularSummary,
+  actualBasis = [],
+  glossaryTerms = [],
   noMatchNotice,
   jumpTarget,
   onJumpToReader,
   onClose,
   onAttachToPrompt,
+  onRemoveAttachedItem,
   attachedIds,
 }) => {
   const [tab, setTab] = useState<"fulltext" | "classics" | "quotes">(
@@ -104,6 +116,41 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                   第二层 · 知识库释义
                 </span>
                 <span className="text-inkMuted">{structuralInterpretation}</span>
+              </div>
+            )}
+            {vernacularSummary && (
+              <div
+                data-testid="citation-sheet-pilot-basis"
+                className="text-xs leading-relaxed pt-1.5 border-t border-line/70 space-y-1.5"
+              >
+                <div>
+                  <span className="inline-block px-1.5 py-0.5 rounded bg-gold/12 text-gold font-semibold mr-1.5">
+                    离线白话讲解
+                  </span>
+                  <span className="text-ink">{vernacularSummary}</span>
+                </div>
+                {actualBasis.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {actualBasis.map((b) => (
+                      <span
+                        key={`${b.fieldPath}_${b.value}`}
+                        className="px-2 py-0.5 rounded bg-panel border border-line text-[11px] text-ink"
+                      >
+                        {b.label}：{b.value}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {glossaryTerms.length > 0 && (
+                  <ul className="space-y-0.5 text-[11px] text-inkMuted">
+                    {glossaryTerms.map((g) => (
+                      <li key={g.term}>
+                        <strong className="text-ink">{g.term}：</strong>
+                        {g.plainMeaning}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
             {jumpTarget && onJumpToReader && (
@@ -289,15 +336,21 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                       {onAttachToPrompt && (
                         <button
                           type="button"
-                          onClick={() =>
+                          data-testid={`citation-attach-full-${ex.id}`}
+                          onClick={() => {
+                            const attachId = `classic_full_${ex.id}`;
+                            if (attachedIds?.has(attachId) && onRemoveAttachedItem) {
+                              onRemoveAttachedItem(attachId);
+                              return;
+                            }
                             onAttachToPrompt({
-                              id: `classic_full_${ex.id}`,
+                              id: attachId,
                               kind: "classic_quote",
                               label: `[${prov.shortBadge}] 《${ex.bookTitle}》·${ex.chapterTitle}`,
                               detail: ex.excerpt,
                               source: `${ex.bookTitle}·${ex.chapterTitle}（${prov.excerptTag} / ${ex.edition || ex.author}）`,
-                            })
-                          }
+                            });
+                          }}
                           className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
                         >
                           {attachedIds?.has(`classic_full_${ex.id}`) ? (
@@ -305,7 +358,11 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                           ) : (
                             <Plus className="w-3 h-3" />
                           )}
-                          {attachedIds?.has(`classic_full_${ex.id}`) ? "已加入" : "加提示词"}
+                          {attachedIds?.has(`classic_full_${ex.id}`)
+                            ? onRemoveAttachedItem
+                              ? "已加入 · 取消"
+                              : "已加入"
+                            : "加提示词"}
                         </button>
                       )}
                       <button
@@ -364,25 +421,31 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                         {onAttachToPrompt && (
                           <button
                             type="button"
-                            onClick={() =>
+                            data-testid={`citation-attach-digest-${c.id}`}
+                            onClick={() => {
+                              const attachId = `classic_digest_${c.id}`;
+                              if (attachedIds?.has(attachId) && onRemoveAttachedItem) {
+                                onRemoveAttachedItem(attachId);
+                                return;
+                              }
                               onAttachToPrompt(
                                 isCompiled
                                   ? {
-                                      id: `classic_digest_${c.id}`,
+                                      id: attachId,
                                       kind: "chart_factor",
                                       label: `[体系整理释义] ${c.book}·${c.chapter}`,
                                       detail: `${c.original_text}（非原书逐字原文，不可冒充古籍引文）`,
                                       moduleId: c.category,
                                     }
                                   : {
-                                      id: `classic_digest_${c.id}`,
+                                      id: attachId,
                                       kind: "classic_quote",
                                       label: `《${c.book}》·${c.chapter}`,
                                       detail: c.original_text,
                                       source: `${c.book}·${c.chapter}${c.edition ? `（${c.edition}）` : ""}`,
                                     }
-                              )
-                            }
+                              );
+                            }}
                             className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
                           >
                             {attachedIds?.has(`classic_digest_${c.id}`) ? (
@@ -392,7 +455,11 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                             )}
                             {attachedIds?.has(`classic_digest_${c.id}`)
                               ? isCompiled
-                                ? "已加分析重点"
+                                ? onRemoveAttachedItem
+                                  ? "已加分析重点 · 取消"
+                                  : "已加分析重点"
+                                : onRemoveAttachedItem
+                                ? "已带出处加入 · 取消"
                                 : "已带出处加入"
                               : isCompiled
                               ? "加整理释义"

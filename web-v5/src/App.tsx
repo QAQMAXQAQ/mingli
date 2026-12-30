@@ -667,6 +667,12 @@ export function App() {
     <ReportChatScreen
       key={activeReport.id}
       session={activeReport}
+      appMode={appMode}
+      onSwitchAppMode={(nextMode) => {
+        saveAppMode(nextMode);
+        setAppMode(nextMode);
+        pushAppRoute(buildRouteSnapshot({ appMode: nextMode }), { replace: true });
+      }}
       onUpdateSession={handleUpdateReport}
       onBack={closeActiveReport}
       onOpenClassicsReader={(onAttach, jumpTarget) => setReportClassicsAttach({ onAttach, jumpTarget })}

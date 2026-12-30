@@ -491,6 +491,7 @@ export interface FollowupDirectParams {
   readingSummary?: string;
   transitDate?: string;
   transitScope?: "natal_only" | "single_day" | "next_7_days";
+  attachedItems?: PromptAttachedItem[];
   signal?: AbortSignal;
 }
 
@@ -529,11 +530,25 @@ export async function resolveBuiltinFollowupPayload(
       ? "仅本命/原卦"
       : "当日流日";
 
+  const attachedFocuses = (params.attachedItems || []).filter((i) => i.kind === "chart_factor");
+  const attachedQuotes = (params.attachedItems || []).filter((i) => i.kind === "classic_quote");
+  const attachedContextBlock =
+    attachedFocuses.length > 0 || attachedQuotes.length > 0
+      ? [
+          "【用户选定分析重点与引文依据（本轮追问请延续参考）】",
+          ...attachedFocuses.map((i, idx) => `- [重点 ${idx + 1}] ${i.label}：${i.detail}`),
+          ...attachedQuotes.map(
+            (i, idx) => `- [引文 ${idx + 1}] ${i.source ? `[${i.source}] ` : ""}${i.label}：「${i.detail}」`
+          ),
+        ].join("\n")
+      : "";
+
   const userPrompt = [
     `当前追问模块：${params.skillId}`,
     params.originalQuestion ? `原始提问：${params.originalQuestion}` : "",
     params.transitDate ? `分析基准日期与范围：${params.transitDate}（${scopeLabel}）` : "",
     params.readingSummary ? `【已有报告解读依据摘要】\n${params.readingSummary.slice(0, 1200)}` : "",
+    attachedContextBlock,
     "【已锁定的原始确定性盘面/卦象数据（严禁重排、严禁改卦）】",
     "```json",
     JSON.stringify(params.contextJson).slice(0, 12000),

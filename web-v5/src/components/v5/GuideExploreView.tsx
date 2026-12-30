@@ -226,7 +226,7 @@ export const GuideExploreView: React.FC<Props> = ({
               <BookOpen className="w-4 h-4 text-gold shrink-0" />
               <span className="truncate">古籍藏书阁</span>
             </div>
-            <div className="text-[11px] text-inkMuted mt-0.5 truncate">21 部公版全本 · 原典精解</div>
+            <div className="text-[11px] text-inkMuted mt-0.5 truncate">21 部公版典籍 · 原典精解</div>
           </div>
           <ChevronRight className="w-4 h-4 text-gold shrink-0" />
         </button>

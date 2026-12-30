@@ -1,0 +1,126 @@
+{
+  "stage": "V5-S6-C.1 反例修订（六试点提取器防编造加固与模式切换试点限定）",
+  "base_commit": "ddb76e7",
+  "generated_at": "2026-12-30T10:12:00+08:00",
+  "scope_audit": {
+    "only_web_v5_modified": true,
+    "v4_untouched": true,
+    "mingyu_untouched_and_deferred": true,
+    "docs_and_workflows_untouched": true,
+    "committed_or_pushed": false,
+    "paid_api_calls": 0,
+    "algorithms_modified": false
+  },
+  "reproduced_issues_fixed": [
+    {
+      "id": "C1-GUARD-TAROT-EMPTY",
+      "repro": "tarot cards: [{}] 生成空牌正位重点，并编造第1位、小阿卡纳、已锁定牌阵",
+      "fix": "extractTarotPilotFocuses / extractTarotFocuses / ReportChatScreen 3D 卡面全面校验卡片对象与非空牌名，空壳/null/非对象/空白牌名直接跳过且不生成重点，返回空数组与无据不编提示。"
+    },
+    {
+      "id": "C1-GUARD-TAROT-ORIENTATION",
+      "repro": "tarot cards: [{ name_zh: '月亮' }] 缺方向时默认补成正位、缺牌位补第1位、缺 is_major 误判为小阿卡纳、缺 seed 补已锁定牌阵",
+      "fix": "严格禁止默认值补全：orientation 仅接受显式正位/逆位，position 仅接受非空实值，is_major 仅接受显式 boolean，seed 仅接受非空字符串或有限数字（保留合法 seed=0），缺失字段不展示且无否定式措辞泄漏。"
+    },
+    {
+      "id": "C1-GUARD-MODE-TOGGLE",
+      "repro": "ReportChatScreen 顶栏 report-mode-toggle 在非试点模块上也可见，点击切换无对应导游讲解面板",
+      "fix": "report-mode-toggle 与 isPilotGuidedView 严格限定仅在 S6-C.1 六试点模块显示与生效，非试点（如梅花易数、河洛理数、命宇综合等）不显示切换入口。"
+    }
+  ],
+  "six_pilot_module_evidence": [
+    {
+      "skill_id": "bazi",
+      "name": "四柱八字",
+      "guards_added": [
+        "校验 bazi 为普通对象，日主仅接受合法十天干，月支仅接受合法十二地支，月柱/日柱仅接受合法两字干支",
+        "透干十神与日支藏干十神严格白名单校验（十神表），过滤 null/空壳/空白/非法值",
+        "relations 过滤非字符串、空白及无干支冲合词的坏项，杜绝 [object Object] 或 null 泄漏",
+        "混入紫微/奇门/六爻/西占/塔罗或非对象输入时 0 重点、0 抛错"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-02", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02", "V5-S6-C1-REG-03"],
+      "e2e_tests": ["V5-S6-C1-E2E-01"],
+      "status": "verified"
+    },
+    {
+      "skill_id": "ziwei",
+      "name": "紫微斗数",
+      "guards_added": [
+        "major_stars 仅在显式数组时参与判定：缺失/null/非数组或非空全脏项绝不伪造「命无正曜」；仅显式空数组 [] 才合法识别空宫",
+        "主星名称校验十四主星白名单，地支校验十二地支白名单，五行局校验五局白名单，四化校验禄权科忌白名单",
+        "birth_mutagens 跳过 null/空壳/坏项后保留有效项原始数组索引（如 ziwei.birth_mutagens[2]），同步加固 chartFocusExtractors 防止 palaces 含 null 抛错",
+        "保留合法宫位 index=0；混入他体系输入返回 0 重点"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-03", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02"],
+      "e2e_tests": [],
+      "status": "verified"
+    },
+    {
+      "skill_id": "liuyao-divination",
+      "name": "六爻纳甲",
+      "guards_added": [
+        "school 存在且非 liuyao-divination 时直接拒绝（阻断含 sizhu 的奇门盘及梅花盘跨体系串入）",
+        "moving_lines 缺失/非数组/全非法值（如 0、7、-1、null、'bad'）时绝不伪造「静卦」或非法爻位，仅显式空数组 [] 合法判定静卦",
+        "混合有效动爻与坏项时仅保留 1..6 合法爻位并保持 yao_rows 原始数组索引",
+        "世应仅展示实有的一方，缺应爻时绝不编造应爻字段；sizhu/xunkong/六神/六亲严格白名单校验"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-04", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02"],
+      "e2e_tests": [],
+      "status": "verified"
+    },
+    {
+      "skill_id": "qimen-forecast",
+      "name": "奇门遁甲",
+      "guards_added": [
+        "school 存在且非 qimen-forecast 时直接拒绝",
+        "dun 校验合法阴阳遁 1..9 局格式，jieqi 校验 24 节气白名单，八门/九星/八神严格白名单过滤",
+        "缺宫名/门/星/神时绝不补「落宫」「值符宫」或「-」占位符，只展示实有证据字段并保留 palaces 原始索引"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-05", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02"],
+      "e2e_tests": ["V5-S6-C1-E2E-03"],
+      "status": "verified"
+    },
+    {
+      "skill_id": "western-astro",
+      "name": "西方占星",
+      "guards_added": [
+        "planets 校验非空行星名与合法十二星座，缺失 sign 或空白星座直接跳过",
+        "支持 engine 真实字段 degree/longitude 及 degree_in_sign/lon，严格用 Number.isFinite 过滤 NaN/Infinity，完整保留合法 0.0° 与 orb=0.0°",
+        "house 仅接受整数 1..12（拒绝 0/-1/13/NaN/非数字），aspects 先过滤 null/空壳/非法相位再排序避免抛错，并保留 natal_planets / natal_aspects 原始索引"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-06", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02"],
+      "e2e_tests": ["V5-S6-C1-E2E-01"],
+      "status": "verified"
+    },
+    {
+      "skill_id": "tarot",
+      "name": "塔罗牌",
+      "guards_added": [
+        "school 存在且非 tarot 时直接拒绝（阻断雷诺曼等含 cards 体系串入）",
+        "跳过 null/非对象/空壳 {}/空白牌名，不生成重点；混合有效牌严格保留 cards[origIdx] 原始数组索引",
+        "禁止默认补正位/逆位、第N位/指引位、大/小阿卡纳及已锁定牌阵占位；完整保留合法 seed=0",
+        "同步加固 chartClassicLinker.ts 的 extractTarotFocuses 与 ReportChatScreen.tsx 的 3D 翻牌视图"
+      ],
+      "regression_tests": ["V5-S6-C1-GUARD-01", "V5-S6-C1-GUARD-07", "V5-S6-C1-REG-01", "V5-S6-C1-REG-02"],
+      "e2e_tests": ["V5-S6-C1-E2E-02"],
+      "status": "verified"
+    }
+  ],
+  "verification_gates": {
+    "typecheck": "PASS (0 errors)",
+    "regression_default_tz": "PASS (135/135, +7 new V5-S6-C1-GUARD tests)",
+    "regression_america_new_york_tz": "PASS (135/135)",
+    "production_build": "PASS (vite build)",
+    "e2e_suite": "PASS (43/43, +1 new V5-S6-C1-E2E-03 pilot-only mode toggle & Qimen parity)",
+    "e2e_prod_offline": "PASS (3/3)",
+    "baseline_174_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+    "baseline_174_diff_count": 0,
+    "mingyu_4_records_diff_count": 0
+  },
+  "limitations_and_uncovered": [
+    "浏览器 E2E 已实测八字、西方占星、塔罗、奇门遁甲及非试点梅花易数；紫微斗数与六爻的交互走全量单元测试覆盖，尚未单独新增浏览器脚本（留待 S6-C.2/S6-C.3 扩展）。",
+    "塔罗单牌白话讲解目前未对全部 78 张牌名建立强封闭名称表（避免误杀自定义/英文译名），仅校验非空字符串、排除非 tarot school 及显式属性校验；若输入自定义非塔罗牌名且未标 school，仍按实有牌名展示且不虚构方向与牌组。",
+    "六爻离线排盘引擎当前不预计算纳甲六亲/世应，故在无纳甲字段时仍仅基于实有本卦、月建日辰、旬空与动爻六神给出白话说明，不改动离线算法。",
+    "其余 34 个非试点术数、暂缓的命宇综合（mingyu）与合参导游讲解模式按路线图留待 S6-C.2 / S6-C.3，真机触摸与实机环境验证留待 S9。"
+  ]
+}

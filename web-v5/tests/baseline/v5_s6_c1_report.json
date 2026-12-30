@@ -1,0 +1,135 @@
+{
+  "stage": "V5-S6-C.1",
+  "title": "六大热门术数导游讲解试点与专业模式同报告无损联动",
+  "generated_at": "2026-12-30",
+  "base_commit": "ddb76e7",
+  "working_scope": "web-v5/ only (mobile, mobile-v2, mobile-v3, mobile-v4, mingyu, docs, workflows untouched; no git commit/push)",
+  "pilot_modules_covered": [
+    {
+      "skill_id": "bazi",
+      "name": "四柱八字（问真细盘）",
+      "dynamic_focus_fields": [
+        "bazi.day_master + bazi.pillars.month.gan_zhi（核心底色）",
+        "bazi.pillars.{year|month|hour}.shi_shen_gan（按事业/财运/感情意图及性别动态提权）",
+        "bazi.pillars.day.gan_zhi + shi_shen_zhi（感情提问自动置顶夫妻宫）",
+        "bazi.relations（盘面刑冲合害）"
+      ],
+      "classic_provenance": "可对照本地《三命通会》《滴天髓辑要》《穷通宝鉴》《神峰通考》（完整全本）及《渊海子平》（待校整理本），同段逐字核验且严格男女命隔离",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true,
+        "mobile_e2e_select_cancel_copy_ai_mode_toggle": true
+      }
+    },
+    {
+      "skill_id": "ziwei",
+      "name": "紫微斗数（吉真方盘）",
+      "dynamic_focus_fields": [
+        "ziwei.palaces[官禄/财帛/夫妻/疾厄]（按用户所问意图动态置顶专项宫位）",
+        "ziwei.palaces[命宫].major_stars（含命无正曜借对宫说明）",
+        "ziwei.birth_mutagens（生年四化）",
+        "ziwei.five_elements_class（五行局）"
+      ],
+      "classic_provenance": "可对照本地《紫微斗数全书》（公版部分卷目原文·缺卷四已标缺），绝不冒充完整全本",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true
+      }
+    },
+    {
+      "skill_id": "liuyao-divination",
+      "name": "六爻纳甲（铜钱起卦）",
+      "dynamic_focus_fields": [
+        "按所问意图提取用神方向（含 liu_qin 实爻或基于真实 original_hexagram + sizhu + xunkong 的诚实用神指引，绝不编造未预装纳甲六亲）",
+        "original_hexagram + changed_hexagram + moving_lines + yao_rows[].liushen（本变卦、动爻与动爻六神）",
+        "世应或真实 sizhu 月建日辰 + xunkong 旬空"
+      ],
+      "classic_provenance": "可对照本地《周易》（73 章）与《增删卜易》（卷一至卷四 36 章公版全本原文）",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true
+      }
+    },
+    {
+      "skill_id": "qimen-forecast",
+      "name": "奇门遁甲（时家奇门）",
+      "dynamic_focus_fields": [
+        "按所问意图动态定位 palaces 中的 开门(事业)/生门(财运)/六合(感情合作)/天芮(隐患)",
+        "dun + jieqi（精确交节阴阳遁局）",
+        "值符落宫（palaces[值符] 门星神组合）"
+      ],
+      "classic_provenance": "可对照本地《烟波钓叟歌》（全本）与《奇门遁甲统宗》（部分卷目原文·缺卷四–九已标缺）；白话词条严格分层标注",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true
+      }
+    },
+    {
+      "skill_id": "western-astro",
+      "name": "西洋占星（回归黄道）",
+      "dynamic_focus_fields": [
+        "按所问意图动态置顶 natal_planets 中的 金星(感情)/土星(事业)/木星(财运)/水星(沟通近期事件)",
+        "太阳、月亮真实落座与宫位",
+        "natal_aspects 最紧相位与容许度"
+      ],
+      "classic_provenance": "本地仅收录体系整理词条与译介释义（hasVerbatimOriginal=false，0 中文全本），严禁冒充古籍原文",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true,
+        "mobile_e2e_zero_cross_report_contamination": true
+      }
+    },
+    {
+      "skill_id": "tarot",
+      "name": "塔罗抽牌与高清合图",
+      "dynamic_focus_fields": [
+        "cards[i].name_zh + orientation + position + seed（严格锁定已抽牌面，绝不重抽）",
+        "按所问意图突出趋势落点位或对应元素牌（权杖/星币/圣杯/宝剑）"
+      ],
+      "classic_provenance": "本地仅收录《伟特塔罗》体系整理词条与译介释义（hasVerbatimOriginal=false，0 中文全本），严禁冒充古籍原文",
+      "verified": {
+        "chart_swap": true,
+        "question_swap": true,
+        "empty_chart_no_match": true,
+        "mobile_e2e_guide_pro_back_archive_zero_redraw": true
+      }
+    }
+  ],
+  "delivered_capabilities": {
+    "pilot_explainer_service": "web-v5/src/services/guideExplainerPilot.ts（六试点动态重点提取、离线白话术语词典、实际盘面字段依据、古籍原文与整理释义分层定位、空盘/无匹配宁缺勿滥）",
+    "guided_report_panel": "web-v5/src/components/v5/GuidedPilotPanel.tsx（导游模式状态栏、已选重点与引文同步管理条、离线白话讲解卡片、可展开字段依据与术语词典、一键选入/取消重点与核对出处）",
+    "citation_sheet_upgrade": "web-v5/src/components/KnowledgeCitationSheet.tsx（新增白话讲解与盘面实际依据分层区，支持在出处弹窗直接选入与取消引文）",
+    "lossless_mode_switching": "App.tsx + ReportChatScreen.tsx（同一报告内无损切换导游讲解/专业四栏，使用 replace 路由不污染返回栈、不卸载 ReportChatScreen、不重排不重抽，完整保留问题、选项、已选重点、引文、双模式独立滚动位置与缩放比例，按 session.id 严格隔离防跨报告污染）",
+    "prompt_and_builtin_ai_sync": "PromptExportSheet.tsx + promptBuilder.ts + llmClient.ts（选入/取消重点与引文实时同步至导游底栏一键复制、提示词栏、内置 AI 发送前预览与内置多轮追问上下文，保留严格限定词与原字符截断机制）"
+  },
+  "baseline_174_and_isolation_audit": {
+    "default_no_selection_174_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+    "changed_scenarios_vs_ddb76e7": 0,
+    "chart_hash_changed": 0,
+    "mingyu_changed": 0,
+    "mingyu_code_modified": false,
+    "v4_code_modified": false,
+    "algorithms_modified": false
+  },
+  "verification": {
+    "typecheck": { "command": "npm run typecheck", "status": "PASS" },
+    "regression_default_tz": { "command": "npm run test:regression", "status": "PASS", "total": 128, "passed": 128, "failed": 0 },
+    "regression_america_new_york": { "command": "TZ=America/New_York npm run test:regression", "status": "PASS", "total": 128, "passed": 128, "failed": 0 },
+    "production_build": { "command": "npm run build", "status": "PASS" },
+    "playwright_e2e": { "command": "npm run test:e2e", "status": "PASS", "total": 42, "passed": 42, "failed": 0 },
+    "playwright_prod_offline_e2e": { "command": "npm run test:e2e:prod-offline", "status": "PASS", "total": 3, "passed": 3, "failed": 0 },
+    "paid_api_calls": 0
+  },
+  "uncovered_items_and_next_phases": [
+    "其余 34 个非试点可用术数（除暂缓的 mingyu 外）的导游讲解与字段白话词典留待 S6-C.2 逐模块扩展。",
+    "命宇综合（mingyu）按路线图维持暂缓状态，未纳入 S6-C.1 试点，4 项基准 0 变化。",
+    "合参双人/混合体系的全链路导游讲解、外部回答检查与真实大模型对照留待 S6-C.3 与 S7。",
+    "真机 Android/iOS 浏览器触摸、软键盘与生产包体积进一步拆分优化留待 S9 实测。",
+    "六爻离线引擎当前输出本卦、变卦、动爻、六神、月建日辰与旬空，尚未在本地引擎预装纳甲地支与六亲（S6-C.1 遵守不改算法原则，在导游重点中诚实基于真实字段说明取用方向，不编造装卦）。"
+  ]
+}
