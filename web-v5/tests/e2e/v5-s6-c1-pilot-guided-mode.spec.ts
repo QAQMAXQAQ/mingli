@@ -210,18 +210,18 @@ test.describe("V5-S6-C.1 6-Pilot Guided Explanation, Prompt/AI Sync & Lossless M
     expect(afterHist[0].contextJson.cards.map((c: any) => `${c.name_zh}:${c.orientation}`)).toEqual(tarotCards);
   });
 
-  test("V5-S6-C1-E2E-03: Report mode toggle is strictly limited to the 6 pilots (hidden on non-pilot Meihua) while Qimen pilot keeps full toggle/select/copy/classics/back parity", async ({
+  test("V5-S6-C1-E2E-03: Report mode toggle is strictly hidden on deferred mingyu while Qimen pilot keeps full toggle/select/copy/classics/back parity", async ({
     page,
   }) => {
     await resetToGuideMobile(page);
 
-    // 1. Open a non-pilot skill (meihua-yishu) while in Guide Mode
+    // 1. Open deferred mingyu while in Guide Mode
     await page.getByTestId("v5-nav-explore").click();
-    await page.getByTestId("v5-explore-search").fill("梅花易数");
-    await page.getByTestId("v5-open-skill-meihua-yishu").click();
-    await page.getByRole("button", { name: "仅离线起卦" }).click();
+    await page.getByTestId("v5-explore-search").fill("命宇综合");
+    await page.getByTestId("v5-open-skill-mingyu").click();
+    await page.getByRole("button", { name: "仅离线秒出盘" }).click();
 
-    // Mode toggle & GuidedPilotPanel MUST NOT appear on non-pilot reports!
+    // Mode toggle & GuidedPilotPanel MUST NOT appear on deferred mingyu reports!
     await expect(page.getByTestId("report-mode-toggle")).toHaveCount(0);
     await expect(page.getByTestId("v5-s6c1-guided-panel")).toHaveCount(0);
 

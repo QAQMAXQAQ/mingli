@@ -62,11 +62,21 @@ function shushuOfflineManifestPlugin(): Plugin {
             .map((name) => `books/${name}`)
         : [];
 
+      const tarotDir = path.join(outDir, "tarot");
+      const tarotImageFiles = fs.existsSync(tarotDir)
+        ? fs
+            .readdirSync(tarotDir)
+            .filter((name) => /\.(webp|png|jpg|jpeg)$/i.test(name))
+            .sort()
+            .map((name) => `tarot/${name}`)
+        : [];
+
       const filesToHash = [
         "index.html",
         ...assetFiles.map((f) => `assets/${f}`),
         ...CORE_STATIC_DATA_FILES,
         ...bookJsonFiles,
+        ...tarotImageFiles,
       ];
 
       const hasher = crypto.createHash("sha256");
@@ -86,6 +96,7 @@ function shushuOfflineManifestPlugin(): Plugin {
         ...assetFiles.map((f) => `./assets/${f}`),
         ...CORE_STATIC_DATA_FILES.map((f) => `./${f}`),
         ...bookJsonFiles.map((f) => `./${f}`),
+        ...tarotImageFiles.map((f) => `./${f}`),
         "./offline-manifest.json",
       ];
 

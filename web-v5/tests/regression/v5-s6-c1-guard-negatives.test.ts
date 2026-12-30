@@ -9,6 +9,7 @@ import { castDivinationOffline } from "../../src/engines/divinationEngine.ts";
 import { drawTarotOffline } from "../../src/engines/tarotEngine.ts";
 import {
   extractGuidedPilotOverview,
+  isGuidedExplainerSkill,
   isS6C1PilotSkill,
   S6_C1_PILOT_SKILL_IDS,
 } from "../../src/services/guideExplainerPilot.ts";
@@ -475,7 +476,7 @@ test("V5-S6-C1-GUARD-07: Cross-system matrix isolation across all 6 pilots, non-
       }
     }
 
-    // Pilot-only lock: non-pilots & mingyu return false / null
+    // S6-C.1 pilot-set lock: non-pilots still return false from isS6C1PilotSkill
     for (const nonPilot of [
       "mingyu",
       "meihua-yishu",
@@ -487,7 +488,19 @@ test("V5-S6-C1-GUARD-07: Cross-system matrix isolation across all 6 pilots, non-
       "zeri",
     ]) {
       assert.equal(isS6C1PilotSkill(nonPilot), false);
-      assert.equal(extractGuidedPilotOverview(nonPilot, realCharts.bazi, "事业"), null);
+    }
+
+    // S6-C.2 deferred & unknown module lock: mingyu, cross-system, unknown IDs strictly return false / null
+    for (const deferredOrUnknown of [
+      "mingyu",
+      "cross-system",
+      "zeri",
+      "bazi-ziwei",
+      "unknown-skill",
+      "",
+    ]) {
+      assert.equal(isGuidedExplainerSkill(deferredOrUnknown), false);
+      assert.equal(extractGuidedPilotOverview(deferredOrUnknown, realCharts.bazi, "事业"), null);
     }
 
     // 174 default prompt baseline remains 100% unchanged

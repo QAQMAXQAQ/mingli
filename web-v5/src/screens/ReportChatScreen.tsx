@@ -37,6 +37,7 @@ import { QizhengChartView } from "../components/charts/QizhengChartView";
 import { VedicChartView } from "../components/charts/VedicChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import { GuidedPilotPanel } from "../components/v5/GuidedPilotPanel";
+import { resolveTarotCardImageUrl } from "../engines/tarotEngine";
 import {
   extractGuidedPilotOverview,
   resolveGuidedPilotFocusDetail,
@@ -178,6 +179,16 @@ export const ReportChatScreen: React.FC<Props> = ({
   const [showRaw, setShowRaw] = useState(initialSnap?.showRaw ?? false);
   const [chartTab, setChartTab] = useState<"bazi" | "ziwei">(initialSnap?.chartTab ?? "bazi");
   const [zoomImg, setZoomImg] = useState<string | null>(null);
+  const [zoomTarotCard, setZoomTarotCard] = useState<{
+    idx: number;
+    nameZh: string;
+    nameEn?: string;
+    position?: string;
+    orientation: "" | "正位" | "逆位";
+    isReversed: boolean;
+    imgSrc: string;
+  } | null>(null);
+  const [tarotZoomScale, setTarotZoomScale] = useState<number>(1);
   const [input, setInput] = useState(initialSnap?.input ?? "");
   const [tone, setTone] = useState<ToneMode>(initialSnap?.tone ?? session.tone);
   const [sending, setSending] = useState(false);
@@ -363,6 +374,8 @@ export const ReportChatScreen: React.FC<Props> = ({
       };
       setAttachedItems(snap?.attachedItems ?? savedWs?.attachedItems ?? []);
       setFlippedCards({});
+      setZoomTarotCard(null);
+      setTarotZoomScale(1);
       setErrState(null);
       setAiPreviewModal(null);
       setPendingFollowup(null);
@@ -559,6 +572,7 @@ export const ReportChatScreen: React.FC<Props> = ({
   useBackHandler(full, () => setFull(false));
   useBackHandler(Boolean(details), () => setDetails(null));
   useBackHandler(Boolean(citationModal), () => setCitationModal(null));
+  useBackHandler(Boolean(zoomTarotCard), () => setZoomTarotCard(null));
   useBackHandler(Boolean(zoomImg), () => setZoomImg(null));
 
   // Extract unique [古籍: ...] & [知识库: ...] tags from AI reading
@@ -1450,11 +1464,20 @@ export const ReportChatScreen: React.FC<Props> = ({
           <div className="space-y-3">
             {localImages.map((b64, idx) => (
               <div key={idx} className="rounded-2xl bg-panel border border-line overflow-hidden">
-                <div className="relative cursor-zoom-in" onClick={() => setZoomImg(b64)}>
-                  <img src={`data:image/jpeg;base64,${b64}`} alt={`结果图 ${idx + 1}`} className="w-full h-auto block" />
+                <div
+                  className="relative cursor-zoom-in"
+                  data-testid={session.skillId === "tarot" && idx === 0 ? "tarot-spread-composite-wrap" : undefined}
+                  onClick={() => setZoomImg(b64)}
+                >
+                  <img
+                    src={`data:image/jpeg;base64,${b64}`}
+                    alt={`结果图 ${idx + 1}`}
+                    data-testid={session.skillId === "tarot" && idx === 0 ? "tarot-spread-composite-img" : undefined}
+                    className="w-full h-auto block"
+                  />
                   <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-lg bg-black/70 px-2.5 py-1 text-xs text-white">
                     <ZoomIn className="w-3.5 h-3.5 text-[#d4b483]" />
-                    点击放大
+                    点击放大牌阵图
                   </div>
                 </div>
                 <div className="flex items-center justify-between px-3 py-2 border-t border-line text-xs">
@@ -1474,7 +1497,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Tarot interactive 3D flip cards + live offline card artwork */}
+        {/* Tarot interactive 3D flip cards + HD offline 768x1152 single-card zoom */}
         {session.skillId === "tarot" && Array.isArray((session.contextJson as any)?.cards) && (() => {
           const validCards = ((session.contextJson as any).cards as unknown[])
             .map((c, origIdx) => ({ c: c as any, origIdx }))
@@ -1499,11 +1522,13 @@ export const ReportChatScreen: React.FC<Props> = ({
               ? String(rawSeed)
               : "";
           return (
-          <div className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
+          <div data-testid="tarot-cards-grid" className="rounded-2xl bg-panel border border-line p-3.5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-medium text-gold">单牌原图与 3D 翻面（轻点翻转，再点查《塔罗图钥》）</div>
+              <div className="text-xs font-medium text-gold">
+                单牌高清原图与 3D 翻面（轻点牌面翻转 · 点右上角放大高清单牌）
+              </div>
               {seedBadge && (
-                <span className="text-[10px] font-mono text-inkMuted">
+                <span data-testid="tarot-seed-badge" className="text-[10px] font-mono text-inkMuted shrink-0">
                   #{seedBadge.slice(0, 6)}
                 </span>
               )}
@@ -1511,65 +1536,148 @@ export const ReportChatScreen: React.FC<Props> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {validCards.map(({ c, origIdx }) => {
                 const flipped = Boolean(flippedCards[origIdx]);
-                const cardName = (typeof c.name_zh === "string" && c.name_zh.trim()) || (typeof c.card === "string" && c.card.trim()) || (typeof c.name === "string" && c.name.trim()) || "";
+                const cardName =
+                  (typeof c.name_zh === "string" && c.name_zh.trim()) ||
+                  (typeof c.card === "string" && c.card.trim()) ||
+                  (typeof c.name === "string" && c.name.trim()) ||
+                  "";
+                const cardNameEn = typeof c.name_en === "string" && c.name_en.trim() ? c.name_en.trim() : undefined;
                 const rawOri = typeof c.orientation === "string" ? c.orientation.trim() : "";
-                const oriLabel = rawOri === "正位" || rawOri === "逆位" ? rawOri : "";
+                const oriLabel: "" | "正位" | "逆位" =
+                  rawOri === "正位" || rawOri === "逆位" ? rawOri : "";
                 const posLabel = typeof c.position === "string" ? c.position.trim() : "";
-                const imgSrc =
-                  (typeof c.image_url === "string" && c.image_url.trim()) ||
-                  (typeof c.id === "string" && c.id.trim() ? `./tarot/${c.id.trim()}.webp` : "");
+                const imgSrc = resolveTarotCardImageUrl(c);
                 const isReversed = c.rotation_degrees === 180 || oriLabel === "逆位";
+                const openHdZoom = () => {
+                  if (!imgSrc) return;
+                  setTarotZoomScale(1);
+                  setZoomTarotCard({
+                    idx: origIdx,
+                    nameZh: cardName,
+                    nameEn: cardNameEn,
+                    position: posLabel || undefined,
+                    orientation: oriLabel,
+                    isReversed,
+                    imgSrc,
+                  });
+                };
                 return (
-                  <div key={`${session.id}_${c.id || origIdx}_${origIdx}`} className="tarot-3d-scene h-64">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFlippedCards((prev) => ({ ...prev, [origIdx]: !prev[origIdx] }));
-                        if (flipped) {
-                          handleLookupTerms(`单牌典籍 · ${cardName}${oriLabel ? `（${oriLabel}）` : ""}`, [
-                            cardName,
-                            ...(oriLabel ? [oriLabel] : []),
-                            "塔罗",
-                          ]);
-                        }
-                      }}
+                  <div
+                    key={`${session.id}_${c.id || origIdx}_${origIdx}`}
+                    data-testid={`tarot-card-slot-${origIdx}`}
+                    className="tarot-3d-scene min-h-[272px] sm:min-h-[300px]"
+                  >
+                    <div
+                      data-testid={`tarot-card-3d-${origIdx}`}
+                      data-flipped={flipped ? "true" : "false"}
                       className={`relative w-full h-full tarot-3d-card ${flipped ? "is-flipped" : ""}`}
                     >
                       <div className="tarot-3d-face absolute inset-0 rounded-xl bg-obsidian border border-gold/40 p-2 flex flex-col justify-between text-left shadow-sm overflow-hidden">
-                        <div className="text-[10px] text-gold font-medium truncate">
-                          {posLabel ? `${origIdx + 1}. ${posLabel}` : `#${origIdx + 1}`}
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="text-[10px] text-gold font-medium truncate">
+                            {posLabel ? `${origIdx + 1}. ${posLabel}` : `#${origIdx + 1}`}
+                          </div>
+                          {imgSrc && (
+                            <button
+                              type="button"
+                              data-testid={`tarot-card-zoom-${origIdx}`}
+                              aria-label={`放大查看${cardName}高清原图`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openHdZoom();
+                              }}
+                              className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[26px] rounded-md bg-panel border border-gold/40 text-[10px] text-gold font-medium hover:bg-gold/15 btn-press"
+                            >
+                              <ZoomIn className="w-3 h-3 shrink-0" />
+                              <span>高清</span>
+                            </button>
+                          )}
                         </div>
-                        <div className="relative flex-1 my-1.5 rounded-lg overflow-hidden bg-[#121420] border border-gold/25 flex items-center justify-center">
+                        <button
+                          type="button"
+                          data-testid={`tarot-card-flip-${origIdx}`}
+                          aria-label={`翻转${cardName}`}
+                          onClick={() => setFlippedCards((prev) => ({ ...prev, [origIdx]: !prev[origIdx] }))}
+                          className="relative flex-1 my-1.5 w-full rounded-lg overflow-hidden bg-[#121420] border border-gold/25 flex items-center justify-center p-0.5 btn-press"
+                        >
                           {imgSrc ? (
                             <img
                               src={imgSrc}
-                              alt={cardName}
-                              className={`w-full h-full object-contain ${isReversed ? "rotate-180" : ""}`}
+                              alt={`${cardName}${oriLabel ? `（${oriLabel}）` : ""}`}
+                              data-testid={`tarot-card-img-${origIdx}`}
+                              data-reversed={isReversed ? "true" : "false"}
+                              decoding="async"
+                              className={`max-w-full max-h-full aspect-[2/3] object-contain ${isReversed ? "rotate-180" : ""}`}
                             />
                           ) : (
                             <span className="text-xs font-bold text-gold">{cardName}</span>
                           )}
-                        </div>
+                        </button>
                         <div className="flex items-center justify-between gap-1 text-[11px]">
                           <span className="font-bold text-ink truncate">{cardName}</span>
                           {oriLabel && (
-                            <span className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}>
+                            <span
+                              data-testid={`tarot-card-ori-${origIdx}`}
+                              className={`shrink-0 text-[10px] ${isReversed ? "text-[#c83e37]" : "text-gold"}`}
+                            >
                               {oriLabel}
                             </span>
                           )}
                         </div>
                       </div>
-                      <div className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-3 flex flex-col items-center justify-center text-center shadow-md">
+                      <div
+                        className="tarot-3d-face tarot-3d-back absolute inset-0 rounded-xl bg-gradient-to-br from-[#2a2342] via-[#1b1f36] to-[#121420] border border-[#d4b483] p-3 flex flex-col items-center justify-center text-center shadow-md cursor-pointer"
+                        onClick={() => setFlippedCards((prev) => ({ ...prev, [origIdx]: false }))}
+                      >
                         <span className="text-[#d4b483] text-lg">✦</span>
                         <span className="text-xs font-semibold text-[#ede9e0] mt-1.5">
                           {cardName}{oriLabel ? `（${oriLabel}）` : ""}
                         </span>
                         {posLabel && <span className="text-[10px] text-[#b4adc8] mt-1">{posLabel}</span>}
-                        <span className="text-[10px] text-[#d4b483] mt-2 px-2 py-0.5 rounded-full border border-[#d4b483]/40">
-                          再点查《塔罗图钥》
-                        </span>
+                        <div className="mt-3 flex flex-col gap-1.5 w-full">
+                          <button
+                            type="button"
+                            data-testid={`tarot-card-cite-${origIdx}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleLookupTerms(`单牌典籍 · ${cardName}${oriLabel ? `（${oriLabel}）` : ""}`, [
+                                cardName,
+                                ...(oriLabel ? [oriLabel] : []),
+                                "塔罗",
+                              ]);
+                            }}
+                            className="w-full py-1.5 px-2 rounded-lg border border-[#d4b483]/50 bg-[#d4b483]/15 text-[10px] font-medium text-[#f5dfae] btn-press"
+                          >
+                            查《塔罗图钥》
+                          </button>
+                          {imgSrc && (
+                            <button
+                              type="button"
+                              data-testid={`tarot-card-back-zoom-${origIdx}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openHdZoom();
+                              }}
+                              className="w-full py-1.5 px-2 rounded-lg border border-white/20 bg-white/10 text-[10px] font-medium text-[#ede9e0] inline-flex items-center justify-center gap-1 btn-press"
+                            >
+                              <ZoomIn className="w-3 h-3" />
+                              <span>查看高清大图</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-testid={`tarot-card-unflip-${origIdx}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setFlippedCards((prev) => ({ ...prev, [origIdx]: false }));
+                            }}
+                            className="w-full py-1 text-[10px] text-[#b4adc8] hover:text-white"
+                          >
+                            翻回正面
+                          </button>
+                        </div>
                       </div>
-                    </button>
+                    </div>
                   </div>
                 );
               })}
@@ -2299,9 +2407,138 @@ export const ReportChatScreen: React.FC<Props> = ({
         />
       )}
 
+      {zoomTarotCard && (
+        <div
+          data-testid="tarot-hd-zoom-modal"
+          data-no-swipe="true"
+          role="dialog"
+          aria-modal="true"
+          aria-label="高清塔罗单牌预览"
+          className="fixed inset-0 z-[80] bg-black/95 flex flex-col animate-backdrop-in"
+          onClick={() => setZoomTarotCard(null)}
+        >
+          <div
+            className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-[#12141e]/95 safe-top"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm font-bold text-[#f3ead8] truncate">
+                  {zoomTarotCard.position ? `${zoomTarotCard.idx + 1}. ${zoomTarotCard.position} · ` : ""}
+                  {zoomTarotCard.nameZh}
+                </span>
+                {zoomTarotCard.orientation && (
+                  <span
+                    data-testid="tarot-hd-zoom-orientation"
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      zoomTarotCard.isReversed
+                        ? "bg-[#c83e37]/25 text-[#f7948e] border border-[#c83e37]/50"
+                        : "bg-[#d4b483]/20 text-[#f0d59f] border border-[#d4b483]/40"
+                    }`}
+                  >
+                    {zoomTarotCard.orientation}
+                  </span>
+                )}
+              </div>
+              {zoomTarotCard.nameEn && (
+                <div className="text-[11px] text-[#9aa3ba] truncate">{zoomTarotCard.nameEn}</div>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="tarot-zoom-scale-btn"
+                onClick={() => setTarotZoomScale((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1))}
+                className="min-h-[36px] px-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-[#f3ead8] font-medium btn-press"
+              >
+                {tarotZoomScale}x
+              </button>
+              <button
+                type="button"
+                data-testid="tarot-zoom-close"
+                aria-label="关闭高清牌面预览"
+                onClick={() => setZoomTarotCard(null)}
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/10 border border-white/15 text-[#f3ead8] btn-press"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 overflow-auto flex items-center justify-center p-4"
+            onClick={() => setZoomTarotCard(null)}
+          >
+            <div
+              className="flex items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: tarotZoomScale === 1 ? "min(88vw, 440px)" : `min(${Math.round(88 * tarotZoomScale)}vw, ${Math.round(440 * tarotZoomScale)}px)`,
+              }}
+            >
+              <img
+                data-testid="tarot-hd-zoom-img"
+                src={zoomTarotCard.imgSrc}
+                alt={`${zoomTarotCard.nameZh}${zoomTarotCard.orientation ? `（${zoomTarotCard.orientation}）` : ""}`}
+                data-reversed={zoomTarotCard.isReversed ? "true" : "false"}
+                className={`w-full h-auto aspect-[2/3] object-contain rounded-2xl border border-[#d4b483]/50 shadow-2xl bg-[#121420] ${
+                  zoomTarotCard.isReversed ? "rotate-180" : ""
+                }`}
+              />
+            </div>
+          </div>
+
+          <div
+            className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-white/10 bg-[#12141e]/95 safe-bottom"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-[11px] text-[#9aa3ba]">
+              {zoomTarotCard.isReversed
+                ? "768×1152 高清原图 · 逆位（已按抽牌方向旋转 180°）"
+                : zoomTarotCard.orientation === "正位"
+                ? "768×1152 高清原图 · 正位（原比例 2:3 无拉伸）"
+                : "768×1152 高清原图（原比例 2:3 无拉伸）"}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="tarot-zoom-open-cite"
+                onClick={() => {
+                  const target = zoomTarotCard;
+                  setZoomTarotCard(null);
+                  void handleLookupTerms(
+                    `单牌典籍 · ${target.nameZh}${target.orientation ? `（${target.orientation}）` : ""}`,
+                    [target.nameZh, ...(target.orientation ? [target.orientation] : []), "塔罗"]
+                  );
+                }}
+                className="min-h-[36px] px-3 rounded-xl bg-[#d4b483]/20 border border-[#d4b483]/45 text-xs text-[#f0d59f] font-medium btn-press"
+              >
+                查《塔罗图钥》
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoomTarotCard(null)}
+                className="min-h-[36px] px-3 rounded-xl bg-white/10 border border-white/15 text-xs text-[#f3ead8] font-medium btn-press"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {zoomImg && (
-        <div className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto" onClick={() => setZoomImg(null)}>
-          <button onClick={() => setZoomImg(null)} className="fixed top-4 right-4 p-2 rounded-full bg-panel text-ink">
+        <div
+          data-testid="composite-zoom-modal"
+          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-2 overflow-auto"
+          onClick={() => setZoomImg(null)}
+        >
+          <button
+            type="button"
+            aria-label="关闭放大预览"
+            onClick={() => setZoomImg(null)}
+            className="fixed top-4 right-4 p-2 rounded-full bg-panel text-ink"
+          >
             <X className="w-5 h-5" />
           </button>
           <img

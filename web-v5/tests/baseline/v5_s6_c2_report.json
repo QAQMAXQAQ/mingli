@@ -1,0 +1,166 @@
+{
+  "stage": "V5-S6-C.2",
+  "title": "导游讲解模块化拆分与其余 34 个可用术数全量适配验收报告（总 40 可用，命宇综合单列暂缓）",
+  "generated_at": "2026-12-30T11:15:00+08:00",
+  "baseline_commit": "74ba478bf01b9a8a6e112fb9d9cb69560ef0b368",
+  "scope_boundaries": {
+    "modified_root": "web-v5/",
+    "v4_untouched": true,
+    "mingyu_deferred_and_frozen": true,
+    "docs_and_workflows_untouched": true,
+    "algorithms_untouched": true,
+    "paid_api_calls": 0,
+    "git_commit_or_push": false,
+    "s6_c3_cross_system_not_started": true
+  },
+  "modularization": {
+    "previous_monolith": "src/services/guideExplainerPilot.ts (1531 lines)",
+    "new_facade": "src/services/guideExplainerPilot.ts (~45 lines, 100% backwards-compatible exports)",
+    "modules": [
+      "src/services/guideExplainer/types.ts",
+      "src/services/guideExplainer/shared.ts",
+      "src/services/guideExplainer/registry.ts",
+      "src/services/guideExplainer/extractors/pilots.ts",
+      "src/services/guideExplainer/extractors/chineseDivination.ts",
+      "src/services/guideExplainer/extractors/easternSystems.ts",
+      "src/services/guideExplainer/extractors/rareTreasury.ts",
+      "src/services/guideExplainer/extractors/vedicSystems.ts",
+      "src/services/guideExplainer/extractors/worldAndVisual.ts"
+    ],
+    "ui_enhancement": "src/components/KnowledgeCitationSheet.tsx (added toggle-cancel support for projectRules attach buttons via onRemoveAttachedItem)"
+  },
+  "verification_gates": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 139,
+      "failed": 0,
+      "duration_ms": 18778
+    },
+    "regression_new_york_tz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 139,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration_s": 5.77,
+      "known_warning": "Vite chunk > 500 kB warning tracked per README (ReportChatScreen / calendar-vendor / index)"
+    },
+    "e2e_browser": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 45,
+      "failed": 0,
+      "duration_s": 47.3
+    },
+    "e2e_prod_offline": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 3,
+      "failed": 0,
+      "duration_s": 19.0
+    },
+    "prompt_174_baseline": {
+      "baseline_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "actual_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "changed_count": 0,
+      "total_scenarios": 174,
+      "mingyu_changed_count": 0,
+      "mingyu_scenarios": 4
+    }
+  },
+  "new_and_updated_tests": [
+    {
+      "file": "tests/regression/v5-s6-c2-34modules-explainer.test.ts",
+      "cases": [
+        "V5-S6-C2-REG-01: 41-module SKILL_CATALOG audit (6 pilots + 34 extended = 40 available, mingyu deferred)",
+        "V5-S6-C2-REG-02: All 34 extended modules real-engine positive, chart-swap, question-swap, vernacular/basis/glossary integrity",
+        "V5-S6-C2-REG-03: All 34 extended modules empty-shell, missing/invalid fields, mixed-bad-item original index preservation, legitimate zero preservation, and cross-system isolation",
+        "V5-S6-C2-REG-04: Provenance layering (verbatim complete / partial tables / missing / compiled digest / project rules), KP & Rare rule separation, prompt/AI/followup sync, 0/174 baseline parity"
+      ]
+    },
+    {
+      "file": "tests/regression/v5-s6-c1-guard-negatives.test.ts",
+      "update": "Retained 100% of 6-pilot guard tests; updated non-adapted negative lock to assert mingyu, cross-system, unknown IDs, and empty string return null while isS6C1PilotSkill remains strictly 6 pilots."
+    },
+    {
+      "file": "tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts",
+      "update": "Updated V5-S6-C1-E2E-03 to verify report-mode-toggle and guided panel are strictly hidden on deferred mingyu while Qimen pilot keeps full toggle/select/copy/classics/back parity."
+    },
+    {
+      "file": "tests/e2e/v5-s6-c2-extended-guided-mode.spec.ts",
+      "cases": [
+        "V5-S6-C2-E2E-01: Mobile 390px Meihua (CastScreen) & Xiaochengtu (NewSystemsScreen) guided focuses, project rule select/cancel, live copy sync, lossless Guide<->Pro toggle, zero cross-report contamination",
+        "V5-S6-C2-E2E-02: Mobile 390px Vedic Prashna KP #42 (VedicPrashnaScreen) project-rule isolation & AI Send Preview sync + Qizheng Siyu (ChartFormScreen) classic provenance & lossless mode toggle"
+      ]
+    }
+  ],
+  "module_delivery_inventory": {
+    "s6_c1_pilots_preserved_6": [
+      { "id": "bazi", "uiEntry": "ChartFormScreen -> baziZiweiEngine.ts", "provenanceLayer": "verbatim_books + unverified_edition_yuanhaiziping", "status": "preserved_pass" },
+      { "id": "ziwei", "uiEntry": "ChartFormScreen -> baziZiweiEngine.ts", "provenanceLayer": "partial_books_ziweiquanshu", "status": "preserved_pass" },
+      { "id": "liuyao-divination", "uiEntry": "CastScreen -> divinationEngine.ts", "provenanceLayer": "verbatim_books_zengshanbuyi_zhouyi", "status": "preserved_pass" },
+      { "id": "qimen-forecast", "uiEntry": "CastScreen -> divinationEngine.ts", "provenanceLayer": "verbatim_yanbodiaosou + partial_qimentongzong", "status": "preserved_pass" },
+      { "id": "western-astro", "uiEntry": "ChartFormScreen -> astroEngine.ts", "provenanceLayer": "compiled_digests_only", "status": "preserved_pass" },
+      { "id": "tarot", "uiEntry": "TarotScreen -> tarotEngine.ts", "provenanceLayer": "compiled_digests_only", "status": "preserved_pass" }
+    ],
+    "s6_c2_extended_34": [
+      { "id": "qizheng-siyu", "purpose": "古典七政四余立命宫度与十一曜入宿本命分析", "uiEntry": "ChartFormScreen -> qizhengEngine.ts", "fields": ["ming_branch", "ming_mansion", "eleven_bodies[]"], "provenanceLayer": "verbatim_guolaoxingzong_xiuyaojing", "e2e": true, "regression": true },
+      { "id": "dayan-yijing", "purpose": "《系辞》四营十八变古法起卦与卦爻辞参详", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["original_hexagram", "changed_hexagram", "moving_lines", "lines", "gan_zhi"], "provenanceLayer": "verbatim_zhouyi", "e2e": false, "regression": true },
+      { "id": "lianshan-yi", "purpose": "艮首古易象数止蓄与转折点参考（标明先秦原典已佚）", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["hexagram", "upper", "lower", "moving_line"], "provenanceLayer": "verbatim_zhouyi_reference_only", "e2e": false, "regression": true },
+      { "id": "meihua-yishu", "purpose": "体用生克与本互变卦快速单事占断", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["original", "mutual_hu", "changed", "moving_line", "ti_trigram", "yong_trigram", "relation"], "provenanceLayer": "partial_meihuayishu + verbatim_zhouyi", "e2e": true, "regression": true },
+      { "id": "xiaoliuren-divination", "purpose": "六宫掌诀（大安至空亡）轻量即时速占", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["final", "steps[]"], "provenanceLayer": "verbatim_yuxiaji + compiled_rules", "e2e": false, "regression": true },
+      { "id": "liuren-skill", "purpose": "大六壬过中气月将加时与三传人事脉络推演", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["ri_gan_zhi", "yue_jiang", "shi_chen", "san_chuan[]", "sizhu"], "provenanceLayer": "partial_daliurenzhinan", "e2e": false, "regression": true },
+      { "id": "taiyi-skill", "purpose": "太乙积年与主客算年度宏观大势推演", "uiEntry": "CastScreen -> divinationEngine.ts", "fields": ["year", "ji_nian", "ju_shu", "zhu_suan", "ke_suan", "zhu_ke"], "provenanceLayer": "verbatim_taiyijinjing", "e2e": false, "regression": true },
+      { "id": "jinkoujue", "purpose": "大六壬金口诀四位立课与用爻单事速断", "uiEntry": "NewSystemsScreen -> jinkoujueEngine.ts", "fields": ["four_positions[]", "yong_yao", "yue_jiang", "relations[]"], "provenanceLayer": "partial_daliurenzhinan + compiled_digests", "e2e": false, "regression": true },
+      { "id": "xuankong-feixing", "purpose": "玄空飞星实测坐向、元运三盘与流年飞星环境分析", "uiEntry": "NewSystemsScreen -> xuankongEngine.ts", "fields": ["period", "sitting_mountain", "facing_mountain", "pattern", "year", "palaces[]"], "provenanceLayer": "verbatim_zangshu + compiled_digests", "e2e": false, "regression": true },
+      { "id": "lingqijing", "purpose": "《灵棋经》十二棋三才 125 卦单事古占", "uiEntry": "NewSystemsScreen -> lingqijingEngine.ts", "fields": ["hex_name", "hex_index", "grade", "code", "tiers[]", "verse"], "provenanceLayer": "verbatim_lingqijing + compiled_digests", "e2e": false, "regression": true },
+      { "id": "heluo-lishu", "purpose": "河洛天地数先天/后天命卦与当年流年卦（原典标缺仅参周易）", "uiEntry": "NewSystemsScreen -> heluoEngine.ts", "fields": ["pre_hex", "post_hex", "yuan_tang_yao", "tian_sum", "di_sum", "annual_hex", "target_year"], "provenanceLayer": "heluo_missing + verbatim_zhouyi", "e2e": false, "regression": true },
+      { "id": "xiuyao-hehun", "purpose": "《宿曜经》双人二十七宿本命宿关系对照", "uiEntry": "NewSystemsScreen -> xiuyaoHehunEngine.ts", "fields": ["person_a.mansion", "person_b.mansion", "relation"], "provenanceLayer": "verbatim_xiuyaojing + compiled_digests", "e2e": false, "regression": true },
+      { "id": "zeri-huangli", "purpose": "建除黄黑道与二十八宿事项吉日筛选", "uiEntry": "NewSystemsScreen -> zeriEngine.ts", "fields": ["event_type", "date_range", "top_days[]"], "provenanceLayer": "partial_tables_xiejibianfang + verbatim_yuxiaji", "e2e": false, "regression": true },
+      { "id": "xiaochengtu", "purpose": "霍斐然《周易小成图》洛书九宫与阖辟往来四象问事", "uiEntry": "NewSystemsScreen -> xiaochengtuEngine.ts", "fields": ["palaces[]", "ben_gua", "bian_gua", "moving_lines", "hepi_counts"], "provenanceLayer": "verbatim_zhouyi + 9_project_rules", "e2e": true, "regression": true },
+      { "id": "yapai-shenshu", "purpose": "32 扇天九骨牌上中下三副成副单事占测（0 古籍原典，不编 125 签）", "uiEntry": "NewSystemsScreen -> yapaiEngine.ts", "fields": ["formed_count", "overall_grade", "total_dots", "wen_count", "wu_count", "triads[]"], "provenanceLayer": "project_rules_only_0_classics", "e2e": false, "regression": true },
+      { "id": "huangji-jingshi", "purpose": "邵雍《皇极经世书》元会运世与年度值年卦宏观周期", "uiEntry": "NewSystemsScreen -> huangjiJingshiEngine.ts", "fields": ["target_year", "year_gua", "shi_gua", "xun_gua", "hui", "epoch_meta.range_warning"], "provenanceLayer": "verbatim_huangjijingshi + 6_project_rules", "e2e": false, "regression": true },
+      { "id": "huangji-guice", "purpose": "太玄干支数与《系辞》大衍轨策数理推演（声音唱和图标缺）", "uiEntry": "NewSystemsScreen -> huangjiGuiceEngine.ts", "fields": ["ce_shu", "gui_shu", "heaven_sum", "earth_sum", "yang_yao", "yin_yao", "upper_gua", "lower_gua"], "provenanceLayer": "verbatim_zhouyi + 6_project_rules", "e2e": false, "regression": true },
+      { "id": "yanqin", "purpose": "二十八宿七曜值日宿日禽、时禽、翻禽与倒将主客生克（0 古籍原典）", "uiEntry": "NewSystemsScreen -> yanqinEngine.ts", "fields": ["day_mansion", "hour_mansion", "fanqin_mansion", "daojiang_mansion", "host_guest_relation", "is_daytime"], "provenanceLayer": "project_rules_only_0_classics", "e2e": false, "regression": true },
+      { "id": "cezi", "purpose": "1–4 汉字传统测字与程省十法、已核笔画梅花字卦", "uiEntry": "NewSystemsScreen -> ceziEngine.ts", "fields": ["characters", "char_details[]", "meihua_mapping"], "provenanceLayer": "verified_quote_cezimidi + 6_project_rules", "e2e": false, "regression": true },
+      { "id": "vedic-calculator", "purpose": "吠陀恒星黄道 D1/D9 星盘与已核验大运计算导览", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["chart_a.lagna_ascendant", "chart_a.planets", "chart_a.vimshottari_dasha[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-core", "purpose": "吠陀本命全盘性格、星宿与已核验主运导览", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["chart_a.lagna_ascendant", "chart_a.planets", "chart_a.vimshottari_dasha[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-career", "purpose": "吠陀事业与财富专题聚焦（土星/木星/太阳与有效大运）", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["chart_a.lagna_ascendant", "chart_a.planets.{saturn,jupiter,sun}", "chart_a.vimshottari_dasha[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-love", "purpose": "吠陀感情与婚姻专题聚焦（金星/木星/月亮与 D9 婚姻盘）", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["chart_a.lagna_ascendant", "chart_a.planets.{venus,jupiter,moon}", "chart_a.vimshottari_dasha[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-prashna", "purpose": "印度即时卜卦（古典 Tajika 与 KP 1–249 报数严格隔离）", "uiEntry": "VedicPrashnaScreen -> prashnaEngine.ts & kp249Engine.ts", "fields": ["kp_number", "kp_mapping", "instant_ascendant", "tajika_contact", "chart_a", "timing_7_days[]"], "provenanceLayer": "classical_digests_vs_kp249_project_rules_only", "e2e": true, "regression": true },
+      { "id": "vedic-synastry", "purpose": "双人恒星盘月亮星宿、上升与金星互动对照", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["chart_a", "chart_b"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-rectifier", "purpose": "结合过往真实事件时间线反推与校准模糊出生时刻（BTR）", "uiEntry": "ChartFormScreen -> vedicEngine.ts", "fields": ["life_events", "chart_a.lagna_ascendant", "chart_a.vimshottari_dasha[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "vedic-reader", "purpose": "外部吠陀星盘截图视觉识图核验边界说明", "uiEntry": "ChartFormScreen -> analyzeVedicImageDirect", "fields": ["source", "chart_a"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "lenormand", "purpose": "36 张古典雷诺曼牌相邻连读与现实事件梳理", "uiEntry": "NewSystemsScreen -> lenormandEngine.ts", "fields": ["cards[]", "overall_mood"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "runes", "purpose": "24 枚古弗萨克北欧卢恩符文当下指引", "uiEntry": "NewSystemsScreen -> runesEngine.ts", "fields": ["runes[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "geomancy", "purpose": "中世纪 15 位地占盾牌盘（两证人/法官/调解人）单事判断", "uiEntry": "NewSystemsScreen -> geomancyEngine.ts", "fields": ["shield.{judge,reconciler,right_witness,left_witness}"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "numerology", "purpose": "毕达哥拉斯主命数、九宫格连线与单年个人流年数", "uiEntry": "NewSystemsScreen -> numerologyEngine.ts", "fields": ["life_path", "master_number", "talent_numbers", "personal_year", "active_lines[]", "missing_numbers[]"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "mayan-tzolkin", "purpose": "玛雅 13 月亮历 260 Kin 星系印记、图腾调性与波符觉察", "uiEntry": "NewSystemsScreen -> mayanTzolkinEngine.ts", "fields": ["kin", "kin_title", "seal", "tone", "wavespell"], "provenanceLayer": "compiled_digests_only", "e2e": false, "regression": true },
+      { "id": "human-design", "purpose": "人类图能量类型、人生策略、内在权威与 88° 太阳弧闸门", "uiEntry": "NewSystemsScreen -> humanDesignEngine.ts", "fields": ["energy_type", "strategy", "authority", "life_profile", "gates.personality_sun", "defined_centers[]"], "provenanceLayer": "verbatim_zhouyi + compiled_digests", "e2e": false, "regression": true },
+      { "id": "tenpai-kanxiang", "purpose": "端侧隐私看相（面/手/骨/体）静态视觉特征标注讲解", "uiEntry": "KanxiangScreen -> analyzeKanxiangDirect + kanxiangCanvas.ts", "fields": ["type", "features[]"], "provenanceLayer": "verbatim_bingjian", "e2e": false, "regression": true }
+    ],
+    "deferred_1": [
+      {
+        "id": "mingyu",
+        "status": "deferred_frozen",
+        "reason": "按统一路线图单列暂缓（表单子体系仍回退八字紫微引擎），S6-C.2 不适配导游讲解，模式切换入口已明确隐藏，4 个历史基准场景保持 0 漂移。"
+      }
+    ]
+  },
+  "limitations_and_uncovered_items": [
+    "跨体系智能合参（cross-system）导游讲解与全链路双人/混合体系对比验收属于下一阶段 S6-C.3，本轮按范围边界未提前实施。",
+    "浏览器 E2E 本轮新增 4 个代表性入口实测（梅花易数 CastScreen、小成图 NewSystemsScreen、印度 KP #42 VedicPrashnaScreen、七政四余 ChartFormScreen）及命宇综合禁用复核；其余 30 个扩展模块已通过 Node 真实引擎全量正反例回归测试，尚未逐一编写独立浏览器 E2E 脚本。",
+    "视觉类模块（vedic-reader、tenpai-kanxiang）在回归测试中采用结构化模拟上下文验证边界与隐私约束，未发起真实付费视觉模型 API 请求。",
+    "移动端真机（Android / iOS）实体触摸、软键盘与生产包体积拆分优化按路线图留待 S9 实测与治理。",
+    "命宇综合（mingyu）保持冻结暂缓状态，待单独立项整改底层子体系路由后再行接入导游讲解。"
+  ]
+}

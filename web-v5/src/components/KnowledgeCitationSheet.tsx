@@ -202,19 +202,24 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                     {onAttachToPrompt && (
                       <button
                         type="button"
-                        onClick={() =>
+                        data-testid={`citation-attach-rule-${rule.id}`}
+                        onClick={() => {
+                          if (isAttached && onRemoveAttachedItem) {
+                            onRemoveAttachedItem(attachId);
+                            return;
+                          }
                           onAttachToPrompt({
                             id: attachId,
                             kind: "chart_factor",
                             label: `[项目规则] ${rule.title}`,
                             detail: `${rule.matched_reason ? `命中依据：${rule.matched_reason}；` : ""}${rule.summary}（${rule.disclaimer}）`,
                             moduleId: rule.skill_id,
-                          })
-                        }
+                          });
+                        }}
                         className="shrink-0 flex items-center gap-0.5 text-[11px] text-gold font-medium"
                       >
                         {isAttached ? <Check className="w-3 h-3 text-[#2e7d47]" /> : <Plus className="w-3 h-3" />}
-                        {isAttached ? "已加分析重点" : "加分析重点"}
+                        {isAttached ? (onRemoveAttachedItem ? "已加分析重点 · 取消" : "已加分析重点") : "加分析重点"}
                       </button>
                     )}
                   </div>

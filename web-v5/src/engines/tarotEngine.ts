@@ -230,6 +230,202 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+const TAROT_NAME_ALIAS_TO_ID: Record<string, string> = {
+  女皇: "major-03",
+  权杖Ace: "wands-01",
+  权杖皇后: "wands-13",
+  圣杯Ace: "cups-01",
+  圣杯皇后: "cups-13",
+  宝剑Ace: "swords-01",
+  宝剑皇后: "swords-13",
+  星币Ace: "pentacles-01",
+  星币皇后: "pentacles-13",
+};
+
+const TAROT_ID_SET = new Set(FULL_TAROT_DECK.map((c) => c.id));
+const TAROT_NAME_TO_ID = new Map<string, string>(
+  FULL_TAROT_DECK.map((c) => [c.name_zh, c.id])
+);
+
+export function resolveTarotCardImageUrl(card: {
+  id?: unknown;
+  image_url?: unknown;
+  name_zh?: unknown;
+  card?: unknown;
+  name?: unknown;
+}): string {
+  if (typeof card.image_url === "string" && card.image_url.trim()) {
+    return card.image_url.trim();
+  }
+  if (typeof card.id === "string" && card.id.trim()) {
+    const id = card.id.trim();
+    if (TAROT_ID_SET.has(id)) return `./tarot/${id}.webp`;
+  }
+  const nameCandidate =
+    (typeof card.name_zh === "string" && card.name_zh.trim()) ||
+    (typeof card.card === "string" && card.card.trim()) ||
+    (typeof card.name === "string" && card.name.trim()) ||
+    "";
+  if (nameCandidate) {
+    const id = TAROT_NAME_TO_ID.get(nameCandidate) || TAROT_NAME_ALIAS_TO_ID[nameCandidate];
+    if (id) return `./tarot/${id}.webp`;
+  }
+  return "";
+}
+
+export interface TarotSpreadLayout {
+  cols: number;
+  rows: number;
+  cardW: number;
+  cardH: number;
+  gapX: number;
+  gapY: number;
+  padX: number;
+  headerH: number;
+  footerPad: number;
+  canvasW: number;
+  canvasH: number;
+  titleFontSize: number;
+  subtitleFontSize: number;
+  posFontSize: number;
+  nameFontSize: number;
+  borderWidth: number;
+}
+
+/**
+ * Pure deterministic layout for HD tarot spread canvas composition.
+ * Strictly preserves the native 2:3 card aspect ratio (768x1152 -> cardW:cardH = 2:3)
+ * with zero vertical/horizontal stretching while bounding total pixels <= 3.0 MP
+ * for mobile WebView GPU/RAM safety.
+ */
+export function computeTarotSpreadLayout(cardCount: number): TarotSpreadLayout {
+  const count = Math.max(1, Math.floor(cardCount));
+  let cols: number;
+  let cardW: number;
+  let gapX: number;
+  let gapY: number;
+  let padX: number;
+  let headerH: number;
+  let footerPad: number;
+  let titleFontSize: number;
+  let subtitleFontSize: number;
+  let posFontSize: number;
+  let nameFontSize: number;
+  let borderWidth: number;
+
+  if (count === 1) {
+    cols = 1;
+    cardW = 540; // 540x810 (exact 2:3)
+    gapX = 0;
+    gapY = 0;
+    padX = 64;
+    headerH = 128;
+    footerPad = 116;
+    titleFontSize = 34;
+    subtitleFontSize = 18;
+    posFontSize = 25;
+    nameFontSize = 23;
+    borderWidth = 3;
+  } else if (count <= 3) {
+    cols = count;
+    cardW = 480; // 480x720 (exact 2:3) -> 3 cards = 1640x960 (~1.57 MP)
+    gapX = 44;
+    gapY = 0;
+    padX = 56;
+    headerH = 128;
+    footerPad = 112;
+    titleFontSize = 38;
+    subtitleFontSize = 20;
+    posFontSize = 24;
+    nameFontSize = 22;
+    borderWidth = 3;
+  } else if (count <= 6) {
+    cols = 3;
+    cardW = 440; // 440x660 (exact 2:3) -> 5-6 cards = 1504x1672 (~2.51 MP)
+    gapX = 40;
+    gapY = 116;
+    padX = 52;
+    headerH = 128;
+    footerPad = 108;
+    titleFontSize = 38;
+    subtitleFontSize = 20;
+    posFontSize = 23;
+    nameFontSize = 21;
+    borderWidth = 3;
+  } else {
+    cols = 5;
+    cardW = 360; // 360x540 (exact 2:3) -> 7-10 cards = 2024x1416 (~2.87 MP)
+    gapX = 32;
+    gapY = 108;
+    padX = 48;
+    headerH = 124;
+    footerPad = 104;
+    titleFontSize = 38;
+    subtitleFontSize = 20;
+    posFontSize = 21;
+    nameFontSize = 19;
+    borderWidth = 3;
+  }
+
+  const cardH = Math.round((cardW * 3) / 2);
+  const rows = Math.ceil(count / cols);
+  const canvasW = padX * 2 + cols * cardW + Math.max(0, cols - 1) * gapX;
+  const canvasH = headerH + rows * cardH + Math.max(0, rows - 1) * gapY + footerPad;
+
+  return {
+    cols,
+    rows,
+    cardW,
+    cardH,
+    gapX,
+    gapY,
+    padX,
+    headerH,
+    footerPad,
+    canvasW,
+    canvasH,
+    titleFontSize,
+    subtitleFontSize,
+    posFontSize,
+    nameFontSize,
+    borderWidth,
+  };
+}
+
+function drawImageAspectSafe(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) {
+  const natW = img.naturalWidth || img.width || dw;
+  const natH = img.naturalHeight || img.height || dh;
+  if (natW <= 0 || natH <= 0) {
+    ctx.drawImage(img, dx, dy, dw, dh);
+    return;
+  }
+  const srcRatio = natW / natH;
+  const dstRatio = dw / dh;
+  if (Math.abs(srcRatio - dstRatio) < 0.005) {
+    ctx.drawImage(img, dx, dy, dw, dh);
+    return;
+  }
+  let drawW = dw;
+  let drawH = dh;
+  let offsetX = dx;
+  let offsetY = dy;
+  if (srcRatio > dstRatio) {
+    drawH = dw / srcRatio;
+    offsetY = dy + (dh - drawH) / 2;
+  } else {
+    drawW = dh * srcRatio;
+    offsetX = dx + (dw - drawW) / 2;
+  }
+  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+}
+
 export async function renderTarotSpreadCanvas(
   spreadName: string,
   seed: string,
@@ -237,23 +433,34 @@ export async function renderTarotSpreadCanvas(
   deckName?: string
 ): Promise<string> {
   const count = cards.length;
-  const cols = Math.min(count, count <= 6 ? 3 : 5);
-  const rows = Math.ceil(count / cols);
-  const cardW = count <= 5 ? 210 : 170;
-  const cardH = count <= 5 ? 360 : 292;
-  const gapX = 24;
-  const gapY = 72;
-  const padX = 36;
-  const headerH = 78;
-  const footerPad = 68;
-
-  const canvasW = padX * 2 + cols * cardW + Math.max(0, cols - 1) * gapX;
-  const canvasH = headerH + rows * cardH + Math.max(0, rows - 1) * gapY + footerPad;
+  const layout = computeTarotSpreadLayout(count);
+  const {
+    cols,
+    rows,
+    cardW,
+    cardH,
+    gapX,
+    gapY,
+    headerH,
+    canvasW,
+    canvasH,
+    titleFontSize,
+    subtitleFontSize,
+    posFontSize,
+    nameFontSize,
+    borderWidth,
+  } = layout;
 
   const canvas = document.createElement("canvas");
   canvas.width = canvasW;
   canvas.height = canvasH;
   const ctx = canvas.getContext("2d")!;
+
+  ctx.imageSmoothingEnabled = true;
+  if ("imageSmoothingQuality" in ctx) {
+    (ctx as CanvasRenderingContext2D & { imageSmoothingQuality: ImageSmoothingQuality }).imageSmoothingQuality =
+      "high";
+  }
 
   ctx.fillStyle = "#0e111b";
   ctx.fillRect(0, 0, canvasW, canvasH);
@@ -261,27 +468,34 @@ export async function renderTarotSpreadCanvas(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#e8cc8c";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(`塔罗牌阵 · ${spreadName}`, canvasW / 2, 30);
+  ctx.font = `bold ${titleFontSize}px sans-serif`;
+  ctx.fillText(`塔罗牌阵 · ${spreadName}`, canvasW / 2, Math.round(headerH * 0.36));
   ctx.fillStyle = "#929ab4";
-  ctx.font = "14px monospace";
-  ctx.fillText(`${deckName ? `${deckName} · ` : ""}随机码 ${seed}`, canvasW / 2, 56);
+  ctx.font = `${subtitleFontSize}px monospace`;
+  ctx.fillText(`${deckName ? `${deckName} · ` : ""}随机码 ${seed}`, canvasW / 2, Math.round(headerH * 0.72));
 
-  const loadedImages = await Promise.all(cards.map((c) => loadImage(c.image_url)));
+  const loadedImages = await Promise.all(
+    cards.map((c) => {
+      const url = resolveTarotCardImageUrl(c);
+      return url ? loadImage(url) : Promise.resolve(null);
+    })
+  );
 
   cards.forEach((card, idx) => {
     const r = Math.floor(idx / cols);
     const c = idx % cols;
     const itemsInRow = r < rows - 1 || count % cols === 0 ? cols : count % cols;
     const rowW = itemsInRow * cardW + Math.max(0, itemsInRow - 1) * gapX;
-    const rowStartX = (canvasW - rowW) / 2;
+    const rowStartX = Math.round((canvasW - rowW) / 2);
     const x = rowStartX + c * (cardW + gapX);
     const y = headerH + r * (cardH + gapY);
 
-    // Gold border
+    // Matte card backing + crisp gold frame
+    ctx.fillStyle = "#121420";
+    ctx.fillRect(x, y, cardW, cardH);
     ctx.strokeStyle = "#c4a662";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 1, y - 1, cardW + 2, cardH + 2);
+    ctx.lineWidth = borderWidth;
+    ctx.strokeRect(x - borderWidth / 2, y - borderWidth / 2, cardW + borderWidth, cardH + borderWidth);
 
     const img = loadedImages[idx];
     ctx.save();
@@ -289,33 +503,33 @@ export async function renderTarotSpreadCanvas(
       if (card.rotation_degrees === 180) {
         ctx.translate(x + cardW / 2, y + cardH / 2);
         ctx.rotate(Math.PI);
-        ctx.drawImage(img, -cardW / 2, -cardH / 2, cardW, cardH);
+        drawImageAspectSafe(ctx, img, -cardW / 2, -cardH / 2, cardW, cardH);
       } else {
-        ctx.drawImage(img, x, y, cardW, cardH);
+        drawImageAspectSafe(ctx, img, x, y, cardW, cardH);
       }
     } else {
       ctx.fillStyle = "#1a2033";
       ctx.fillRect(x, y, cardW, cardH);
       ctx.fillStyle = "#e8cc8c";
-      ctx.font = "bold 20px sans-serif";
-      ctx.fillText(card.name_zh, x + cardW / 2, y + cardH / 2 - 12);
+      ctx.font = `bold ${posFontSize + 6}px sans-serif`;
+      ctx.fillText(card.name_zh, x + cardW / 2, y + cardH / 2 - 18);
       ctx.fillStyle = "#929ab4";
-      ctx.font = "14px sans-serif";
-      ctx.fillText(`（${card.orientation}）`, x + cardW / 2, y + cardH / 2 + 18);
+      ctx.font = `${nameFontSize}px sans-serif`;
+      ctx.fillText(`（${card.orientation}）`, x + cardW / 2, y + cardH / 2 + 24);
     }
     ctx.restore();
 
     const cx = x + cardW / 2;
     ctx.fillStyle = "#e8cc8c";
-    ctx.font = "bold 15px sans-serif";
-    ctx.fillText(`${idx + 1}. ${card.position}`, cx, y + cardH + 22);
+    ctx.font = `bold ${posFontSize}px sans-serif`;
+    ctx.fillText(`${idx + 1}. ${card.position}`, cx, y + cardH + 34);
     ctx.fillStyle = "#dfe3ef";
-    ctx.font = "14px sans-serif";
-    ctx.fillText(`${card.name_zh}（${card.orientation}）`, cx, y + cardH + 44);
+    ctx.font = `${nameFontSize}px sans-serif`;
+    ctx.fillText(`${card.name_zh}（${card.orientation}）`, cx, y + cardH + 68);
   });
 
   try {
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
     return dataUrl.split(",")[1] || "";
   } catch {
     return "";

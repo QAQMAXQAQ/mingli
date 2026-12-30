@@ -1,0 +1,122 @@
+{
+  "stage": "V5-S6-C.2-VEDIC-GUARD",
+  "title": "V5-S6-C.2 验收修正：吠陀占星跨用途隔离与 KP249 非法/缺失/错配防回落加固",
+  "generated_at": "2026-12-30T11:37:00+08:00",
+  "base_commit": "74ba478bf01b9a8a6e112fb9d9cb69560ef0b368",
+  "scope_constraints": {
+    "modified_directory_only": "web-v5",
+    "untouched_directories": [
+      "backend",
+      "mobile",
+      "mobile-v2",
+      "mobile-v3",
+      "mobile-v4",
+      "docs",
+      ".github"
+    ],
+    "preserved_previous_uncommitted_work": [
+      "V5-S6-C.2 34-module guided explainer adaptation",
+      "V5-S6-C.2-HD 78-card Tarot HD WebP & 2:3 spread upgrade"
+    ],
+    "mingyu_status": "strictly deferred and untouched",
+    "algorithms_modified": false,
+    "baseline_174_modified": false,
+    "git_committed_or_pushed": false,
+    "paid_api_calls": 0
+  },
+  "issues_reproduced_and_fixed": [
+    {
+      "id": "VEDIC-GUARD-BUG-01",
+      "summary": "无问卜证据的吠陀本命盘、双人合盘、生时校准、外部识图上下文误入 vedic-prashna",
+      "root_cause": "vedicSystems.ts 中 extractVedicPrashnaFocuses 仅以 !isKpValid && !tajika && !chart 作为空判，导致仅含 chart_a 的本命盘（以及含 chart_b / life_events / source=uploaded_chart_image 的跨用途盘）落入古典 Prashna 分支并产出起问当下 Prashna Lagna。",
+      "fix": [
+        "在 extractVedicPrashnaFocuses 入口显式拒绝 chart_b（双人合盘）、life_events（生时校准）与 source=uploaded_chart_image（外部识图）。",
+        "非 KP 分支要求具备明确古典即时问卜来源或模式证据（tajika_contact、prashna_mode 古典标识、或 vedic-prashna school 搭配有效 cast_time/cast_utc_iso/timing_7_days），彻底拒绝无问卜证据的本命盘误入。",
+        "同步在 buildVedicNatalFocuses、extractVedicSynastryFocuses、extractVedicRectifierFocuses、extractVedicReaderFocuses 增加双向跨用途隔离守卫；vedic-reader 要求 source=uploaded_chart_image。"
+      ]
+    },
+    {
+      "id": "VEDIC-GUARD-BUG-02",
+      "summary": "真实 KP #42 完整上下文仅改 kp_number 为 0 或 250（或缺失/错配）时回落古典问卜并产出未来 7 日",
+      "root_cause": "原逻辑先计算 isKpValid，当 kp_number 越界使 isKpValid=false 时直接进入 else 古典分支并继续执行尾部 validTiming 产出未来 7 日重点。",
+      "fix": [
+        "先识别 KP 意图信号（prashna_mode 含 KP/249/报数、kp_number 非空、kp_mapping 非空、instant_ascendant 非空、或 chart_a.lagna_ascendant.source==='kp249_number'/kp_number 非空）。",
+        "一旦处于 KP 意图或与古典 Tajika 信号冲突，必须严格校验 kp_number 为 1–249 整数、kp_mapping 为对象且含有效 sign_zh 与 sub_lord、并与 kp_mapping.number、chart_a.lagna_ascendant.kp_number、prashna_mode 编号及离线 lookupKp249(kpNum) 标准表一致；任一校验失败立即返回空数组 []，绝不回落古典分支，也不单出未来 7 日。"
+      ]
+    }
+  ],
+  "shared_natal_capability_preserved": {
+    "modules": [
+      "vedic-calculator",
+      "vedic-core",
+      "vedic-career",
+      "vedic-love"
+    ],
+    "verified": true,
+    "note": "同一份 { chart_a } 吠陀本命盘仍可正常驱动上述四个单人本命/专题模块，互不误伤。"
+  },
+  "files_changed": [
+    "web-v5/src/services/guideExplainer/extractors/vedicSystems.ts",
+    "web-v5/tests/regression/v5-s6-c2-vedic-guard.test.ts",
+    "web-v5/tests/baseline/v5_s6_c2_vedic_guard_report.json"
+  ],
+  "verification": {
+    "targeted_regression_suite": {
+      "file": "web-v5/tests/regression/v5-s6-c2-vedic-guard.test.ts",
+      "cases": [
+        {
+          "id": "V5-S6-C2-VEDIC-GUARD-01",
+          "description": "Rejects real natal, synastry, rectifier, and reader charts from vedic-prashna and verifies mutual Vedic cross-purpose isolation",
+          "status": "PASS"
+        },
+        {
+          "id": "V5-S6-C2-VEDIC-GUARD-02",
+          "description": "16 mutated KP42/Classical negative cases (kp_number=0/250/-1/42.5/NaN/null/undefined/'42'/43, kp_mapping=null/{}/tampered sub_lord/sign_zh, KP+Tajika conflicts) all return 0 focuses without Classical or 未来7日 fallback",
+          "status": "PASS"
+        },
+        {
+          "id": "V5-S6-C2-VEDIC-GUARD-03",
+          "description": "Valid KP #1/#42/#249, valid Classical Prashna, and shared natal-chart capability across vedic-calculator/core/career/love all pass",
+          "status": "PASS"
+        }
+      ]
+    },
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "full_regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 145,
+      "failed": 0
+    },
+    "full_regression_america_new_york": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 145,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "5.90s"
+    },
+    "targeted_e2e": {
+      "command": "npx playwright test tests/e2e/v5-s6-c2-extended-guided-mode.spec.ts",
+      "status": "PASS",
+      "passed": 2,
+      "failed": 0
+    },
+    "baseline_174_integrity": {
+      "matrix_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+      "changed_scenarios": 0,
+      "mingyu_changed": 0
+    }
+  },
+  "remaining_notes": [
+    "vedic-rectifier 在 ChartFormScreen 未填写 life_events 时仅传入 { chart_a }，因此保留其对纯本命 { chart_a } 的兼容，同时严格屏蔽 Prashna、双人合盘与外部识图上下文。",
+    "本次仅运行了针对性 Playwright E2E（v5-s6-c2-extended-guided-mode.spec.ts 2/2 通过）与双时区全量 145 项回归；全量 47 项 E2E 与 4 项生产离线 E2E 在本轮前已全通，本轮未改动 UI/SW/资源路径。"
+  ]
+}

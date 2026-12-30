@@ -1,0 +1,216 @@
+{
+  "phase": "V5-S6-C.2-HD",
+  "title": "Tarot HD 768x1152 Assets, 2:3 High-Resolution Composite Canvas, Single-Card HD Lightbox & Offline Cache Upgrade",
+  "generatedAt": "2026-12-30T03:25:00.000Z",
+  "gitBaselineCommit": "74ba478bf01b9a8a6e112fb9d9cb69560ef0b368",
+  "scopeIsolation": {
+    "modifiedOnlyInsideWebV5": true,
+    "backendSourceReadOnlyVerified": true,
+    "c2Prior34ModuleAdaptationsPreserved": true,
+    "mingyuUntouched": true,
+    "mobileV4Untouched": true,
+    "docsAndWorkflowsUntouched": true,
+    "noGitCommitOrPush": true,
+    "noRealPaidApiCalls": true
+  },
+  "hdAssetsSummary": {
+    "sourceDirectoryReadOnly": "backend/skills/tarot/assets/deck-v0.1",
+    "sourceManifestVerified": true,
+    "sourceCardCount": 78,
+    "sourceDimensions": "768x1152",
+    "sourceTotalBytes": 8750457,
+    "sourceTotalMB": 8.35,
+    "sourceSha256Matched": 78,
+    "legacyTargetDimensions": "420x630",
+    "legacyTargetTotalBytes": 1470454,
+    "legacyTargetTotalMB": 1.4,
+    "newTargetDirectory": "web-v5/public/tarot",
+    "newTargetFormat": "image/webp (Chromium native libwebp, quality=0.88, 1:1 native pixel fidelity, zero crop/artwork edit)",
+    "newTargetCardCount": 78,
+    "newTargetDimensions": "768x1152",
+    "newTargetAspectRatio": "2:3",
+    "newTargetDimensionErrors": 0,
+    "newTargetTotalBytes": 6678482,
+    "newTargetTotalMB": 6.37,
+    "newTargetAvgKB": 83.6,
+    "newTargetMinKB": 50.4,
+    "newTargetMaxKB": 169.1,
+    "sizeSavingsVsRawJpgPercent": 23.7,
+    "fullTarotDeck1to1MappingVerified": true,
+    "legacyReportImageUrlCompatibility": {
+      "sameRelativePathPattern": "./tarot/<id>.webp",
+      "fallbackResolver": "resolveTarotCardImageUrl() handles explicit image_url, id lookup, name_zh lookup, and manifest aliases (e.g. 女皇/权杖Ace/星币皇后)"
+    }
+  },
+  "compositeSpreadEngine": {
+    "file": "web-v5/src/engines/tarotEngine.ts",
+    "drawingAlgorithmUnchanged": true,
+    "legacyCardDrawBugFixed": "Replaced stretched 210x360 (0.583) & 170x292 (0.582) boxes with exact 2:3 (0.6667) boxes + drawImageAspectSafe() + imageSmoothingQuality='high'",
+    "jpegExportQuality": 0.9,
+    "localStorageQuotaSafe": "saveHistoryItem() strips imagesBase64=[] while preserving contextJson.cards so reopened reports render HD 768x1152 cards directly from offline ./tarot/*.webp",
+    "spreadLayouts": [
+      {
+        "spread": "single",
+        "cards": 1,
+        "cols": 1,
+        "rows": 1,
+        "cardPx": "540x810",
+        "aspectRatio": "2:3",
+        "canvasPx": "668x1050",
+        "megapixels": 0.7,
+        "approxRgbaMemoryMB": 2.8
+      },
+      {
+        "spread": "three",
+        "cards": 3,
+        "cols": 3,
+        "rows": 1,
+        "cardPx": "480x720",
+        "aspectRatio": "2:3",
+        "canvasPx": "1640x960",
+        "legacyCanvasPx": "750x506",
+        "megapixels": 1.57,
+        "approxRgbaMemoryMB": 6.3
+      },
+      {
+        "spread": "diamond",
+        "cards": 5,
+        "cols": 3,
+        "rows": 2,
+        "cardPx": "440x660",
+        "aspectRatio": "2:3",
+        "canvasPx": "1504x1672",
+        "megapixels": 2.51,
+        "approxRgbaMemoryMB": 10.0
+      },
+      {
+        "spread": "moon",
+        "cards": 6,
+        "cols": 3,
+        "rows": 2,
+        "cardPx": "440x660",
+        "aspectRatio": "2:3",
+        "canvasPx": "1504x1672",
+        "megapixels": 2.51,
+        "approxRgbaMemoryMB": 10.0
+      },
+      {
+        "spread": "horseshoe",
+        "cards": 7,
+        "cols": 5,
+        "rows": 2,
+        "cardPx": "360x540",
+        "aspectRatio": "2:3",
+        "canvasPx": "2024x1416",
+        "megapixels": 2.87,
+        "approxRgbaMemoryMB": 11.5
+      },
+      {
+        "spread": "celtic",
+        "cards": 10,
+        "cols": 5,
+        "rows": 2,
+        "cardPx": "360x540",
+        "aspectRatio": "2:3",
+        "canvasPx": "2024x1416",
+        "megapixels": 2.87,
+        "approxRgbaMemoryMB": 11.5
+      }
+    ]
+  },
+  "uiInteractionUpgrades": {
+    "file": "web-v5/src/screens/ReportChatScreen.tsx",
+    "preserved3DFlip": true,
+    "independentSingleCardHdLightbox": {
+      "frontZoomTriggerTestId": "tarot-card-zoom-<origIdx>",
+      "backZoomTriggerTestId": "tarot-card-back-zoom-<origIdx>",
+      "modalTestId": "tarot-hd-zoom-modal",
+      "scaleControls": ["1x", "1.5x", "2x"],
+      "orientationConsistency": "Applies rotate-180 and data-reversed='true' whenever rotation_degrees===180 or orientation==='逆位'; never fabricates orientation when missing",
+      "closeBehavior": "Supports close button, backdrop click, and browser/Android Back via useBackHandler without leaving report, losing flip state, or redrawing cards"
+    }
+  },
+  "offlineCacheIntegration": {
+    "file": "web-v5/vite.config.ts",
+    "swVersion": "v5-6c3f4a7725dd",
+    "cacheName": "shushu-v5-offline-v5-6c3f4a7725dd",
+    "totalPrecachedCoreUrls": 138,
+    "precachedTarotWebpCount": 78,
+    "versionBumpEvictsOld420x630Cache": true
+  },
+  "baseline174Parity": {
+    "totalScenarios": 174,
+    "changedScenarios": 0,
+    "mingyuChangedScenarios": 0,
+    "datasetSha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c"
+  },
+  "verificationGates": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "build": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "6.03s"
+    },
+    "regressionDefaultTz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 142,
+      "failed": 0,
+      "newHdTests": [
+        "V5-S6-C2-HD-REG-01",
+        "V5-S6-C2-HD-REG-02",
+        "V5-S6-C2-HD-REG-03"
+      ]
+    },
+    "regressionNewYorkTz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 142,
+      "failed": 0
+    },
+    "playwrightE2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "passed": 47,
+      "failed": 0,
+      "duration": "56.0s",
+      "newHdTests": [
+        "V5-S6-C2-HD-E2E-01",
+        "V5-S6-C2-HD-E2E-02"
+      ]
+    },
+    "playwrightProdOfflineE2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "duration": "21.2s",
+      "newHdTests": [
+        "V5-S6-C2-HD-PROD-01"
+      ]
+    }
+  },
+  "filesChangedInHdTask": {
+    "modified": [
+      "web-v5/public/tarot/*.webp (78 files upgraded from 420x630 to 768x1152)",
+      "web-v5/src/engines/tarotEngine.ts",
+      "web-v5/src/screens/ReportChatScreen.tsx",
+      "web-v5/vite.config.ts"
+    ],
+    "created": [
+      "web-v5/tests/regression/v5-s6-c2-tarot-hd.test.ts",
+      "web-v5/tests/e2e/v5-s6-c2-tarot-hd-mobile.spec.ts",
+      "web-v5/tests/e2e-prod/v5-s6-c2-tarot-hd-offline.spec.ts",
+      "web-v5/tests/baseline/v5_s6_c2_hd_report.json"
+    ]
+  },
+  "limitationsAndUncoveredItems": [
+    "No physical iOS/Android hardware device was attached; mobile 390x844 viewport, touch layout, canvas pixel dimensions, and Service Worker offline caching were verified in headless Chromium/Edge via Playwright.",
+    "Precaching all 78 HD WebP cards (~6.37 MB) increases first-visit online precache download size compared to 420x630 (~1.40 MB), in exchange for guaranteed zero-503 first-time offline Tarot draws and crisp 768x1152 zoom.",
+    "Vite production build retains the existing >500 kB JS chunk warning (tracked separately for S9 bundle optimization)."
+  ]
+}
