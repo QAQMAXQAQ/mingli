@@ -1,0 +1,217 @@
+{
+  "stage": "V5-S6-B.1-XIEJI",
+  "title": "《协纪辨方书》完整度修正（complete -> partial · 卷目齐缺排表）与全链路标签/统计一致性验证",
+  "generated_at": "2026-12-30",
+  "actual_head_commit": "4c995c4",
+  "working_scope": "web-v5/ only (mobile, mobile-v2, mobile-v3, mobile-v4, mingyu, docs, workflows untouched; no git commit/push)",
+  "xiejibianfang_correction": {
+    "book_id": "xiejibianfang",
+    "before": {
+      "completeness": "complete",
+      "provenance_tier": "verified_public_domain",
+      "partial_kind": null,
+      "missing_volumes": [],
+      "missing_tables": null,
+      "provenance_badge": "已核验全本 / 公版全本原文"
+    },
+    "after": {
+      "completeness": "partial",
+      "provenance_tier": "public_domain_partial",
+      "partial_kind": "missing_tables",
+      "missing_volumes": [],
+      "missing_tables": [
+        "卷20至卷31（月表一至十二）逐日六十甲子宜忌排表（36卷正文卷目齐全、未缺整卷，维基文库四库全书底本仅录每月总纲而略去逐日大型排表）"
+      ],
+      "included_volumes": "御制序奏议 + 卷01至卷36（三十六卷卷目齐全、未缺整卷，已补全原缺卷01–07、10–13、32–36；不含卷20–31逐日六十甲子排表）",
+      "caveat": "三十六卷卷目齐全（未缺整卷），但卷20至卷31（月表一至十二）在维基文库四库全书底本中仅录每月节气神煞总纲、缺原书逐日六十甲子大型排表，故标为 partial（卷目齐·缺排表），不作完整全本。",
+      "provenance_badge": {
+        "tierKey": "verified_partial_tables",
+        "shortBadge": "卷目齐·缺排表",
+        "excerptTag": "公版原文·卷目齐缺排表",
+        "detailLabel": "公版原文（卷目齐全·缺排表）",
+        "promptHeading": "【参考公版古籍原文（卷目齐全·附表已标缺，可追溯出处）】"
+      }
+    },
+    "body_text_immutability_proof": {
+      "chapter_count": 37,
+      "total_chars": 281635,
+      "chapters_sha256_before": "606cab38c8fb42202717e90b6e08db8fe1a05ce5f2d64f2e32398dfd30743ffb",
+      "chapters_sha256_after": "606cab38c8fb42202717e90b6e08db8fe1a05ce5f2d64f2e32398dfd30743ffb",
+      "byte_identical": true
+    }
+  },
+  "catalog_statistics_after_fix": {
+    "total_catalog_entries": 22,
+    "readable_books": 21,
+    "verified_complete_full_books": 14,
+    "partial_missing_tables_books": 1,
+    "partial_missing_volumes_books": 4,
+    "unverified_compiled_edition_books": 2,
+    "missing_full_books": 1,
+    "bookshelf_header_formula": "公版典籍 21 部（完整全本 14 · 部分/整理本 7 · 标缺 1）"
+  },
+  "downgrade_logic_audit": {
+    "priority_order": [
+      "1. completeness==='missing' || tier==='missing_public_domain_fulltext' -> missing（公版标缺）",
+      "2. tier==='public_domain_unverified_edition' -> unverified_edition（公版整理本·待校 / 公版汇辑整理本·版本待校）",
+      "3. (completeness==='partial' || tier==='public_domain_partial') && (partial_kind==='missing_tables' || missing_tables非空且missing_volumes为空) -> verified_partial_tables（卷目齐·缺排表 / 公版原文·卷目齐缺排表）",
+      "4. completeness==='partial' || tier==='public_domain_partial' -> verified_partial（部分卷目·已标缺 / 公版部分卷目原文·已标缺）",
+      "5. complete && verified_public_domain -> verified_complete（已核验全本 / 公版全本原文）"
+    ],
+    "synchronized_surfaces": [
+      "public/books/xiejibianfang.json & public/books/catalog.json",
+      "src/services/knowledgeIndex.ts (FullBookPartialKind, getFullBookProvenanceInfo, getFullBookPromptHeading, searchFullBooks)",
+      "src/screens/ClassicsLibraryScreen.tsx (书架统计、卡片徽章、阅读器出处栏「已标缺附表（卷目齐全、未补造）」、附加入提示词)",
+      "src/components/KnowledgeCitationSheet.tsx (出处弹窗标签、复制与附加入提示词)",
+      "src/screens/ReportChatScreen.tsx (本盘典籍卡片动态徽章)",
+      "src/services/promptBuilder.ts (单盘提示词、合参分体系块、一键摘要复制)",
+      "tests/baseline/v5_s6_b_report.json (同步完整/部分卷数统计与 xiejibianfang 审计项)"
+    ]
+  },
+  "baseline_174_diff_audit": {
+    "previous_s6_b1_sha256": "9bbd004ef674a1a00442d84c3833f70da5ec371e989a814cec6a4b1497f91aa2",
+    "new_s6_b1_xieji_sha256": "8b5b45c2aba983e14660bfe4f8a862e45c33df5f971ef7186b1a93db0d22764c",
+    "total_changed_scenarios": 3,
+    "changed_modules": [
+      "zeri-huangli"
+    ],
+    "changed_scenario_keys": [
+      "zeri-huangli::short",
+      "zeri-huangli::general",
+      "zeri-huangli::legacy_forced"
+    ],
+    "chart_hash_changed": 0,
+    "allow_gate_changed": 0,
+    "classic_ids_changed": 0,
+    "full_book_ids_changed": 0,
+    "project_rule_ids_changed": 0,
+    "mingyu_changed": 0,
+    "mingyu_frozen_records": [
+      {
+        "key": "mingyu::short",
+        "skillId": "mingyu",
+        "scenario": "short",
+        "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+        "systemPromptHash": "9fbc767202a31fed688f4d2707d2290fe1120e0b31359ed6fda61d1a43f1e674",
+        "standalonePromptHash": "5122e2fec6ce63d912a6368529f1b045188a459b7e6a07687749f13ee39e751e",
+        "standaloneLength": 3936,
+        "allowLifeDomains": true,
+        "allowFiveYearTrend": true,
+        "classicIds": [
+          "bazi-c-3",
+          "bazi-c-10",
+          "bazi-c-4",
+          "bazi-c-5"
+        ],
+        "fullBookIds": [
+          "ziweiquanshu",
+          "ditiansui",
+          "ditiansui",
+          "ziweiquanshu"
+        ],
+        "projectRuleIds": []
+      },
+      {
+        "key": "mingyu::general",
+        "skillId": "mingyu",
+        "scenario": "general",
+        "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+        "systemPromptHash": "3825721edfe1224522ba9d50e06c62e5fa08cdc8f5498b46f706a0345808522d",
+        "standalonePromptHash": "fae95b9c4322872ab973a62541ea39342801c76c77276ad9f1ccb02340bd0e63",
+        "standaloneLength": 4371,
+        "allowLifeDomains": true,
+        "allowFiveYearTrend": true,
+        "classicIds": [
+          "bazi-c-3",
+          "bazi-c-10",
+          "bazi-c-4",
+          "bazi-c-5"
+        ],
+        "fullBookIds": [
+          "ziweiquanshu",
+          "ditiansui",
+          "ditiansui",
+          "ziweiquanshu"
+        ],
+        "projectRuleIds": []
+      },
+      {
+        "key": "mingyu::legacy_forced",
+        "skillId": "mingyu",
+        "scenario": "legacy_forced",
+        "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+        "systemPromptHash": "d988e7f69cb2b2b5a71af50076a3fb190bbf5e5f069e03ab3518073f13dbaa90",
+        "standalonePromptHash": "b5c177ad5f56a6ba6c863f2509b6c4190357bc0ef7b5f16143da3068eb3f1162",
+        "standaloneLength": 4534,
+        "allowLifeDomains": true,
+        "allowFiveYearTrend": true,
+        "classicIds": [
+          "bazi-c-3",
+          "bazi-c-10",
+          "bazi-c-5",
+          "bazi-c-4"
+        ],
+        "fullBookIds": [
+          "ziweiquanshu",
+          "ditiansui",
+          "ziweiquanshu",
+          "ditiansui"
+        ],
+        "projectRuleIds": []
+      },
+      {
+        "key": "mingyu::empty_chart",
+        "skillId": "mingyu",
+        "scenario": "empty_chart",
+        "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "systemPromptHash": "d6f5a981ce836ef94b474e6adb0a0bc1dbb085cf176eeb5d36dc82c71f00b298",
+        "standalonePromptHash": "3fb3c2a9eed956edb9dfb43a2481ed6676550afd12a3e7e0346cda6493039950",
+        "standaloneLength": 825,
+        "allowLifeDomains": false,
+        "allowFiveYearTrend": false,
+        "classicIds": [],
+        "fullBookIds": [],
+        "projectRuleIds": []
+      }
+    ]
+  },
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS"
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 125,
+      "passed": 125,
+      "failed": 0
+    },
+    "regression_america_new_york": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "total": 125,
+      "passed": 125,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS"
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    "playwright_prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "paid_api_calls": 0
+  }
+}

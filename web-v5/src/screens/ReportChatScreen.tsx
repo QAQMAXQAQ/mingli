@@ -45,6 +45,7 @@ import {
 } from "../services/chartClassicLinker";
 import {
   extractChartTerms,
+  getFullBookProvenanceInfo,
   lookupCitation,
   searchDualCitations,
   type ClassicEntry,
@@ -476,7 +477,10 @@ export const ReportChatScreen: React.FC<Props> = ({
     if (crossCards && crossCards.length > 0) {
       Promise.all(
         crossCards.map((card) => {
-          const cardTerms = (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
+          const cardTerms =
+            Array.isArray(card.chart_terms) && card.chart_terms.length > 0
+              ? card.chart_terms
+              : (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
           return searchDualCitations(card.system_id, cardTerms, {
             strict: true,
             question: session.question,
@@ -581,7 +585,7 @@ export const ReportChatScreen: React.FC<Props> = ({
   const handleLookupCitationTag = async (kind: string, label: string) => {
     const seq = ++lookupSeqRef.current;
     const targetSessionId = session.id;
-    const res = await lookupCitation(label, session.skillId);
+    const res = await lookupCitation(label, session.skillId, session.contextJson);
     if (!mountedRef.current || lookupSeqRef.current !== seq || sessionIdRef.current !== targetSessionId) return;
     setCitationModal({
       title: `${kind} · ${label}`,
@@ -1227,7 +1231,10 @@ export const ReportChatScreen: React.FC<Props> = ({
                       type="button"
                       data-testid={`v5-s5-card-classics-${card.system_id}`}
                       onClick={() => {
-                        const cardTerms = (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
+                        const cardTerms =
+                          Array.isArray(card.chart_terms) && card.chart_terms.length > 0
+                            ? card.chart_terms
+                            : (card.summary_zh || "").match(/[\u4e00-\u9fff]{2,4}/g)?.slice(0, 8) || [];
                         void searchDualCitations(card.system_id, cardTerms, {
                           strict: true,
                           question: session.question,
@@ -1822,7 +1829,7 @@ export const ReportChatScreen: React.FC<Props> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-gold flex items-center gap-1.5 min-w-0">
                   <BookOpen className="w-4 h-4 shrink-0" />
-                  <span className="truncate">本盘实时匹配典籍（全本原文与原典精解）</span>
+                  <span className="truncate">本盘实时匹配典籍（已按完整度与原文/整理词条分层）</span>
                 </span>
                 <button
                   type="button"
@@ -1833,7 +1840,9 @@ export const ReportChatScreen: React.FC<Props> = ({
                 </button>
               </div>
 
-              {liveCitations.fullBookExcerpts.slice(0, 4).map((ex) => (
+              {liveCitations.fullBookExcerpts.slice(0, 4).map((ex) => {
+                const prov = getFullBookProvenanceInfo(ex);
+                return (
                 <button
                   key={ex.id}
                   type="button"
@@ -1844,27 +1853,53 @@ export const ReportChatScreen: React.FC<Props> = ({
                     <span className="font-semibold text-gold truncate">
                       《{ex.bookTitle}》· {ex.chapterTitle}
                     </span>
-                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-gold/15 text-gold text-[11px]">
-                      命中 #{ex.matchedTerm}
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] ${
+                        prov.tierKey === "verified_complete"
+                          ? "bg-gold/15 text-gold"
+                          : prov.tierKey === "unverified_edition"
+                          ? "bg-[#b85a3a]/15 text-[#b85a3a]"
+                          : "bg-[#c9921a]/15 text-[#c9921a]"
+                      }`}
+                    >
+                      {prov.shortBadge} · #{ex.matchedTerm}
                     </span>
                   </div>
+                  {ex.matchReason && (
+                    <div className="text-[11px] text-inkMuted truncate">匹配说明：{ex.matchReason}</div>
+                  )}
                   <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{ex.excerpt}」</p>
                 </button>
-              ))}
+                );
+              })}
 
-              {liveCitations.classics.slice(0, 4).map((cl) => (
-                <button
-                  key={cl.id}
-                  type="button"
-                  onClick={handleOpenChartKnowledge}
-                  className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
-                >
-                  <div className="text-xs font-semibold text-gold">
-                    《{cl.book}》· {cl.chapter}
-                  </div>
-                  <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">「{cl.original_text}」</p>
-                </button>
-              ))}
+              {liveCitations.classics.slice(0, 4).map((cl) => {
+                const isCompiled = cl.provenance_tier === "compiled_reference_digest";
+                return (
+                  <button
+                    key={cl.id}
+                    type="button"
+                    onClick={handleOpenChartKnowledge}
+                    className="w-full text-left rounded-xl bg-obsidian border border-line hover:border-gold/50 p-3 space-y-1.5 btn-press"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-gold truncate">
+                        {isCompiled ? `${cl.book} · ${cl.chapter}` : `《${cl.book}》· ${cl.chapter}`}
+                      </span>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                          isCompiled ? "bg-panelLight text-inkMuted" : "bg-gold/15 text-gold"
+                        }`}
+                      >
+                        {isCompiled ? "体系整理词条·非原文" : "原典精解"}
+                      </span>
+                    </div>
+                    <p className="text-sm text-ink/90 classic-prose line-clamp-3 leading-relaxed">
+                      {isCompiled ? cl.original_text : `「${cl.original_text}」`}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           ) : (
             <div className="rounded-2xl bg-panel border border-line p-4 space-y-2 text-sm text-inkMuted">

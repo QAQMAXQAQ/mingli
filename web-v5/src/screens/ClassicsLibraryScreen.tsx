@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bookmark,
   BookOpen,
@@ -7,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   List,
@@ -17,7 +19,13 @@ import {
   X,
 } from "lucide-react";
 import { ReaderToolsDrawer } from "../components/ReaderToolsDrawer";
-import { loadClassicsDb, type ClassicEntry } from "../services/knowledgeIndex";
+import {
+  getFullBookProvenanceInfo,
+  loadClassicsDb,
+  type ClassicEntry,
+  type FullBookPartialKind,
+  type FullBookProvenanceTier,
+} from "../services/knowledgeIndex";
 import {
   deleteReaderAnnotation,
   loadReaderAnnotations,
@@ -62,15 +70,31 @@ interface FullBookMeta {
   description: string;
   chapter_count: number;
   total_chars: number;
+  source?: string;
+  source_url?: string;
+  source_revid?: number | null;
+  edition?: string;
+  provenance_tier?: FullBookProvenanceTier;
+  completeness?: "complete" | "partial" | "missing";
+  partial_kind?: FullBookPartialKind;
+  expected_volumes?: string;
+  included_volumes?: string;
+  missing_volumes?: string[];
+  missing_tables?: string[];
+  license_note?: string;
+  verified_at?: string;
+  caveat?: string;
 }
 
 interface FullBookChapter {
   title: string;
   content: string;
+  source_url?: string;
+  source_page?: string;
+  revid?: number | null;
 }
 
 interface FullBookData extends FullBookMeta {
-  source?: string;
   chapters: FullBookChapter[];
 }
 
@@ -89,6 +113,7 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
   jinkoujue: { label: "金口诀", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
   fengshui: { label: "玄空风水", color: "text-[#2e7d47] border-[#2e7d47]/35 bg-[#2e7d47]/10" },
   heluo: { label: "河洛理数", color: "text-[#2665a8] border-[#2665a8]/35 bg-[#2665a8]/10" },
+  "huangji-jingshi": { label: "皇极经世", color: "text-[#7a3e9d] border-[#7a3e9d]/35 bg-[#7a3e9d]/10" },
   xiuyao: { label: "宿曜合婚", color: "text-[#c83e37] border-[#c83e37]/35 bg-[#c83e37]/10" },
   zeri: { label: "传统择日", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
   qizheng: { label: "七政四余", color: "text-[#c9921a] border-[#c9921a]/35 bg-[#c9921a]/10" },
@@ -106,7 +131,7 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
 
 const CATEGORY_ORDER = [
   "all", "bazi", "ziwei", "qimen", "liuyao", "meihua", "daliuren", "jinkoujue",
-  "xiaoliuren", "taiyi", "yijing", "heluo", "lingqijing", "fengshui", "xiuyao", "zeri",
+  "xiaoliuren", "taiyi", "yijing", "heluo", "huangji-jingshi", "lingqijing", "fengshui", "xiuyao", "zeri",
   "qizheng", "western", "vedic", "tarot", "lenormand", "runes", "geomancy",
   "numerology", "mayan", "humandesign", "kanxiang",
 ];
@@ -346,9 +371,83 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
 
   // 1. Full-Text Paginated Book Reader View (independent fixed overlay, instant cover)
   if (activeFullBook) {
+    if (activeFullBook.completeness === "missing" || activeFullBook.chapters.length === 0) {
+      return (
+        <div
+          key={`full-missing-${activeFullBook.id}`}
+          ref={fullReaderScrollRef}
+          className="fixed inset-0 z-30 overflow-y-auto overscroll-contain bg-obsidian text-ink safe-bottom pb-20"
+        >
+          <header className="sticky top-0 z-20 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
+            <div className="max-w-2xl mx-auto flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setActiveFullBook(null)}
+                aria-label="返回书架"
+                className="w-10 h-10 flex items-center justify-center rounded-xl bg-panel border border-line text-ink shrink-0 btn-press"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="font-cn-serif text-sm sm:text-base font-bold text-ink truncate tracking-wide">
+                  《{activeFullBook.title}》
+                </h1>
+                <p className="text-[11px] text-inkMuted truncate mt-0.5">
+                  {activeFullBook.author} · 公版全本标缺
+                </p>
+              </div>
+            </div>
+          </header>
+          <main className="max-w-2xl mx-auto px-3.5 sm:px-4 pt-6 space-y-4">
+            <div
+              data-testid="fullbook-missing-notice"
+              className="rounded-2xl bg-panel border border-gold/40 p-5 space-y-3 shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-gold">
+                <AlertTriangle className="w-5 h-5 shrink-0" />
+                <h2 className="font-cn-serif text-base font-bold">公版全本标缺说明（未占位凑齐）</h2>
+              </div>
+              <p className="text-xs text-ink leading-relaxed">{activeFullBook.description}</p>
+              {activeFullBook.edition && (
+                <div className="text-xs text-inkMuted">
+                  <strong className="text-ink">核查版本状态：</strong>
+                  {activeFullBook.edition}
+                </div>
+              )}
+              {activeFullBook.missing_volumes && activeFullBook.missing_volumes.length > 0 && (
+                <div className="text-xs text-inkMuted">
+                  <strong className="text-ink">标缺范围：</strong>
+                  {activeFullBook.missing_volumes.join("；")}
+                </div>
+              )}
+              {activeFullBook.caveat && (
+                <div className="rounded-xl bg-obsidian border border-line p-3 text-xs text-inkMuted leading-relaxed">
+                  {activeFullBook.caveat}
+                </div>
+              )}
+              {activeFullBook.verified_at && (
+                <div className="text-[11px] text-inkMuted">核验日期：{activeFullBook.verified_at}</div>
+              )}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveFullBook(null)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-gold text-btnInk text-xs font-semibold btn-press"
+                >
+                  返回古籍书架
+                </button>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
     const ch = activeFullBook.chapters[chapterIdx];
     const currentPageText = fullBookPages[pageIdx] || "";
     const totalPages = fullBookPages.length;
+    const activeSourceUrl = ch?.source_url || activeFullBook.source_url;
+    const activeRevid = ch?.revid ?? activeFullBook.source_revid;
 
     const goPage = (nextPage: number) => {
       setPageIdx(nextPage);
@@ -363,14 +462,16 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
     const isBookmarked = bookmarks.some((b) => b.id === bookmarkId);
     const bookAnnotations = annotations.filter((a) => a.bookId === activeFullBook.id);
 
+    const activeBookProv = getFullBookProvenanceInfo(activeFullBook);
+
     const handleAttachCurrentPage = () => {
       if (!onAttachToPrompt) return;
       onAttachToPrompt({
         id: `reader_${activeFullBook.id}_${chapterIdx}_${pageIdx}`,
         kind: "classic_quote",
-        label: `《${activeFullBook.title}》·${ch?.title || ""}`,
+        label: `[${activeBookProv.shortBadge}] 《${activeFullBook.title}》·${ch?.title || ""}`,
         detail: currentPageText.slice(0, 260).trim(),
-        source: `${activeFullBook.title}·${ch?.title || ""}（${activeFullBook.author}）`,
+        source: `${activeFullBook.title}·${ch?.title || ""}（${activeBookProv.excerptTag} / ${activeFullBook.edition || activeFullBook.author}）`,
       });
       setAttachedFlash(true);
       window.setTimeout(() => setAttachedFlash(false), 1800);
@@ -486,6 +587,62 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
               >
                 {returnLabel || "返回报告"}
               </button>
+            </div>
+          )}
+
+          {!immersive && (activeFullBook.edition || activeSourceUrl || (activeFullBook.missing_volumes && activeFullBook.missing_volumes.length > 0)) && (
+            <div
+              data-testid="fullbook-provenance-bar"
+              className="rounded-2xl bg-panel border border-line p-3 space-y-1.5 text-[11px]"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-semibold border ${
+                      activeBookProv.tierKey === "unverified_edition"
+                        ? "bg-[#b85a3a]/15 text-[#b85a3a] border-[#b85a3a]/40"
+                        : activeBookProv.tierKey === "verified_partial" || activeBookProv.tierKey === "verified_partial_tables"
+                        ? "bg-[#c9921a]/15 text-[#c9921a] border-[#c9921a]/40"
+                        : "bg-[#2e7d47]/15 text-[#2e7d47] border-[#2e7d47]/40"
+                    }`}
+                  >
+                    {activeBookProv.detailLabel}
+                  </span>
+                  {activeFullBook.edition && (
+                    <span className="text-ink font-medium truncate">{activeFullBook.edition}</span>
+                  )}
+                </div>
+                {activeSourceUrl && (
+                  <a
+                    href={activeSourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-gold hover:underline shrink-0"
+                  >
+                    <span>维基文库底本{activeRevid ? ` #${activeRevid}` : ""}</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+              {activeFullBook.included_volumes && (
+                <div className="text-inkMuted">
+                  已收录：{activeFullBook.included_volumes}
+                  {activeFullBook.verified_at ? ` · 核验于 ${activeFullBook.verified_at}` : ""}
+                </div>
+              )}
+              {activeFullBook.missing_volumes && activeFullBook.missing_volumes.length > 0 && (
+                <div className="text-[#b85a3a] leading-relaxed">
+                  已标缺卷目（未补造）：{activeFullBook.missing_volumes.join("；")}
+                </div>
+              )}
+              {activeFullBook.missing_tables && activeFullBook.missing_tables.length > 0 && (
+                <div className="text-[#c9921a] leading-relaxed">
+                  已标缺附表（卷目齐全、未补造）：{activeFullBook.missing_tables.join("；")}
+                </div>
+              )}
+              {activeFullBook.caveat && (
+                <div className="text-inkMuted leading-relaxed">版本说明：{activeFullBook.caveat}</div>
+              )}
             </div>
           )}
 
@@ -629,11 +786,22 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
         </header>
 
         <main className="max-w-2xl mx-auto px-3.5 sm:px-4 pt-4 space-y-4">
-          {selectedDigestBook.entries.map((entry, idx) => (
+          {selectedDigestBook.entries.map((entry, idx) => {
+            const isCompiled = entry.provenance_tier === "compiled_reference_digest";
+            return (
             <article key={entry.id} className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3.5 shadow-sm">
               <div className="flex items-start justify-between gap-2 border-b border-line/70 pb-2.5">
                 <div className="min-w-0">
-                  <span className="text-[11px] font-mono text-gold">第 {idx + 1} 篇</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-mono text-gold">第 {idx + 1} 篇</span>
+                    <span
+                      className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                        isCompiled ? "bg-panelLight text-ink" : "bg-gold/15 text-gold"
+                      }`}
+                    >
+                      {isCompiled ? "体系整理词条·非逐字古籍原文" : "古籍原典原文"}
+                    </span>
+                  </div>
                   <h2 className="font-cn-serif text-base font-bold text-ink mt-0.5 tracking-wide">
                     {entry.chapter}
                   </h2>
@@ -641,7 +809,12 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                 <button
                   type="button"
                   onClick={() =>
-                    copyText(`《${entry.book}·${entry.chapter}》\n【原文】${entry.original_text}\n【白话】${entry.explanation}`, entry.id)
+                    copyText(
+                      isCompiled
+                        ? `[体系整理词条（非原书逐字原文）：${entry.book}·${entry.chapter}]\n【要点】${entry.original_text}\n【释义】${entry.explanation}`
+                        : `《${entry.book}·${entry.chapter}》\n【原文】${entry.original_text}\n【白话】${entry.explanation}`,
+                      entry.id
+                    )
                   }
                   className="shrink-0 min-h-[34px] flex items-center gap-1 px-2.5 py-1 rounded-xl bg-obsidian border border-line text-xs text-inkMuted hover:text-gold btn-press"
                 >
@@ -649,23 +822,32 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                   {copiedId === entry.id ? "已复制" : "复制"}
                 </button>
               </div>
-              <div className="rounded-xl bg-obsidian/80 border-l-4 border-gold px-4 py-3.5">
-                <p className={`${textSizeClass} classic-prose text-ink`}>「{entry.original_text}」</p>
+              <div className={`rounded-xl bg-obsidian/80 border-l-4 px-4 py-3.5 ${isCompiled ? "border-line" : "border-gold"}`}>
+                <p className={`${textSizeClass} classic-prose text-ink`}>
+                  {isCompiled ? entry.original_text : `「${entry.original_text}」`}
+                </p>
               </div>
               {showExplanation && (
                 <div className="space-y-1.5">
-                  <div className="text-xs font-semibold text-gold">白话精解</div>
+                  <div className="text-xs font-semibold text-gold">{isCompiled ? "释义说明" : "白话精解"}</div>
                   <p className={`${expSizeClass} text-inkMuted`}>{entry.explanation}</p>
                 </div>
               )}
             </article>
-          ))}
+            );
+          })}
         </main>
       </div>
     );
   }
 
   const totalFullChars = fullCatalog.reduce((acc, b) => acc + b.total_chars, 0);
+  const readableFullCount = fullCatalog.filter((b) => b.completeness !== "missing" && b.chapter_count > 0).length;
+  const completeFullCount = fullCatalog.filter(
+    (b) => getFullBookProvenanceInfo(b).tierKey === "verified_complete" && b.chapter_count > 0
+  ).length;
+  const partialOrCompiledCount = Math.max(0, readableFullCount - completeFullCount);
+  const missingFullCount = fullCatalog.length - readableFullCount;
 
   // 3. Bookshelf View with Two Tabs (independent fixed overlay, instant full-screen cover)
   return (
@@ -690,7 +872,8 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                 <span className="truncate">古籍藏书阁</span>
               </h1>
               <p className="text-[11px] text-inkMuted truncate mt-0.5">
-                公版全本 {fullCatalog.length} 部（{(totalFullChars / 10000).toFixed(1)} 万字）· 精解 {allDigestBooks.length} 部
+                公版典籍 {readableFullCount} 部（完整全本 {completeFullCount} · 部分/整理本 {partialOrCompiledCount}
+                {missingFullCount > 0 ? ` · 标缺 ${missingFullCount}` : ""}）· {(totalFullChars / 10000).toFixed(1)} 万字
               </p>
             </div>
           </div>
@@ -707,7 +890,7 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
               libraryTab === "fulltext" ? "bg-gold text-btnInk border-gold shadow-sm" : "bg-panel text-inkMuted border-line"
             }`}
           >
-            公版古籍全本 ({fullCatalog.length}部)
+            公版古籍书库 ({readableFullCount}部{missingFullCount > 0 ? `/${missingFullCount}缺` : ""})
           </button>
           <button
             type="button"
@@ -782,22 +965,40 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
               {filteredFullBooks.map((book) => {
                 const catInfo = CATEGORY_META[book.category] || CATEGORY_META.all;
                 const isOpening = loadingBookId === book.id;
+                const prov = getFullBookProvenanceInfo(book);
+                const isMissing = prov.tierKey === "missing" || book.chapter_count === 0;
                 return (
                   <button
                     key={book.id}
                     type="button"
+                    data-testid={`fullbook-card-${book.id}`}
                     disabled={isOpening}
                     onClick={() => openFullBook(book)}
-                    className="group text-left rounded-2xl bg-panel border border-line hover:border-gold/60 p-4 shadow-sm flex flex-col justify-between gap-2.5 transition btn-press relative overflow-hidden"
+                    className={`group text-left rounded-2xl bg-panel border p-4 shadow-sm flex flex-col justify-between gap-2.5 transition btn-press relative overflow-hidden ${
+                      isMissing ? "border-line/80 opacity-85 hover:border-gold/40" : "border-line hover:border-gold/60"
+                    }`}
                   >
                     <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-gold via-gold/40 to-transparent" />
                     <div className="pl-1.5 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${catInfo.color}`}>
-                          {catInfo.label}
-                        </span>
-                        <span className="text-[11px] text-gold font-medium">
-                          {(book.total_chars / 10000).toFixed(1)} 万字
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${catInfo.color}`}>
+                            {catInfo.label}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${
+                              prov.tierKey === "missing" || prov.tierKey === "unverified_edition"
+                                ? "text-[#b85a3a] border-[#b85a3a]/40 bg-[#b85a3a]/10"
+                                : prov.tierKey === "verified_partial" || prov.tierKey === "verified_partial_tables"
+                                ? "text-[#c9921a] border-[#c9921a]/40 bg-[#c9921a]/10"
+                                : "text-[#2e7d47] border-[#2e7d47]/40 bg-[#2e7d47]/10"
+                            }`}
+                          >
+                            {prov.shortBadge}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-gold font-medium shrink-0">
+                          {isMissing ? "暂无正文" : `${(book.total_chars / 10000).toFixed(1)} 万字`}
                         </span>
                       </div>
                       <h2 className="text-base font-bold text-ink group-hover:text-gold transition">
@@ -807,9 +1008,13 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                       <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">{book.description}</p>
                     </div>
                     <div className="pl-1.5 flex items-center justify-between text-[11px] text-gold pt-1 border-t border-line/60">
-                      <span>共 {book.chapter_count} 卷/章 · 全文离线</span>
+                      <span>
+                        {isMissing
+                          ? "0 卷 · 已核实标缺"
+                          : `共 ${book.chapter_count} 卷/章 · ${prov.tierKey === "verified_complete" ? "全本离线" : prov.shortBadge}`}
+                      </span>
                       <span className="flex items-center gap-1 font-medium">
-                        {isOpening ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "开卷阅读"}
+                        {isOpening ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : isMissing ? "查看标缺说明" : "开卷阅读"}
                         {!isOpening && <ChevronRight className="w-3.5 h-3.5" />}
                       </span>
                     </div>
@@ -829,6 +1034,7 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
             {filteredDigestBooks.map((group) => {
               const catInfo = CATEGORY_META[group.category] || CATEGORY_META.all;
               const preview = group.entries[0]?.original_text || "";
+              const allCompiled = group.entries.every((e) => e.provenance_tier === "compiled_reference_digest");
               return (
                 <button
                   key={`${group.category}::${group.book}`}
@@ -838,16 +1044,29 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-gold/80 via-gold/40 to-transparent" />
                   <div className="pl-1.5 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${catInfo.color}`}>
-                        {catInfo.label}
-                      </span>
-                      <span className="text-[11px] text-inkMuted">共 {group.entries.length} 篇</span>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${catInfo.color}`}>
+                          {catInfo.label}
+                        </span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${
+                            allCompiled
+                              ? "text-inkMuted border-line bg-obsidian"
+                              : "text-gold border-gold/40 bg-gold/10"
+                          }`}
+                        >
+                          {allCompiled ? "整理词条" : "原典精解"}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-inkMuted shrink-0">共 {group.entries.length} 篇</span>
                     </div>
                     <h2 className="text-base font-bold text-ink group-hover:text-gold transition">
-                      《{group.book}》
+                      {allCompiled ? group.book : `《${group.book}》`}
                     </h2>
-                    <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">「{preview}」</p>
+                    <p className="text-xs text-inkMuted line-clamp-2 leading-relaxed">
+                      {allCompiled ? preview : `「${preview}」`}
+                    </p>
                   </div>
                   <div className="pl-1.5 flex items-center justify-between text-[11px] text-gold pt-1 border-t border-line/60">
                     <span className="truncate">含：{group.entries.slice(0, 2).map((e) => e.chapter).join(" / ")}</span>

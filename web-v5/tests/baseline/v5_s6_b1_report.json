@@ -1,0 +1,835 @@
+{
+  "stage": "V5-S6-B.1",
+  "title": "局部段落逐字核验检索、男女命与条件隔离、全链路动态版本标注及 mingyu 零漂移修订",
+  "generated_at": "2026-12-30",
+  "actual_head_commit": "4c995c4",
+  "s6_b_report_base_commit_fixed": {
+    "file": "web-v5/tests/baseline/v5_s6_b_report.json",
+    "before": "f39a0db",
+    "after": "4c995c4",
+    "verified_via": "git rev-parse --short HEAD"
+  },
+  "working_scope": "web-v5/ only (mobile, mobile-v2, mobile-v3, mobile-v4, mingyu source code, docs, workflows untouched; no git commit/push)",
+  "counterexample_repro_and_fix": {
+    "case": {
+      "gender": "male",
+      "solar_date": "1990-05-12",
+      "time_str": "12:30",
+      "timezone": "Asia/Shanghai",
+      "longitude": 120,
+      "use_true_solar_time": false,
+      "pillars": "庚午 辛巳 丁丑 丙午（元男 · 丁火日主 · 年正财 · 月偏财 · 时劫财）"
+    },
+    "before_s6_b_bugs": [
+      "婚姻 / 事业 / 财运三条提问的首条命中完全相同（均为《神峰通考·卷三》同一段「月支正财格…」）。",
+      "婚姻提问声称「盘面要素「正财」+ 所问主题「女命」双命中」，实际摘录不含「女命」，且男命误命中《神峰通考·卷六·女命总论与崖泉女命赋》。",
+      "事业提问声称「盘面要素「正财」+ 所问主题「七杀」双命中」，实际摘录不含「七杀」。",
+      "根因：旧版 searchFullBooks 按整章（2–5 万字）分别检测盘面词与问题词，未在局部摘录窗口内逐字后验核查；且未从 day.shi_shen_gan=元男 解析性别隔离女命章/小节/段落。"
+    ],
+    "after_s6_b1_verified": {
+      "marriage_top1": "《三命通会·卷05》正财 + 妻财 同段双命中（摘录逐字含「正財」「妻財」，0 女命）",
+      "career_top1": "《三命通会·卷05》丁火 + 功名 同段双命中（与婚姻/财运摘录完全不同，摘录逐字含「丁火」「功名」，0 虚标七杀）",
+      "wealth_top1": "《神峰通考·卷三》正财 + 财星 同段双命中（与婚姻/事业摘录完全不同，摘录逐字含「正财」「财星」）",
+      "in_excerpt_verbatim_rate": "15 / 15 (100%) chartTerm & claimed questionTerm verified inside normalizeForClassicMatch(excerpt)",
+      "gender_isolation_verified": "男命严格过滤 女命/坤造/崖泉女命/妇人/论女/克夫/夫星（章节题、章内小节标题、局部段落与 classics_db 四重隔离）；女命允许本性婚恋条目并隔离男命专条；另用第二套独立男命盘（1984-11-03 08:15）验证通用性，零硬编码。"
+    }
+  },
+  "dynamic_provenance_labeling_sync": {
+    "shared_helpers": [
+      "getFullBookProvenanceInfo (knowledgeIndex.ts): 动态输出 verified_complete(已核验全本/公版全本原文) | verified_partial(部分卷目·已标缺/公版部分卷目原文·已标缺) | unverified_edition(公版整理本·待校/公版汇辑整理本·版本待校) | missing(公版标缺/公版标缺·暂无正文)",
+      "getFullBookPromptHeading (knowledgeIndex.ts): 按实际命中摘录集合动态生成标题，严禁将部分卷目本（《紫微斗数全书》《梅花易数》《大六壬指南》《奇门遁甲统宗》）或待校整理本（《渊海子平》）冒充「公版全本原文」。"
+    ],
+    "synchronized_channels": [
+      "单盘提示词与一键核心摘要（promptBuilder.ts）",
+      "多盘合参分体系古籍块（promptBuilder.ts）",
+      "古籍藏书阁书架、完整度统计、阅读器出处栏与附加入提示词（ClassicsLibraryScreen.tsx）",
+      "盘面出处弹窗、复制与附加入提示词（KnowledgeCitationSheet.tsx）",
+      "报告本盘典籍分栏卡片（ReportChatScreen.tsx）",
+      "智能导游典籍直达说明（moduleRecommender.ts）"
+    ]
+  },
+  "mingyu_indirect_audit_and_b1_freeze": {
+    "mingyu_code_modified": false,
+    "s6_b_indirect_changes_explained": [
+      "mingyu::short & mingyu::general：S6-B 中 0 chartHash 变动、0 allowGate 变动；仅因共享古籍库升级（《紫微斗数全书》卷序修正、《滴天髓》补全 42 篇核心诗诀）导致 fullBookIds 与 classicIds 排序微调。",
+      "mingyu::legacy_forced：S6-B 中移除脱离盘面的泛问兜底，经典条目由 6 条收紧至真实盘面命中的 4 条。",
+      "mingyu::empty_chart：S6-B 中彻底移除空盘兜底，空盘由旧版 4 书 6 条清零为 0 书 0 条。"
+    ],
+    "s6_b1_freeze_status": {
+      "changed_scenarios_in_b1_vs_s6_b": 0,
+      "verified_records": [
+        {
+          "key": "mingyu::short",
+          "skillId": "mingyu",
+          "scenario": "short",
+          "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+          "systemPromptHash": "9fbc767202a31fed688f4d2707d2290fe1120e0b31359ed6fda61d1a43f1e674",
+          "standalonePromptHash": "5122e2fec6ce63d912a6368529f1b045188a459b7e6a07687749f13ee39e751e",
+          "standaloneLength": 3936,
+          "allowLifeDomains": true,
+          "allowFiveYearTrend": true,
+          "classicIds": [
+            "bazi-c-3",
+            "bazi-c-10",
+            "bazi-c-4",
+            "bazi-c-5"
+          ],
+          "fullBookIds": [
+            "ziweiquanshu",
+            "ditiansui",
+            "ditiansui",
+            "ziweiquanshu"
+          ],
+          "projectRuleIds": []
+        },
+        {
+          "key": "mingyu::general",
+          "skillId": "mingyu",
+          "scenario": "general",
+          "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+          "systemPromptHash": "3825721edfe1224522ba9d50e06c62e5fa08cdc8f5498b46f706a0345808522d",
+          "standalonePromptHash": "fae95b9c4322872ab973a62541ea39342801c76c77276ad9f1ccb02340bd0e63",
+          "standaloneLength": 4371,
+          "allowLifeDomains": true,
+          "allowFiveYearTrend": true,
+          "classicIds": [
+            "bazi-c-3",
+            "bazi-c-10",
+            "bazi-c-4",
+            "bazi-c-5"
+          ],
+          "fullBookIds": [
+            "ziweiquanshu",
+            "ditiansui",
+            "ditiansui",
+            "ziweiquanshu"
+          ],
+          "projectRuleIds": []
+        },
+        {
+          "key": "mingyu::legacy_forced",
+          "skillId": "mingyu",
+          "scenario": "legacy_forced",
+          "chartHash": "d4c17ffc5f652ff88c6a86405714d296853473aa1f3e4eb0083975a4d7dfeb96",
+          "systemPromptHash": "d988e7f69cb2b2b5a71af50076a3fb190bbf5e5f069e03ab3518073f13dbaa90",
+          "standalonePromptHash": "b5c177ad5f56a6ba6c863f2509b6c4190357bc0ef7b5f16143da3068eb3f1162",
+          "standaloneLength": 4534,
+          "allowLifeDomains": true,
+          "allowFiveYearTrend": true,
+          "classicIds": [
+            "bazi-c-3",
+            "bazi-c-10",
+            "bazi-c-5",
+            "bazi-c-4"
+          ],
+          "fullBookIds": [
+            "ziweiquanshu",
+            "ditiansui",
+            "ziweiquanshu",
+            "ditiansui"
+          ],
+          "projectRuleIds": []
+        },
+        {
+          "key": "mingyu::empty_chart",
+          "skillId": "mingyu",
+          "scenario": "empty_chart",
+          "chartHash": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "systemPromptHash": "d6f5a981ce836ef94b474e6adb0a0bc1dbb085cf176eeb5d36dc82c71f00b298",
+          "standalonePromptHash": "3fb3c2a9eed956edb9dfb43a2481ed6676550afd12a3e7e0346cda6493039950",
+          "standaloneLength": 825,
+          "allowLifeDomains": false,
+          "allowFiveYearTrend": false,
+          "classicIds": [],
+          "fullBookIds": [],
+          "projectRuleIds": []
+        }
+      ],
+      "mechanism": "在 knowledgeIndex.ts 与 promptBuilder.ts 中为暂缓模块 mingyu 保留 S6-B 冻结路径（未改动任何 mingyu 模块源码），经 174 矩阵回归与 V5-S6-B1-REG-04 逐哈希断言确认 4 条输出与 S6-B 100% 字节级一致。"
+    }
+  },
+  "baseline_174_diff_audit_b1_vs_s6_b": {
+    "previous_s6_b_sha256": "db67af1605d973f4e32f701ccdfe6a7d165a3e33f9d45ec24e7821c5fc7ed8ac",
+    "new_s6_b1_sha256": "9bbd004ef674a1a00442d84c3833f70da5ec371e989a814cec6a4b1497f91aa2",
+    "total_scenarios": 174,
+    "total_changed_scenarios": 65,
+    "chart_hash_changed": 0,
+    "allow_gate_changed": 0,
+    "project_rule_ids_changed": 0,
+    "classic_ids_changed": 1,
+    "full_book_ids_changed": 12,
+    "mingyu_changed": 0,
+    "changed_modules_count": 19,
+    "changed_modules": [
+      "bazi",
+      "ziwei",
+      "qizheng-siyu",
+      "liuyao-divination",
+      "dayan-yijing",
+      "lianshan-yi",
+      "meihua-yishu",
+      "xiaoliuren-divination",
+      "qimen-forecast",
+      "liuren-skill",
+      "taiyi-skill",
+      "jinkoujue",
+      "xuankong-feixing",
+      "lingqijing",
+      "heluo-lishu",
+      "xiuyao-hehun",
+      "zeri-huangli",
+      "huangji-jingshi",
+      "huangji-guice"
+    ],
+    "by_module_summary": {
+      "bazi": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced",
+          "luck_only_start_year",
+          "luck_null_start",
+          "luck_empty_string",
+          "luck_inverted_order",
+          "luck_abnormal_span_20y",
+          "luck_gap_2025",
+          "luck_partial_2022_2031",
+          "luck_valid_2016_2035"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 1,
+        "fullBookIdsChanged": 3,
+        "sysPromptChanged": 11,
+        "standalonePromptChanged": 11,
+        "sampleBeforeBooks": [
+          "yuanhaiziping",
+          "sanmingtonghui",
+          "sanmingtonghui",
+          "shenfengtongkao",
+          "shenfengtongkao"
+        ],
+        "sampleAfterBooks": [
+          "yuanhaiziping",
+          "shenfengtongkao",
+          "shenfengtongkao",
+          "qiongtongbaojian",
+          "sanmingtonghui"
+        ],
+        "sampleBeforeClassics": [
+          "bazi-c-3",
+          "bazi-c-10",
+          "bazi-c-4",
+          "bazi-c-5"
+        ],
+        "sampleAfterClassics": [
+          "bazi-c-3",
+          "bazi-c-10",
+          "bazi-c-4",
+          "bazi-c-5"
+        ]
+      },
+      "ziwei": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 3,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "ziweiquanshu",
+          "ziweiquanshu",
+          "ziweiquanshu"
+        ],
+        "sampleAfterBooks": [
+          "ziweiquanshu",
+          "ziweiquanshu"
+        ],
+        "sampleBeforeClassics": [
+          "ziwei-c-5",
+          "ziwei-c-8",
+          "ziwei-c-2",
+          "ziwei-c-1",
+          "ziwei-c-7",
+          "ziwei-c-10"
+        ],
+        "sampleAfterClassics": [
+          "ziwei-c-5",
+          "ziwei-c-8",
+          "ziwei-c-2",
+          "ziwei-c-1",
+          "ziwei-c-7",
+          "ziwei-c-10"
+        ]
+      },
+      "qizheng-siyu": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "guolaoxingzong",
+          "guolaoxingzong",
+          "xiuyaojing",
+          "xiuyaojing"
+        ],
+        "sampleAfterBooks": [
+          "guolaoxingzong",
+          "guolaoxingzong",
+          "xiuyaojing",
+          "xiuyaojing"
+        ],
+        "sampleBeforeClassics": [
+          "qizheng-c-3"
+        ],
+        "sampleAfterClassics": [
+          "qizheng-c-3"
+        ]
+      },
+      "liuyao-divination": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 1,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zhouyi",
+          "zengshanbuyi",
+          "zengshanbuyi"
+        ],
+        "sampleAfterBooks": [
+          "zhouyi",
+          "zengshanbuyi",
+          "zengshanbuyi"
+        ],
+        "sampleBeforeClassics": [],
+        "sampleAfterClassics": []
+      },
+      "dayan-yijing": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zhouyi"
+        ],
+        "sampleAfterBooks": [
+          "zhouyi"
+        ],
+        "sampleBeforeClassics": [],
+        "sampleAfterClassics": []
+      },
+      "lianshan-yi": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zhouyi"
+        ],
+        "sampleAfterBooks": [
+          "zhouyi"
+        ],
+        "sampleBeforeClassics": [],
+        "sampleAfterClassics": []
+      },
+      "meihua-yishu": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 2,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "meihuayishu",
+          "meihuayishu",
+          "zhouyi"
+        ],
+        "sampleAfterBooks": [
+          "meihuayishu",
+          "zhouyi",
+          "meihuayishu"
+        ],
+        "sampleBeforeClassics": [
+          "meihua-c-1",
+          "meihua-c-7",
+          "meihua-c-8",
+          "meihua-c-6",
+          "meihua-c-9",
+          "meihua-c-2"
+        ],
+        "sampleAfterClassics": [
+          "meihua-c-1",
+          "meihua-c-7",
+          "meihua-c-8",
+          "meihua-c-6",
+          "meihua-c-9",
+          "meihua-c-2"
+        ]
+      },
+      "xiaoliuren-divination": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "yuxiaji",
+          "yuxiaji"
+        ],
+        "sampleAfterBooks": [
+          "yuxiaji",
+          "yuxiaji"
+        ],
+        "sampleBeforeClassics": [
+          "xiaoliuren-c-1",
+          "xiaoliuren-c-4",
+          "xiaoliuren-c-7",
+          "xiaoliuren-c-8",
+          "xiaoliuren-c-6"
+        ],
+        "sampleAfterClassics": [
+          "xiaoliuren-c-1",
+          "xiaoliuren-c-4",
+          "xiaoliuren-c-7",
+          "xiaoliuren-c-8",
+          "xiaoliuren-c-6"
+        ]
+      },
+      "qimen-forecast": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 3,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "qimentongzong",
+          "qimentongzong",
+          "yanbodiaosou"
+        ],
+        "sampleAfterBooks": [
+          "yanbodiaosou",
+          "qimentongzong",
+          "qimentongzong"
+        ],
+        "sampleBeforeClassics": [
+          "qimen-c-8",
+          "qimen-c-5",
+          "qimen-c-6",
+          "qimen-c-10",
+          "qimen-c-1",
+          "qimen-c-9"
+        ],
+        "sampleAfterClassics": [
+          "qimen-c-8",
+          "qimen-c-5",
+          "qimen-c-6",
+          "qimen-c-10",
+          "qimen-c-1",
+          "qimen-c-9"
+        ]
+      },
+      "liuren-skill": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "daliurenzhinan",
+          "daliurenzhinan"
+        ],
+        "sampleAfterBooks": [
+          "daliurenzhinan",
+          "daliurenzhinan"
+        ],
+        "sampleBeforeClassics": [
+          "daliuren-c-1",
+          "daliuren-c-8",
+          "daliuren-c-2",
+          "daliuren-c-5",
+          "daliuren-c-7",
+          "daliuren-c-4"
+        ],
+        "sampleAfterClassics": [
+          "daliuren-c-1",
+          "daliuren-c-8",
+          "daliuren-c-2",
+          "daliuren-c-5",
+          "daliuren-c-7",
+          "daliuren-c-4"
+        ]
+      },
+      "taiyi-skill": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing"
+        ],
+        "sampleAfterBooks": [
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing",
+          "taiyijinjing"
+        ],
+        "sampleBeforeClassics": [
+          "taiyi-c-7",
+          "taiyi-c-1",
+          "taiyi-c-2",
+          "taiyi-c-8",
+          "taiyi-c-3",
+          "taiyi-c-4"
+        ],
+        "sampleAfterClassics": [
+          "taiyi-c-7",
+          "taiyi-c-1",
+          "taiyi-c-2",
+          "taiyi-c-8",
+          "taiyi-c-3",
+          "taiyi-c-4"
+        ]
+      },
+      "jinkoujue": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "daliurenzhinan",
+          "daliurenzhinan"
+        ],
+        "sampleAfterBooks": [
+          "daliurenzhinan",
+          "daliurenzhinan"
+        ],
+        "sampleBeforeClassics": [
+          "daliuren-c-4",
+          "daliuren-c-9",
+          "jk_gen_4",
+          "jk_gen_6",
+          "jk_gen_9"
+        ],
+        "sampleAfterClassics": [
+          "daliuren-c-4",
+          "daliuren-c-9",
+          "jk_gen_4",
+          "jk_gen_6",
+          "jk_gen_9"
+        ]
+      },
+      "xuankong-feixing": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zangshu",
+          "zangshu",
+          "zangshu",
+          "zangshu"
+        ],
+        "sampleAfterBooks": [
+          "zangshu",
+          "zangshu",
+          "zangshu",
+          "zangshu"
+        ],
+        "sampleBeforeClassics": [
+          "fengshui_01",
+          "fs_star_1",
+          "fs_star_2",
+          "fs_star_10",
+          "fs_star_3",
+          "fs_star_4"
+        ],
+        "sampleAfterClassics": [
+          "fengshui_01",
+          "fs_star_1",
+          "fs_star_2",
+          "fs_star_10",
+          "fs_star_3",
+          "fs_star_4"
+        ]
+      },
+      "lingqijing": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "lingqijing"
+        ],
+        "sampleAfterBooks": [
+          "lingqijing"
+        ],
+        "sampleBeforeClassics": [],
+        "sampleAfterClassics": []
+      },
+      "heluo-lishu": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zhouyi"
+        ],
+        "sampleAfterBooks": [
+          "zhouyi"
+        ],
+        "sampleBeforeClassics": [
+          "yijing-c-7"
+        ],
+        "sampleAfterClassics": [
+          "yijing-c-7"
+        ]
+      },
+      "xiuyao-hehun": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "xiuyaojing",
+          "xiuyaojing"
+        ],
+        "sampleAfterBooks": [
+          "xiuyaojing",
+          "xiuyaojing"
+        ],
+        "sampleBeforeClassics": [
+          "xiuyao_01",
+          "xy_rel_5"
+        ],
+        "sampleAfterClassics": [
+          "xiuyao_01",
+          "xy_rel_5"
+        ]
+      },
+      "zeri-huangli": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "xiejibianfang",
+          "xiejibianfang"
+        ],
+        "sampleAfterBooks": [
+          "xiejibianfang",
+          "xiejibianfang"
+        ],
+        "sampleBeforeClassics": [
+          "zeri_01",
+          "zr_rule_5",
+          "zr_rule_7",
+          "zr_rule_2",
+          "zr_rule_3",
+          "zr_rule_4"
+        ],
+        "sampleAfterClassics": [
+          "zeri_01",
+          "zr_rule_5",
+          "zr_rule_7",
+          "zr_rule_2",
+          "zr_rule_3",
+          "zr_rule_4"
+        ]
+      },
+      "huangji-jingshi": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi"
+        ],
+        "sampleAfterBooks": [
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi",
+          "huangjijingshi"
+        ],
+        "sampleBeforeClassics": [
+          "v4-hjjs-1"
+        ],
+        "sampleAfterClassics": [
+          "v4-hjjs-1"
+        ]
+      },
+      "huangji-guice": {
+        "scenarios": [
+          "short",
+          "general",
+          "legacy_forced"
+        ],
+        "chartHashChanged": 0,
+        "classicIdsChanged": 0,
+        "fullBookIdsChanged": 0,
+        "sysPromptChanged": 3,
+        "standalonePromptChanged": 3,
+        "sampleBeforeBooks": [
+          "zhouyi"
+        ],
+        "sampleAfterBooks": [
+          "zhouyi"
+        ],
+        "sampleBeforeClassics": [
+          "v4-hjgc-1"
+        ],
+        "sampleAfterClassics": [
+          "v4-hjgc-1"
+        ]
+      }
+    },
+    "conclusion": "0/174 chartHash 变化、0/174 能力门控变化、0/174 projectRuleIds 变化、0/4 mingyu 变化。65 项变动全部集中在有公版古籍命中的 19 个非 mingyu 模块：由局部段落逐字核验摘录（含同段双命中理由）、男女命隔离（仅 bazi::legacy_forced 出现 1 处 classicIds 排序微调）及动态版本分级标签（如 [公版部分卷目原文·已标缺]、[公版汇辑整理本·版本待校]）所致。"
+  },
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS"
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 124,
+      "passed": 124,
+      "failed": 0
+    },
+    "regression_america_new_york": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "total": 124,
+      "passed": 124,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS"
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    "playwright_prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "paid_api_calls": 0
+  },
+  "remaining_limitations": [
+    "局部段落检索采用规则化同段共现与 1-to-1 简繁/四库异体字归一（不含语义向量模型），遇到极冷僻同义古词时宁缺勿滥，不会强行拼凑无直接字面依据的摘录。",
+    "公版底本固有缺卷仍如实标缺：《河洛理数》无维基文库公版全文、《渊海子平》维基文库本标注 No source 非明清五卷原编、《紫微斗数全书》缺卷四、《梅花易数》缺卷四–五、《大六壬指南》缺卷三–四、《奇门遁甲统宗》缺卷四–九、《协纪辨方书》卷 20–31 缺每日附表。",
+    "命宇综合（mingyu）继续维持暂缓与 S6-B 冻结状态，未做子项开发。"
+  ]
+}

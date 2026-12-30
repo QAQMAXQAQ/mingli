@@ -823,7 +823,9 @@ export const CHART_LINK_RULE_REGISTRY: Record<string, FocusExtractor> = {
         95 - idx * 2,
         `来自本次多盘合参锁定证据卡「${c.system_name}」，点击将严格检索该子体系原典。`,
         `多盘合参须先分体系独立取象、各自溯源古籍，再做横向对照与分歧标注。`,
-        [String(c.system_name || "").split("（")[0]]
+        Array.isArray(c.chart_terms) && c.chart_terms.length > 0
+          ? c.chart_terms
+          : [String(c.system_name || "").split("（")[0]]
       )
     );
   },

@@ -4,7 +4,13 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BookMarked, BookOpen, Check, ChevronDown, ChevronUp, Copy, ExternalLink, Plus, ScrollText, X } from "lucide-react";
 import type { ClassicJumpTarget } from "../services/chartClassicLinker";
-import type { ClassicEntry, FullBookExcerpt, KnowledgeEntry, ProjectRuleNote } from "../services/knowledgeIndex";
+import {
+  getFullBookProvenanceInfo,
+  type ClassicEntry,
+  type FullBookExcerpt,
+  type KnowledgeEntry,
+  type ProjectRuleNote,
+} from "../services/knowledgeIndex";
 import type { PromptAttachedItem } from "../types";
 
 interface Props {
@@ -222,16 +228,45 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
             <div className="py-10 text-center text-xs text-inkMuted">当前词条在本地全本古籍库中暂无直接命中段落。</div>
           ) : (
             <div className="space-y-3">
-              {fullBookExcerpts.map((ex) => (
+              {fullBookExcerpts.map((ex) => {
+                const prov = getFullBookProvenanceInfo(ex);
+                return (
                 <div key={ex.id} className="rounded-xl bg-obsidian border border-line p-3.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                            prov.tierKey === "verified_complete"
+                              ? "bg-gold/15 text-gold"
+                              : prov.tierKey === "unverified_edition"
+                              ? "bg-[#b85a3a]/15 text-[#b85a3a]"
+                              : "bg-[#c9921a]/15 text-[#c9921a]"
+                          }`}
+                        >
+                          {prov.excerptTag}
+                        </span>
+                      </div>
                       <div className="text-xs font-bold text-gold truncate">
                         《{ex.bookTitle}》· {ex.chapterTitle}
                       </div>
-                      <div className="text-[10px] text-inkMuted mt-0.5">
-                        {ex.author} · 命中词：<span className="text-gold font-medium">#{ex.matchedTerm}</span>
+                      <div className="text-[10px] text-inkMuted">
+                        {ex.edition || ex.author} · 命中词：<span className="text-gold font-medium">#{ex.matchedTerm}</span>
                       </div>
+                      {ex.matchReason && (
+                        <div className="text-[10px] text-gold/90">匹配说明：{ex.matchReason}</div>
+                      )}
+                      {ex.sourceUrl && (
+                        <a
+                          href={ex.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-0.5 text-[10px] text-inkMuted hover:text-gold underline"
+                        >
+                          <span>底本出处{ex.sourceRevid ? ` (rev ${ex.sourceRevid})` : ""}</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {onJumpToReader && (
@@ -258,9 +293,9 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                             onAttachToPrompt({
                               id: `classic_full_${ex.id}`,
                               kind: "classic_quote",
-                              label: `《${ex.bookTitle}》·${ex.chapterTitle}`,
+                              label: `[${prov.shortBadge}] 《${ex.bookTitle}》·${ex.chapterTitle}`,
                               detail: ex.excerpt,
-                              source: `${ex.bookTitle}·${ex.chapterTitle}（${ex.author}）`,
+                              source: `${ex.bookTitle}·${ex.chapterTitle}（${prov.excerptTag} / ${ex.edition || ex.author}）`,
                             })
                           }
                           className="flex items-center gap-0.5 text-[11px] text-gold font-medium"
@@ -276,7 +311,10 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                       <button
                         type="button"
                         onClick={() =>
-                          copyRaw(`[古籍原文出处: 《${ex.bookTitle}》· ${ex.chapterTitle}]\n「${ex.excerpt}」`, ex.id)
+                          copyRaw(
+                            `[${prov.excerptTag}: 《${ex.bookTitle}》· ${ex.chapterTitle}${ex.edition ? `（${ex.edition}）` : ""}]\n「${ex.excerpt}」`,
+                            ex.id
+                          )
                         }
                         className="shrink-0 flex items-center gap-1 text-[11px] text-inkMuted hover:text-gold"
                       >
@@ -289,7 +327,8 @@ export const KnowledgeCitationSheet: React.FC<Props> = ({
                     「{ex.excerpt}」
                   </blockquote>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )
         ) : tab === "classics" ? (

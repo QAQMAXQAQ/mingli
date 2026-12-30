@@ -18,6 +18,7 @@ import { calculateHumanDesignOffline } from "../engines/world/humanDesignEngine"
 import { drawLenormandOffline } from "../engines/world/lenormandEngine";
 import { calculateMayanTzolkinOffline } from "../engines/world/mayanTzolkinEngine";
 import { calculateNumerologyOffline } from "../engines/world/numerologyEngine";
+import { extractChartTerms } from "./knowledgeIndex";
 import { formatChartDataChinese } from "./promptBuilder";
 import { resolvePromptCapabilities } from "./promptEnhancements";
 import {
@@ -143,10 +144,12 @@ export async function executeCrossSystemOffline(
     const slotMeta = slotBySkill.get(sid);
     const cap = resolvePromptCapabilities(sid, rawSubCtx, { anchorYear, question: q });
     const forbidNatal = slotMeta ? slotMeta.forbidNatalLifeDomains : !cap.allowLifeDomains;
+    const chartTerms = extractChartTerms(sid, rawSubCtx);
     evidenceCards.push({
       system_id: sid,
       system_name: systemName,
       summary_zh: summaryZh,
+      ...(chartTerms.length > 0 ? { chart_terms: chartTerms } : {}),
       ...(slotMeta
         ? {
             chapter_title: slotMeta.chapterTitle,

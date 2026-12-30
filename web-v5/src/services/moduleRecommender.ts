@@ -545,7 +545,7 @@ export function recommendModulesOffline(input: RecommendInput): RecommendationRe
         kind: "classics_library",
         label: "直接打开古籍藏书阁",
         reason:
-          "本地已收录 21 部公版古籍全本与原典精解，可直接按书名、篇目与关键词检索，不强迫填写生辰资料或起卦。",
+          "本地已收录 21 部公版古籍（含完整全本、部分卷目已标缺本与汇辑整理本，另 1 部已标缺）及原典精解，可直接按书名、篇目与关键词检索，不强迫填写生辰资料或起卦。",
         queryHint: clarified.confirmedQuestion,
       },
       missingMaterials: [],

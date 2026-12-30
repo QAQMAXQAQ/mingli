@@ -25,7 +25,12 @@ import {
   buildUnifiedPrompt,
   formatChartDataChinese,
 } from "../../src/services/promptBuilder.ts";
-import type { ClassicEntry, FullBookExcerpt } from "../../src/services/knowledgeIndex.ts";
+import {
+  getFullBookPromptHeading,
+  getFullBookProvenanceInfo,
+  type ClassicEntry,
+  type FullBookExcerpt,
+} from "../../src/services/knowledgeIndex.ts";
 
 const ROOT = process.cwd();
 
@@ -143,8 +148,16 @@ test("V5-P1.3-REG-01: Line-by-line provenance assertion across 15 dedicated samp
       verifyEveryFullBookExcerptVerbatim(built.fullBookExcerpts, qimenAllowedBooks, `${cfg.id}:prompt`);
       verifyEveryClassicEntryVerbatim(built.classics, rawDbById, "qimen", "compiled_reference_digest", `${cfg.id}:prompt`);
 
-      // Strict original vs compiled separation in prompt & one-click summary
-      assert.ok(built.fullStandalonePrompt.includes("【参考公版古籍全本原文（可追溯出处）】"));
+      // Strict original vs compiled separation & dynamic completeness/edition labeling in prompt & one-click summary
+      const expectedHeading = getFullBookPromptHeading(built.fullBookExcerpts.slice(0, 3));
+      assert.ok(built.fullStandalonePrompt.includes(expectedHeading));
+      for (const ex of built.fullBookExcerpts.slice(0, 3)) {
+        const tag = ex.provenanceTag || getFullBookProvenanceInfo(ex).excerptTag;
+        assert.ok(
+          built.fullStandalonePrompt.includes(`[${tag}] 《${ex.bookTitle}`),
+          `[${cfg.id}] Excerpt ${ex.bookId} must carry dynamic provenance tag [${tag}]`
+        );
+      }
       assert.ok(built.fullStandalonePrompt.includes("【参考体系整理词条与释义（非原书逐字原文，严禁当作古籍原典引文）】"));
       assert.ok(!built.fullStandalonePrompt.includes("【参考古籍原典精解】"), `[${cfg.id}] compiled Qimen digests must NOT be labeled 古籍原典精解`);
 
@@ -157,7 +170,7 @@ test("V5-P1.3-REG-01: Line-by-line provenance assertion across 15 dedicated samp
         history: [],
         transitDate: "2026-12-28",
       });
-      assert.ok(summaryCopy.includes("【参考公版古籍全本原文】"));
+      assert.ok(summaryCopy.includes(expectedHeading));
       assert.ok(summaryCopy.includes("【参考体系整理词条与释义（非原书逐字原文，不作古籍引文）】"));
       assert.ok(!summaryCopy.includes("【参考古籍原典】"));
     }
@@ -389,7 +402,12 @@ test("V5-P1.3-REG-02: 4-way provenance separation across verbatim originals, com
     });
     assert.ok(bzBuilt.fullBookExcerpts.length > 0);
     assert.ok(bzBuilt.classics.some((c) => c.provenance_tier === "verified_primary_original"));
-    assert.ok(bzBuilt.fullStandalonePrompt.includes("【参考公版古籍全本原文（可追溯出处）】"));
+    const bzHeading = getFullBookPromptHeading(bzBuilt.fullBookExcerpts.slice(0, 3));
+    assert.ok(bzBuilt.fullStandalonePrompt.includes(bzHeading));
+    for (const ex of bzBuilt.fullBookExcerpts.slice(0, 3)) {
+      const tag = ex.provenanceTag || getFullBookProvenanceInfo(ex).excerptTag;
+      assert.ok(bzBuilt.fullStandalonePrompt.includes(`[${tag}] 《${ex.bookTitle}`));
+    }
     assert.ok(bzBuilt.fullStandalonePrompt.includes("【参考古籍原典精解】"));
 
     for (const [sid, ctx] of [

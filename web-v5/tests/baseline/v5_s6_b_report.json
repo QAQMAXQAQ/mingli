@@ -1,0 +1,922 @@
+{
+  "stage": "V5-S6-B",
+  "title": "古籍知识库专项升级（21部公版古籍逐本核查重建、索引/阅读器/提示词/合参精准同步与174基线核对）",
+  "generated_at": "2026-12-30",
+  "base_commit": "4c995c4",
+  "working_scope": "web-v5/ only (mobile, mobile-v2, mobile-v3, mobile-v4, mingyu, docs, workflows untouched; no git commit/push)",
+  "summary": {
+    "original_books_audited": 21,
+    "rebuilt_catalog_entries": 22,
+    "readable_verified_full_books": 21,
+    "complete_full_books": 15,
+    "partial_full_books_with_explicit_gaps": 6,
+    "missing_full_books_honestly_marked": 1,
+    "total_readable_chars_before": 1370069,
+    "total_readable_chars_after": 2240360,
+    "empty_chapters_after": 0,
+    "wiki_markup_noise_after": 0,
+    "skchar_unique_codes_audited": 138,
+    "skchar_resolved_unicode": 124,
+    "skchar_rare_glyph_fallback_box": 14,
+    "classics_db_entries_total": 402,
+    "verified_complete_full_books": 14
+  },
+  "key_fixes": [
+    "《三命通会》：从缺卷乱序 9 卷（卷八/二/九/六/七/三/四/五/一，缺卷十–十二，206,388 字）升级为《三命通會 (四庫全書本)》提要 + 卷一至卷十二严格正序 13 章（478,092 字），逐章绑定维基文库 canonical URL 与 revid。",
+    "《渊海子平》：核实维基文库底本（rev=2593607，标注 No source 汇辑本）并拆分 8 大结构部类（60,962 字），不伪造明清五卷分界、不篡改原文，诚实标注 partial / public_domain_unverified_edition 及缺五卷原序与卷一图表纳音表。",
+    "《滴天髓》：修复旧抓取脚本误删 {{color|red|{{+|...}}}} 导致 42 篇核心诗诀正文全失的严重缺陷（14,374 -> 16,719 字），恢复全部 42 篇真实篇题，修正作者与版本为清·陈之遴《滴天髓辑要》原注本（非任铁樵阐微注本）。",
+    "《周易》：发现并补齐缺失的 3 卦（第二十七卦·頤、第四十九卦·革、第五十卦·鼎），由字母乱序重建为严格文王六十四卦 + 十翼 9 篇 = 73 章（45,057 字），清零 -{...}- 与 {{header2}} 残码。",
+    "《增删卜易》：序置首、补回缺失的《八卦章第一》与卷一全部 32 章真实篇名，补全主页面卷二至卷四（30,229 -> 133,563 字），严格剔除现代志愿者增订说明（錄入者言、原劍增訂說明）。",
+    "《皇极经世书》与《河洛理数》纠错分离：发现原 heluolishu.json 实为张冠李戴的《皇極經世書 (四庫全書本)》（且上/下/中乱序、卷十三重复、缺卷十四）；独立重建 huangjijingshi.json（提要 + 卷一上至卷十四严格正序 28 章，477,051 字，归属 huangji-jingshi），核实维基文库无《河洛理數》公版全文后将 heluolishu.json 诚实标缺（completeness=missing，0 章，不占位凑齐）。",
+    "分类与缺卷治理：《协纪辨方书》由 yijing 改归 zeri 并补回缺失 16 卷（37 章，281,635 字）；《葬书》由 qimen 改归 fengshui；《冰鉴》去重双份完全相同章节（8 章，3,543 字）；《紫微斗数全书》《梅花易数》《大六壬指南》修复乱序并诚实标缺（紫微缺卷四、梅花缺卷四–五、六壬指南缺卷三–四）；《奇门遁甲统宗》修正托名作者并标缺卷四–九。",
+    "索引、阅读器、提示词与合参精准同步：新增 1-to-1 简繁与四库异体字归一化（保索引等长、摘录 100% 原文切片）、解除八字 3 书截断（5 部八字全本均可检索）、新增按术数精准盘面词与所问主题加权排序、彻底移除空盘与无关兜底、补齐合参 evidence_cards.chart_terms、将西占/吠陀/现代整理白话条诚实归入 compiled_reference_digest 并与逐字古籍原典分层展示。"
+  ],
+  "reference_booklist_evaluation": {
+    "source_file": "e:/mingli/尘间自学指南书单链接.md",
+    "total_listed_books": 50,
+    "public_domain_direct_links_audited": [
+      {
+        "title": "三命通会（四库全书本）",
+        "status": "verified_and_upgraded_in_s6_b",
+        "url": "https://zh.wikisource.org/wiki/三命通會_(四庫全書本)",
+        "evidence": "13 chapters (提要 + 卷一..卷十二), 478,092 chars, complete & ordered."
+      },
+      {
+        "title": "渊海子平",
+        "status": "verified_and_structured_with_caveat",
+        "url": "https://zh.wikisource.org/wiki/淵海子平",
+        "evidence": "Single-page Wikisource edition (rev 2593607) marked No source; structured into 8 authentic parts (60,962 chars) with explicit non-5-juan & missing-charts disclosure."
+      },
+      {
+        "title": "星学大成（四库全书本）",
+        "status": "verified_public_domain_candidate_deferred_to_future_expansion",
+        "url": "https://zh.wikisource.org/wiki/星學大成_(四庫全書本)",
+        "evidence": "Verified on zh.wikisource.org: 0 subpages covering 30 volumes; kept out of S6-B scope to remain focused on the existing 21 classics and avoid unrequested catalog bloat."
+      },
+      {
+        "title": "星平会海",
+        "status": "not_on_zh_wikisource_unverified_third_party_link",
+        "booklist_link": "chenshupaipan.com (third-party paipan website)",
+        "evidence": "Not hosted on zh.wikisource.org; excluded until an authoritative public-domain edition (e.g. digitized Ming/Qing woodblock scan) is independently verified."
+      }
+    ],
+    "daliuren_booklist_assessment": {
+      "listed_count": 7,
+      "public_domain_available": 0,
+      "note": "All 7 Da Liuren titles in the reference booklist are modern copyrighted books, out-of-print prints, or internal lectures. Existing《大六壬指南》on Wikisource only has 序 + 卷一 + 卷二 (honestly marked partial with missing Vols 3-4). Future public-domain expansion candidate: SKQS《六壬大全》."
+    }
+  },
+  "books_audit": [
+    {
+      "id": "ditiansui",
+      "title": "滴天髓",
+      "category_before": "bazi",
+      "category_after": "bazi",
+      "author_after": "明·刘基（旧题）/ 清·陈之遴辑（原注本，非任铁樵阐微注本）",
+      "edition": "清·陈之遴《滴天髓辑要》四十二篇公版整理本（非清·任铁樵《滴天髓阐微》注本）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E6%BB%B4%E5%A4%A9%E9%AB%93",
+      "source_revid": 844410,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 42,
+        "total_chars": 14374,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 42,
+        "total_chars": 16719,
+        "expected_volumes": "42篇（通天论至贞元论）",
+        "included_volumes": "第01篇至第42篇（42篇全，含每篇核心原诀与原注）",
+        "missing_volumes": [],
+        "caveat": "本底本为《滴天髓辑要》原诀与旧注本；清·任铁樵《滴天髓阐微》长篇评注未混入，避免张冠李戴。",
+        "sample_titles": [
+          "01 · 通天論",
+          "02 · 天干論",
+          "03 · 地支論",
+          "04 · 形象論",
+          "05 · 方局論",
+          "06 · 格局論"
+        ],
+        "last_chapter_title": "42 · 貞元論"
+      }
+    },
+    {
+      "id": "yuanhaiziping",
+      "title": "渊海子平",
+      "category_before": "bazi",
+      "category_after": "bazi",
+      "author_after": "宋·徐升辑 / 明·杨淙增编",
+      "edition": "中文维基文库《渊海子平》公版整理本（原页标注 No source，按六大部类编排，非明清古刻五卷原制）",
+      "provenance_tier": "public_domain_unverified_edition",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E6%B7%B5%E6%B5%B7%E5%AD%90%E5%B9%B3",
+      "source_revid": 2593607,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 61047,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 8,
+        "total_chars": 60962,
+        "expected_volumes": "传统明清刻本多为五卷（卷一至卷五，含起例图谱、十神诸格、六亲女命与历代赋论）",
+        "included_volumes": "按维基文库公版原页真实结构切分为八部（基础、十神、神煞、六亲、女命及赋论上中下，共80余篇目）",
+        "missing_volumes": [
+          "明清古刻五卷本原始卷次划分（维基文库原页标注 No source 且以主题合编，未保留古刻五卷卷界）",
+          "卷一传统起例图谱与六十花甲子纳音起例（维基文库底本未收，待后续核对古刻善本补全）"
+        ],
+        "caveat": "严禁将整理合辑伪装为明刻五卷原制；原底本少数篇名缺左书名号（如「继善篇》」「金玉赋》」），已原样保留正文不篡改，仅在章节目录提供规范定位。",
+        "sample_titles": [
+          "部一 · 基础总论（五行十神、地支藏遁、日主月令与大运）",
+          "部二 · 十神分论（伤官、食神、财星、官杀、印绶与劫财）",
+          "部三 · 诸格神煞（阳刃、日刃、日贵、日德、魁罡与金神）",
+          "部四 · 六亲与小儿关煞（父母、兄弟、妻妾、子息与关煞）",
+          "部五 · 女命总诀与歌赋（妇人总诀、阴命赋与贵贱格）",
+          "部六 · 赋论上（举要歌、定真论、喜忌篇、继善篇与入式口诀）"
+        ],
+        "last_chapter_title": "部八 · 赋论下（造微、人鉴、爱憎、四言五言独步与消息赋）"
+      }
+    },
+    {
+      "id": "qiongtongbaojian",
+      "title": "穷通宝鉴",
+      "category_before": "bazi",
+      "category_after": "bazi",
+      "author_after": "明·张楠（原著《栏江网》）/ 清·余春台重编",
+      "edition": "清·余春台重编《穷通宝鉴》（《栏江网》）公版通行本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%A9%B7%E9%80%9A%E5%AE%9D%E9%89%B4",
+      "source_revid": 2294674,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 35612,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 11,
+        "total_chars": 33702,
+        "expected_volumes": "五行总论 + 十天干分论（甲至癸十二月调候）",
+        "included_volumes": "五行总论 + 卷一至卷十（甲乙丙丁戊己庚辛壬癸十干调候全）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "总论 · 五行总论与十干纲要",
+          "卷一 · 论木与甲木十二月调候",
+          "卷二 · 论乙木十二月调候",
+          "卷三 · 论火与丙火十二月调候",
+          "卷四 · 论丁火十二月调候",
+          "卷五 · 论土与戊土十二月调候"
+        ],
+        "last_chapter_title": "卷十 · 论癸水十二月调候"
+      }
+    },
+    {
+      "id": "ziweiquanshu",
+      "title": "紫微斗数全书",
+      "category_before": "ziwei",
+      "category_after": "ziwei",
+      "author_after": "宋·陈抟（旧题）/ 明·罗洪先辑",
+      "edition": "明·罗洪先辑《紫微斗数全书》通行本（中文维基文库收录前三卷）",
+      "provenance_tier": "public_domain_partial",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%B4%AB%E5%BE%AE%E6%96%97%E6%95%B8%E5%85%A8%E6%9B%B8",
+      "source_revid": 850736,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 3,
+        "total_chars": 82498,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 3,
+        "total_chars": 81807,
+        "expected_volumes": "通行四卷本（卷一至卷四）",
+        "included_volumes": "卷一、卷二、卷三（已修正原卷二→卷三→卷一乱序）",
+        "missing_volumes": [
+          "卷四（通行本附论与定局图谱，维基文库尚未收录）"
+        ],
+        "caveat": null,
+        "sample_titles": [
+          "卷一 · 序论、太微赋、形性赋、斗数准绳与诸星问答论",
+          "卷二 · 安身命例、起大限法与诸星入十二宫详断",
+          "卷三 · 谈星要论、骨髓赋、女命与诸格总断"
+        ],
+        "last_chapter_title": "卷三 · 谈星要论、骨髓赋、女命与诸格总断"
+      }
+    },
+    {
+      "id": "yanbodiaosou",
+      "title": "烟波钓叟歌",
+      "category_before": "qimen",
+      "category_after": "qimen",
+      "author_after": "宋·赵普（旧题托名）",
+      "edition": "通行公版歌赋全本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%85%99%E6%B3%A2%E9%87%A3%E5%8F%9F%E6%AD%8C",
+      "source_revid": 1336835,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 1879,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 1,
+        "total_chars": 2011,
+        "expected_volumes": "全一卷（单篇总诀歌赋）",
+        "included_volumes": "全篇完整",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "煙波釣叟歌（全篇）"
+        ],
+        "last_chapter_title": "煙波釣叟歌（全篇）"
+      }
+    },
+    {
+      "id": "meihuayishu",
+      "title": "梅花易数",
+      "category_before": "meihua",
+      "category_after": "meihua",
+      "author_after": "宋·邵雍（旧题托名）",
+      "edition": "通行公版《梅花易数》（中文维基文库收录序及卷一至卷三）",
+      "provenance_tier": "public_domain_partial",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E6%A2%85%E8%8A%B1%E6%98%93%E6%95%B8",
+      "source_revid": 2188971,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 3,
+        "total_chars": 39362,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 4,
+        "total_chars": 40010,
+        "expected_volumes": "通行五卷本（卷一至卷五）",
+        "included_volumes": "序 + 卷一、卷二、卷三（已修正原卷二→卷三→卷一乱序）",
+        "missing_volumes": [
+          "卷四（通行本拆字/相字等篇，维基文库未收录）",
+          "卷五（通行本附论等篇，维基文库未收录）"
+        ],
+        "caveat": null,
+        "sample_titles": [
+          "序 · 黄宗羲序",
+          "卷一 · 象数易理篇（周易卦数、年月日起卦与观梅占例）",
+          "卷二 · 体用生克篇（心易占卜玄机与分类占断）",
+          "卷三 · 断占总诀篇（万物类象、声音方位与字占拆字）"
+        ],
+        "last_chapter_title": "卷三 · 断占总诀篇（万物类象、声音方位与字占拆字）"
+      }
+    },
+    {
+      "id": "zhouyi",
+      "title": "周易（六十四卦全经）",
+      "category_before": "yijing",
+      "category_after": "yijing",
+      "author_after": "周文王 / 周公 / 孔子作传",
+      "edition": "通行十三经《周易》六十四卦经传合本（中文维基文库公版校本）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%91%A8%E6%98%93",
+      "source_revid": 7907208,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 70,
+        "total_chars": 49294,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 73,
+        "total_chars": 45057,
+        "expected_volumes": "六十四卦（上经三十卦、下经三十四卦）+ 十翼传文九篇（共73篇）",
+        "included_volumes": "第一卦乾至第六十四卦未济（补全原缺第二十七卦颐、第四十九卦革、第五十卦鼎）+ 十翼九篇，共73篇全",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "第一卦 · 乾",
+          "第二卦 · 坤",
+          "第三卦 · 屯",
+          "第四卦 · 蒙",
+          "第五卦 · 需",
+          "第六卦 · 訟"
+        ],
+        "last_chapter_title": "易傳·雜卦傳"
+      }
+    },
+    {
+      "id": "lingqijing",
+      "title": "灵棋经",
+      "category_before": "lingqijing",
+      "category_after": "lingqijing",
+      "author_after": "汉·东方朔（旧题）/ 晋·颜幼明、明·刘基注（通行简本一百二十五卦）",
+      "edition": "中文维基文库《灵棋经》一百二十五卦象辞诗诀通行本（四库全书颜/何/陈/刘全注本另见维基文库）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E9%9D%88%E6%A3%8B%E7%B6%93",
+      "source_revid": 2259789,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 15588,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 5,
+        "total_chars": 12859,
+        "expected_volumes": "一百二十五卦（含纯阴幔卦）",
+        "included_volumes": "全部一百二十五卦完整（按上棋数切分五卷）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "卷一 · 一上诸卦（大通至空亡诸象）",
+          "卷二 · 二上诸卦（上正至咸亨诸象）",
+          "卷三 · 三上诸卦（大有至盈满诸象）",
+          "卷四 · 四上诸卦（高危至极阳诸象）",
+          "卷五 · 无上纯中下及纯阴卦（一百二十五卦全）"
+        ],
+        "last_chapter_title": "卷五 · 无上纯中下及纯阴卦（一百二十五卦全）"
+      }
+    },
+    {
+      "id": "bingjian",
+      "title": "冰鉴",
+      "category_before": "kanxiang",
+      "category_after": "kanxiang",
+      "author_after": "清·曾国藩（旧题托名；维基文库抄本题罗祖真人）",
+      "edition": "民国简沙侣抄、简熙尧校本（中文维基文库《冰鑑》公版全文；已去除原书库简繁双份重复）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%86%B0%E9%91%91",
+      "source_revid": 2604930,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 2,
+        "total_chars": 6238,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 8,
+        "total_chars": 3543,
+        "expected_volumes": "七篇（神骨至气色）+ 抄校本序",
+        "included_volumes": "序 + 七篇全（共8章，已彻底去重）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "序 · 民国简沙侣抄校本序",
+          "神骨章第一",
+          "刚柔章第二",
+          "容貌章第三",
+          "情态章第四",
+          "须眉章第五"
+        ],
+        "last_chapter_title": "气色章第七"
+      }
+    },
+    {
+      "id": "guolaoxingzong",
+      "title": "果老星宗",
+      "category_before": "qizheng",
+      "category_after": "qizheng",
+      "author_after": "唐·张果（旧题）/ 明·陆位编",
+      "edition": "中文维基文库《张果星宗》六编十七卷公版通行本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%BC%B5%E6%9E%9C%E6%98%9F%E5%AE%97",
+      "source_revid": 1378614,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 196482,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 6,
+        "total_chars": 196448,
+        "expected_volumes": "六编十七卷（通行陆位编本）",
+        "included_volumes": "第一编至第六编（卷一至卷十七完整切分）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "第一编（卷一至卷四）· 入门起例、诸星起例、吉星捷法与先天心法",
+          "第二编（卷五至卷六）· 十一曜与十二宫定格、诸星互格与女命格",
+          "第三编（卷七至卷八）· 五星歌赋与观星要诀二十四秘法",
+          "第四编（卷九至卷十一）· 谈星奥论、宫度主论与太阴论",
+          "第五编（卷十二至卷十四）· 三辰通载、五星太阳算法与拦驾经",
+          "第六编（卷十五至卷十七）· 罗计算法、洞微百六限与统论限说"
+        ],
+        "last_chapter_title": "第六编（卷十五至卷十七）· 罗计算法、洞微百六限与统论限说"
+      }
+    },
+    {
+      "id": "sanmingtonghui",
+      "title": "三命通会",
+      "category_before": "bazi",
+      "category_after": "bazi",
+      "author_after": "明·万民英",
+      "edition": "清乾隆文渊阁《钦定四库全书》子部术数类《三命通会》十二卷全本（不含受版权保护的现代注评）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E4%B8%89%E5%91%BD%E9%80%9A%E6%9C%83_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)",
+      "source_revid": 657391,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 9,
+        "total_chars": 206388,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 13,
+        "total_chars": 478092,
+        "expected_volumes": "十二卷（卷一至卷十二，含四库全书提要）",
+        "included_volumes": "四库提要 + 卷01至卷12（全十二卷完整正序，已补全原缺卷10–卷12并修复乱序）",
+        "missing_volumes": [],
+        "caveat": "四库全书底本保留繁体无句读古籍原貌（检索层已内置简繁及四库异体字归一化匹配，不篡改原文一字）。",
+        "sample_titles": [
+          "卷首 · 四庫全書提要",
+          "卷01 · 原造化、五行生成、干支源流与六十甲子纳音",
+          "卷02 · 天干阴阳生死、地支藏遁、四时节气与寄生十二宫",
+          "卷03 · 十干禄马、天乙贵人、三奇、天月德与诸神煞",
+          "卷04 · 论十干坐支、十二月令得日干吉凶与大运太岁",
+          "卷05 · 印食官财名义、正官、偏官、正偏财与食伤印绶格"
+        ],
+        "last_chapter_title": "卷12 · 元理赋、珞琭子三命消息赋注与诸家赋论下"
+      }
+    },
+    {
+      "id": "shenfengtongkao",
+      "title": "神峰通考",
+      "category_before": "bazi",
+      "category_after": "bazi",
+      "author_after": "明·张楠",
+      "edition": "明·张楠《神峰通考》（《神峰辟谬命理正宗》）中文维基文库公版全文",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%A5%9E%E5%B3%B0%E9%80%9A%E8%80%83",
+      "source_revid": 1378606,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 156760,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 7,
+        "total_chars": 156748,
+        "expected_volumes": "明刊六卷本（病药说、正偏官财印食伤杂格、女命与古赋）",
+        "included_volumes": "按主题篇目完整切分为七章（15.6万字全本无删）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "卷一 · 叙、五星正谬、动静盖头与病药说总论",
+          "卷二 · 正官格与偏官七杀格（附命例）",
+          "卷三 · 正财格与偏财格（附弃从财格与命例）",
+          "卷四 · 伤官食神格与印绶格（附命例）",
+          "卷五 · 杂气财官印绶格与诸格杂论",
+          "卷六 · 女命总论与崖泉女命赋"
+        ],
+        "last_chapter_title": "卷七 · 历代名赋辑录（千里马、络绎、金玉、人鉴与消息赋）"
+      }
+    },
+    {
+      "id": "zengshanbuyi",
+      "title": "增删卜易",
+      "category_before": "liuyao",
+      "category_after": "liuyao",
+      "author_after": "清·野鹤老人著 / 李文辉增删",
+      "edition": "清·野鹤老人著、李文辉增删四卷通行本（中文维基文库公版文本；已剔除现代志愿者《录入者言》《原剑增订说明》）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%A2%9E%E5%88%AA%E5%8D%9C%E6%98%93",
+      "source_revid": 2572918,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 32,
+        "total_chars": 30229,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 36,
+        "total_chars": 133563,
+        "expected_volumes": "序 + 卷一（八卦章至归魂游魂章）+ 卷二至卷四分门占验",
+        "included_volumes": "原序 + 卷一32篇（补齐八卦章第一及真实章名）+ 卷二、卷三、卷四（共36章，约14万字）",
+        "missing_volumes": [],
+        "caveat": "维基文库主页面标注校对等级 Textquality 25%，个别卦例或存在传抄异字，已保留原貌供比对；已严格剔除现代录入者私加前言与公式。",
+        "sample_titles": [
+          "序 · 增删卜易原序",
+          "卷一 · 八卦章第一",
+          "卷一 · 卦象圖第二",
+          "卷一 · 八宮圖第三",
+          "卷一 · 八宮圖第三 · 八卦各宮全圖",
+          "卷一 · 渾天甲子章第四"
+        ],
+        "last_chapter_title": "卷四 · 分门占验详例（下：家宅、坟墓、出行、行人等）"
+      }
+    },
+    {
+      "id": "qimentongzong",
+      "title": "奇门遁甲统宗",
+      "category_before": "qimen",
+      "category_after": "qimen",
+      "author_after": "旧题汉·诸葛亮（托名），明清辑刊本",
+      "edition": "明清刊本《奇门遁甲统宗》（中文维基文库公版收录残缺十二卷本，原底本明确标明卷四至九略）",
+      "provenance_tier": "public_domain_partial",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%A5%87%E9%96%80%E9%81%81%E7%94%B2%E7%B5%B1%E5%AE%97",
+      "source_revid": 1378608,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 48904,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 7,
+        "total_chars": 48225,
+        "expected_volumes": "十二卷（卷之一至卷之十二）",
+        "included_volumes": "卷首序目 + 卷之一、卷之二、卷之三、卷之十、卷之十一、卷之十二",
+        "missing_volumes": [
+          "卷之四至卷之九（中文维基文库原底本标注「卷之四～九（略）」，多为十八局逐局排盘图谱）"
+        ],
+        "caveat": "已修正原署名「明·诸葛武侯」之朝代误植；本底本缺卷四至卷九，已明确标缺不凑数。",
+        "sample_titles": [
+          "卷首 · 序、源流与目录",
+          "卷之一 · 奇门秘诀总赋与奇门四十格",
+          "卷之二 · 奇门妙秘赋与九星八门克应",
+          "卷之三 · 分类占断与奇门演卦",
+          "卷之十 · 行军占验与克应秘诀（卷四至九原底本略缺）",
+          "卷之十一 · 诸事杂占秘诀"
+        ],
+        "last_chapter_title": "卷之十二 · 符咒择吉与附录"
+      }
+    },
+    {
+      "id": "taiyijinjing",
+      "title": "太乙金镜式经",
+      "category_before": "taiyi",
+      "category_after": "taiyi",
+      "author_after": "唐·王希明",
+      "edition": "清乾隆文渊阁《钦定四库全书》子部术数类十卷全本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%A4%AA%E4%B9%99%E9%87%91%E9%8F%A1%E5%BC%8F%E7%B6%93_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)",
+      "source_revid": 627043,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 10,
+        "total_chars": 32244,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 11,
+        "total_chars": 36103,
+        "expected_volumes": "十卷（含四库全书提要）",
+        "included_volumes": "四库提要 + 卷01至卷10（十卷全）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "卷首 · 四庫全書提要",
+          "卷01",
+          "卷02",
+          "卷03",
+          "卷04",
+          "卷05"
+        ],
+        "last_chapter_title": "卷10"
+      }
+    },
+    {
+      "id": "daliurenzhinan",
+      "title": "大六壬指南",
+      "category_before": "daliuren",
+      "category_after": "daliuren",
+      "author_after": "明·陈公献",
+      "edition": "清顺治程起鸾梓本（中文维基文库收录序及前二卷，缺卷三、卷四）",
+      "provenance_tier": "public_domain_partial",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E5%85%AD%E5%A3%AC%E6%8C%87%E5%8D%97",
+      "source_revid": 854501,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 3,
+        "total_chars": 25089,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 3,
+        "total_chars": 25038,
+        "expected_volumes": "四卷/五卷（卷一心印赋、卷二指掌赋、卷三六壬会纂占验指南、卷四大六壬神煞指南）",
+        "included_volumes": "序 + 卷一（注释心印赋）+ 卷二（注释指掌赋）（已修正原序倒置末章之误）",
+        "missing_volumes": [
+          "卷三 · 六壬会纂占验指南（维基文库目录列目但未建立正文页）",
+          "卷四 · 大六壬神煞指南（维基文库目录列目但未建立正文页）"
+        ],
+        "caveat": null,
+        "sample_titles": [
+          "序 · 周元曙序与程起鸾序",
+          "卷一 · 注释大六壬心印赋",
+          "卷二 · 注释大六壬九天玄女指掌赋"
+        ],
+        "last_chapter_title": "卷二 · 注释大六壬九天玄女指掌赋"
+      }
+    },
+    {
+      "id": "xiuyaojing",
+      "title": "宿曜经",
+      "category_before": "qizheng",
+      "category_after": "xiuyao",
+      "author_after": "唐·不空译 / 杨景风修注",
+      "edition": "大正藏卷二十一密教部（唐·不空译、杨景风修注二卷全本）",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E6%96%87%E6%AE%8A%E5%B8%AB%E5%88%A9%E8%8F%A9%E8%96%A9%E5%8F%8A%E8%AB%B8%E4%BB%99%E6%89%80%E8%AA%AA%E5%90%89%E5%87%B6%E6%99%82%E6%97%A5%E5%96%84%E6%83%A1%E5%AE%BF%E6%9B%9C%E7%B6%93",
+      "source_revid": 1516912,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 1,
+        "total_chars": 20288,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 2,
+        "total_chars": 20287,
+        "expected_volumes": "二卷（卷上、卷下）",
+        "included_volumes": "卷上、卷下（二卷全）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "卷上 · 序分定宿直品第一至日名善恶品第七",
+          "卷下 · 杂占与七曜直日历品第八"
+        ],
+        "last_chapter_title": "卷下 · 杂占与七曜直日历品第八"
+      }
+    },
+    {
+      "id": "zangshu",
+      "title": "葬书（风水母本）",
+      "category_before": "qimen",
+      "category_after": "fengshui",
+      "author_after": "晋·郭璞（旧题）",
+      "edition": "通行内外杂三篇本 + 清《钦定四库全书》一卷对照本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E8%91%AC%E6%9B%B8",
+      "source_revid": 626972,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 4,
+        "total_chars": 27439,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 4,
+        "total_chars": 30965,
+        "expected_volumes": "通行三篇（内篇、外篇、杂篇）+ 四库全书一卷本",
+        "included_volumes": "通行本三篇 + 四库全书本全文对照（已清理全部维基粗体标记并归位 fengshui 分类）",
+        "missing_volumes": [],
+        "caveat": null,
+        "sample_titles": [
+          "通行本 · 內篇（生气与风水总纲）",
+          "通行本 · 外篇（山势龙脉择特）",
+          "通行本 · 雜篇（形势方位杂论）",
+          "四庫全書本 · 提要与一卷全本对照"
+        ],
+        "last_chapter_title": "四庫全書本 · 提要与一卷全本对照"
+      }
+    },
+    {
+      "id": "xiejibianfang",
+      "title": "协纪辨方书（择日总汇）",
+      "category_before": "yijing",
+      "category_after": "zeri",
+      "author_after": "清·允禄等奉敕撰",
+      "edition": "清乾隆文渊阁《钦定四库全书》子部术数类三十六卷（卷目齐全，卷20–31缺逐日六十甲子排表）",
+      "provenance_tier": "public_domain_partial",
+      "completeness": "partial",
+      "source_url": "https://zh.wikisource.org/wiki/%E6%AC%BD%E5%AE%9A%E5%8D%94%E7%B4%80%E8%BE%A8%E6%96%B9%E6%9B%B8_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)",
+      "source_revid": 627189,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 20,
+        "total_chars": 37030,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 37,
+        "total_chars": 281635,
+        "expected_volumes": "三十六卷（含御制序与奏议）",
+        "included_volumes": "御制序奏议 + 卷01至卷36（三十六卷卷目齐全、未缺整卷，已补全原缺卷01–07、10–13、32–36；不含卷20–31逐日六十甲子排表）",
+        "missing_volumes": [],
+        "caveat": "三十六卷卷目齐全（未缺整卷），但卷20至卷31（月表一至十二）在维基文库四库全书底本中仅录每月节气神煞总纲、缺原书逐日六十甲子大型排表，故标为 partial（卷目齐·缺排表），不作完整全本。",
+        "sample_titles": [
+          "卷首 · 御制序与奏议",
+          "卷01 · 本原",
+          "卷02 · 本原",
+          "卷03 · 义例",
+          "卷04 · 义例",
+          "卷05 · 义例"
+        ],
+        "last_chapter_title": "卷36 · 附录",
+        "missing_tables": [
+          "卷20至卷31（月表一至十二）逐日六十甲子宜忌排表（36卷正文卷目齐全、未缺整卷，维基文库四库全书底本仅录每月总纲而略去逐日大型排表）"
+        ]
+      },
+      "partial_kind": "missing_tables"
+    },
+    {
+      "id": "yuxiaji",
+      "title": "玉匣记",
+      "category_before": "xiaoliuren",
+      "category_after": "xiaoliuren",
+      "author_after": "晋·许逊（旧题托名，明清民间通书增补合编）",
+      "edition": "通行民间《玉匣记通书》合编公版整理本（旧题晋·许逊，实系明清增补通书）",
+      "provenance_tier": "public_domain_unverified_edition",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%8E%89%E5%8C%A3%E8%A8%98",
+      "source_revid": 14252043,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 3,
+        "total_chars": 61641,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 2,
+        "total_chars": 59535,
+        "expected_volumes": "通书合编（序 + 目录 + 择吉及小六壬等杂占正文）",
+        "included_volumes": "许真君玉匣记序 + 篇目与正文全篇（已清理维基导语与 }} 残留）",
+        "missing_volumes": [],
+        "caveat": "《玉匣记》历代坊刻增补不一，属民间通书合编；兼用于小六壬与民间择日参考。",
+        "sample_titles": [
+          "卷首 · 许真君玉匣记序",
+          "正文 · 玉匣记通书全篇（择吉与小六壬诸家杂占）"
+        ],
+        "last_chapter_title": "正文 · 玉匣记通书全篇（择吉与小六壬诸家杂占）"
+      }
+    },
+    {
+      "id": "huangjijingshi",
+      "title": "皇极经世书",
+      "category_before": null,
+      "category_after": "huangji-jingshi",
+      "author_after": "宋·邵雍",
+      "edition": "清乾隆文渊阁《钦定四库全书》子部术数类十四卷全本",
+      "provenance_tier": "verified_public_domain",
+      "completeness": "complete",
+      "source_url": "https://zh.wikisource.org/wiki/%E7%9A%87%E6%A5%B5%E7%B6%93%E4%B8%96%E6%9B%B8_(%E5%9B%9B%E5%BA%AB%E5%85%A8%E6%9B%B8%E6%9C%AC)",
+      "source_revid": 624184,
+      "verified_at": "2026-12-29",
+      "before": null,
+      "after": {
+        "chapter_count": 28,
+        "total_chars": 477051,
+        "expected_volumes": "十四卷（分二十七册，含四库全书提要共二十八篇）",
+        "included_volumes": "四库提要 + 卷01上至卷14（全部28篇严格正序：上→中→下，去重卷13，补齐卷14）",
+        "missing_volumes": [],
+        "caveat": "原书库 heluolishu.json 曾将本书误标为《河洛理数》；现已彻底正名归位，正式对接「皇极经世」模块。",
+        "sample_titles": [
+          "卷首 · 四庫全書提要",
+          "卷一上 · 觀物篇一至三（以元經會）",
+          "卷一下 · 觀物篇四至六（以元經會）",
+          "卷二上 · 觀物篇七至八（以元經會）",
+          "卷二中 · 觀物篇九至十（以元經會）",
+          "卷二下 · 觀物篇十一至十二（以元經會）"
+        ],
+        "last_chapter_title": "卷十四 · 觀物外篇下"
+      }
+    },
+    {
+      "id": "heluolishu",
+      "title": "河洛理数",
+      "category_before": "yijing",
+      "category_after": "heluo",
+      "author_after": "宋·陈抟 / 邵雍（旧题托名）",
+      "edition": "公版全本待核验补录（《四库全书》未收，《续修四库全书》有《河洛真数》底本，暂未获取可自由离线分发的公版数字化全文）",
+      "provenance_tier": "missing_public_domain_fulltext",
+      "completeness": "missing",
+      "source_url": null,
+      "source_revid": null,
+      "verified_at": "2026-12-29",
+      "before": {
+        "chapter_count": 28,
+        "total_chars": 221683,
+        "sample_titles": []
+      },
+      "after": {
+        "chapter_count": 0,
+        "total_chars": 0,
+        "expected_volumes": "通行本八卷（河洛起例、元堂大运与六十四卦三百八十四爻命理断辞）",
+        "included_volumes": "0 卷（已清除原错植的《皇极经世书》正文，不以占位文本凑齐）",
+        "missing_volumes": [
+          "全书八卷（中文维基文库无收录；待取得无版权争议之公版校勘本后补入）"
+        ],
+        "caveat": "排盘仍可正常使用「河洛理数」算法与本体系整理词条，并可对照《周易》六十四卦公版原典核验卦爻辞。",
+        "sample_titles": [],
+        "last_chapter_title": null
+      }
+    }
+  ],
+  "baseline_174_diff_audit": {
+    "previous_s6_a2_sha256": "59fce856139d213c412489503b2f444df1204e602bdfd0de9ecf32a8d8001bc2",
+    "new_s6_b_sha256": "db67af1605d973f4e32f701ccdfe6a7d165a3e33f9d45ec24e7821c5fc7ed8ac",
+    "total_scenarios": 174,
+    "total_changed_scenarios": 117,
+    "chart_hash_changed": 0,
+    "allow_gate_changed": 0,
+    "project_rule_ids_changed": 0,
+    "classic_ids_changed": 51,
+    "full_book_ids_changed": 75,
+    "system_prompt_changed": 117,
+    "standalone_prompt_changed": 117,
+    "changed_modules": [
+      "bazi",
+      "ziwei",
+      "qizheng-siyu",
+      "western-astro",
+      "mingyu",
+      "liuyao-divination",
+      "dayan-yijing",
+      "lianshan-yi",
+      "meihua-yishu",
+      "xiaoliuren-divination",
+      "qimen-forecast",
+      "liuren-skill",
+      "taiyi-skill",
+      "vedic-calculator",
+      "vedic-core",
+      "vedic-career",
+      "vedic-love",
+      "vedic-prashna",
+      "vedic-rectifier",
+      "vedic-synastry",
+      "tenpai-kanxiang",
+      "jinkoujue",
+      "xuankong-feixing",
+      "lingqijing",
+      "heluo-lishu",
+      "xiuyao-hehun",
+      "zeri-huangli",
+      "lenormand",
+      "geomancy",
+      "mayan-tzolkin",
+      "xiaochengtu",
+      "huangji-jingshi",
+      "huangji-guice"
+    ],
+    "verification_conclusion": "0/174 chartHash changes (zero engine math drift), 0/174 capability-gate changes, 0/174 projectRuleIds changes. All 117 prompt/citation changes are audited improvements: (1) empty_chart scenarios now return 0 books & 0 classics instead of bogus fallbacks; (2) rebuilt & recategorized classics plus real chart-term extraction unlock accurate full-book citations across Bazi (5 books), Qizheng, Liuyao/Dayan/Lianshan/Meihua (exact Zhouyi hexagrams), Liuren, Taiyi, Lingqijing (exact 1-of-125 code), Xuankong (Zangshu), Zeri (Xiejibianfang), and Huangji Jingshi (Huangjijingshi); (3) Heluo Lishu no longer cites mislabeled Huangjijingshi; (4) Western/Vedic compiled Chinese summaries moved honestly from verified_primary_original to compiled_reference_digest."
+  },
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS"
+    },
+    "regression_default_tz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "total": 120,
+      "passed": 120,
+      "failed": 0
+    },
+    "regression_america_new_york": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "total": 120,
+      "passed": 120,
+      "failed": 0
+    },
+    "production_build": {
+      "command": "npm run build",
+      "status": "PASS"
+    },
+    "playwright_e2e": {
+      "command": "npm run test:e2e",
+      "status": "PASS",
+      "total": 40,
+      "passed": 40,
+      "failed": 0
+    },
+    "playwright_prod_offline_e2e": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "total": 3,
+      "passed": 3,
+      "failed": 0
+    },
+    "paid_api_calls": 0
+  },
+  "remaining_gaps_and_limitations": [
+    "《河洛理数》在中文维基文库暂无公版全文，已诚实标缺（completeness=missing，0 章），未占位凑齐；合参/单盘检索暂回退《周易》及体系整理词条。",
+    "《渊海子平》维基文库单页底本标注 No source（现代汇辑编次），缺少明清五卷原序与卷一图表/纳音表；已诚实标为 partial / public_domain_unverified_edition 并保留原文未篡改，待后续核实权威明清五卷公版校本替换。",
+    "《紫微斗数全书》缺卷四、《梅花易数》缺卷四–卷五、《大六壬指南》缺卷三（会纂占验指南）及卷四（神煞指南）、《奇门遁甲统宗》原底本缺卷之四至卷之九，均已在目录与阅读器元数据中明确标缺。",
+    "《协纪辨方书》四库本卷20–卷31 维基文库页面省略每日六十甲子宜忌附表，已在版本 caveat 字段如实标注。",
+    "四库全书生僻缺字模板 {{SKchar}} 共核查 138 枚，其中 124 枚成功还原为标准 Unicode 汉字，剩余 14 枚极生僻四库构件字按缺字占位符「□」保留，未主观臆造字形。",
+    "参考书单中的《星学大成（四库全书本）》已核实维基文库 30 卷公版可获取，《星平会海》未见于维基文库且原链接为第三方站点，大六壬 7 部推荐书均为现代版权/讲义；以上均列为后续扩展候选，不纳入本次 S6-B 范围。",
+    "命宇综合（mingyu）按既定策略维持暂缓状态，未进行子项开发。"
+  ]
+}

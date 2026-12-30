@@ -218,6 +218,8 @@ export interface CrossSystemEvidenceCard {
   system_id: string;
   system_name: string;
   summary_zh: string;
+  /** V5-S6-B: 真实排盘提取的本体系检索关键词与结构化摘要条件（避免合参仅凭泛文本误匹配古籍） */
+  chart_terms?: string[];
   /** V5-S5 可选结构化分章元信息（旧版合参记录缺失时无缝向后兼容） */
   chapter_title?: string;
   responsibility?: string;

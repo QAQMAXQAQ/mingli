@@ -1,6 +1,8 @@
 import { computeDailyTransitInfo, type TransitScope } from "../components/DailyTransitBar";
 import {
   extractChartTerms,
+  getFullBookPromptHeading,
+  getFullBookProvenanceInfo,
   searchDualCitations,
   type ClassicEntry,
   type FullBookExcerpt,
@@ -906,10 +908,19 @@ export function formatChartDataChinese(skillId: string, ctx: Record<string, unkn
     .slice(0, 4000);
 }
 
-function extractTermsFromSummaryText(summaryZh: string): string[] {
+function extractTermsFromSummaryText(summaryZh: string, skillId?: string): string[] {
   const matches = summaryZh.match(/[\u4e00-\u9fff]{2,4}/g) || [];
-  const stop = new Set(["基本信息", "钟表时间", "真太阳时", "地理经度", "偏移", "四柱八字", "紫微斗数", "六爻纳甲", "分钟"]);
-  return Array.from(new Set(matches.filter((w) => !stop.has(w)))).slice(0, 12);
+  const stop = new Set([
+    "基本信息", "钟表时间", "真太阳时", "地理经度", "偏移", "四柱八字", "紫微斗数", "六爻纳甲",
+    "分钟", "出生参数", "排盘基准", "时区", "纬度", "经度", "公历", "农历", "起课", "时间",
+    "问题", "所问", "事项", "甲方", "乙方", "性别", "城市", "坐标", "标准", "实测", "落成",
+    "年份", "对应", "罗盘", "度数", "固定", "盘面", "数据", "摘要",
+  ]);
+  const filtered = matches.filter((w) => !stop.has(w) && !/^(?:甲方|乙方|出生|公历|农历|时区)/.test(w));
+  if (skillId === "vedic-prashna" && /报数编号|KP/i.test(summaryZh)) {
+    return Array.from(new Set(["KP", "报数", "子主星", ...filtered])).slice(0, 12);
+  }
+  return Array.from(new Set(filtered)).slice(0, 12);
 }
 
 function buildPersonalizationLines(opts: {
@@ -1014,7 +1025,10 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     const seenQuoteIds = new Set<string>();
 
     for (const card of evidenceCards) {
-      const cardTerms = extractTermsFromSummaryText(card.summary_zh || "");
+      const cardTerms =
+        Array.isArray(card.chart_terms) && card.chart_terms.length > 0
+          ? card.chart_terms
+          : extractTermsFromSummaryText(card.summary_zh || "", card.system_id);
       const res = await searchDualCitations(card.system_id, cardTerms, {
         strict: true,
         question: opts.question,
@@ -1048,10 +1062,10 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         subParts.push(
           res.fullBookExcerpts
             .slice(0, 2)
-            .map(
-              (ex, i) =>
-                `${i + 1}. [公版全本原文] 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
-            )
+            .map((ex, i) => {
+              const provTag = ex.provenanceTag || getFullBookProvenanceInfo(ex).excerptTag;
+              return `${i + 1}. [${provTag}] 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · ${ex.matchReason || `命中「${ex.matchedTerm}」`}）：「${ex.excerpt}」`;
+            })
             .join("\n")
         );
       }
@@ -1130,16 +1144,23 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
     const verifiedOriginals = classics.filter((c) => c.provenance_tier !== "compiled_reference_digest");
     const compiledDigests = classics.filter((c) => c.provenance_tier === "compiled_reference_digest");
 
+    const isFrozenMingyu = opts.skillId === "mingyu";
+    const slicedFullExcerpts = fullBookExcerpts.slice(0, 3);
     const fullBookBlock =
-      includeClassics && fullBookExcerpts.length > 0
-        ? fullBookExcerpts
-            .slice(0, 3)
-            .map(
-              (ex, i) =>
-                `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · 命中「${ex.matchedTerm}」）：「${ex.excerpt}」`
-            )
+      includeClassics && slicedFullExcerpts.length > 0
+        ? slicedFullExcerpts
+            .map((ex, i) => {
+              if (isFrozenMingyu) {
+                return `${i + 1}. 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · ${ex.matchReason || `命中「${ex.matchedTerm}」`}）：「${ex.excerpt}」`;
+              }
+              const provTag = ex.provenanceTag || getFullBookProvenanceInfo(ex).excerptTag;
+              return `${i + 1}. [${provTag}] 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author} · ${ex.matchReason || `命中「${ex.matchedTerm}」`}）：「${ex.excerpt}」`;
+            })
             .join("\n")
         : "";
+    const fullBookHeading = isFrozenMingyu
+      ? "【参考公版古籍全本原文（可追溯出处）】"
+      : getFullBookPromptHeading(slicedFullExcerpts);
 
     const classicsBlock =
       includeClassics && verifiedOriginals.length > 0
@@ -1194,7 +1215,7 @@ export async function buildUnifiedPrompt(opts: BuildPromptOptions): Promise<Buil
         : "";
 
     refSections = [
-      fullBookBlock ? `【参考公版古籍全本原文（可追溯出处）】\n${fullBookBlock}` : "",
+      fullBookBlock ? `${fullBookHeading}\n${fullBookBlock}` : "",
       classicsBlock ? `【参考古籍原典精解】\n${classicsBlock}` : "",
       noClassicGapNote,
       compiledDigestsBlock
@@ -1463,8 +1484,11 @@ export async function buildOneClickSummaryCopy(params: {
     "",
     fullBookExcerpts.length > 0
       ? [
-          "【参考公版古籍全本原文】",
-          ...fullBookExcerpts.slice(0, 3).map((ex) => `- 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author}）：「${ex.excerpt}」`),
+          getFullBookPromptHeading(fullBookExcerpts.slice(0, 3)),
+          ...fullBookExcerpts.slice(0, 3).map((ex) => {
+            const provTag = ex.provenanceTag || getFullBookProvenanceInfo(ex).excerptTag;
+            return `- [${provTag}] 《${ex.bookTitle}·${ex.chapterTitle}》（${ex.author}）：「${ex.excerpt}」`;
+          }),
         ].join("\n")
       : "",
     verifiedOriginals.length > 0
