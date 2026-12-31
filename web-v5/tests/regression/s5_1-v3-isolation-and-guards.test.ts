@@ -14,10 +14,15 @@ import {
 
 const ROOT = process.cwd();
 
-test("V5-ISO-01: V5 is an independent pure-Web package (v5.0.0, no Android/Capacitor, isolated ports and shushu_v5_* storage)", async () => {
+test("V5-ISO-01: V5 is an independent pure-Web package (V5, no Android/Capacitor, isolated ports and shushu_v5_* storage)", async () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.equal(pkg.name, "shushu-pocket-web-v5");
-  assert.equal(pkg.version, "5.0.0");
+  assert.match(pkg.version, /^5\.0\.0(?:-rc\.[1-9]\d*)?$/);
+  const apk = JSON.parse(fs.readFileSync(path.join(ROOT, "apk/package.json"), "utf8"));
+  const apkLock = JSON.parse(fs.readFileSync(path.join(ROOT, "apk/package-lock.json"), "utf8"));
+  assert.equal(apk.version, pkg.version);
+  assert.equal(apkLock.version, pkg.version);
+  assert.equal(apkLock.packages?.[""]?.version, pkg.version);
   assert.equal(pkg.scripts?.dev, "vite --host 0.0.0.0 --port 5175");
   assert.equal(pkg.scripts?.preview, "vite preview --host 0.0.0.0 --port 4175");
   const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
@@ -27,8 +32,8 @@ test("V5-ISO-01: V5 is an independent pure-Web package (v5.0.0, no Android/Capac
 
   const lock = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
   assert.equal(lock.name, "shushu-pocket-web-v5");
-  assert.equal(lock.version, "5.0.0");
-  assert.equal(lock.packages?.[""]?.version, "5.0.0");
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages?.[""]?.version, pkg.version);
 
   assert.equal(fs.existsSync(path.join(ROOT, "android")), false, "web-v5 must not include android/");
   assert.equal(
