@@ -1,3 +1,4 @@
+import { useDesktopWeb } from "../utils/desktopWeb";
 import { SheetGrip } from "../components/SheetGrip";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -104,6 +105,7 @@ interface Props {
   appMode?: AppMode;
   onSwitchAppMode?: (nextMode: AppMode) => void;
   onUpdateSession: (next: ReportSession) => void;
+  desktopLinks?: React.ReactNode;
   onBack: () => void;
   onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void, jumpTarget?: ClassicJumpTarget) => void;
   onOpenAiSettings?: () => void;
@@ -176,6 +178,7 @@ export const ReportChatScreen: React.FC<Props> = ({
   appMode = "pro",
   onSwitchAppMode,
   onUpdateSession,
+  desktopLinks,
   onBack,
   onOpenClassicsReader,
   onOpenAiSettings,
@@ -499,8 +502,18 @@ export const ReportChatScreen: React.FC<Props> = ({
     });
   }, []);
 
+  const wideReport = useDesktopWeb() && session.skillId !== "mingyu";
+  const desktop = wideReport && !full;
+  const centerPage = desktop && page === 1 ? 0 : page;
+  const [showGuide, setShowGuide] = useState(false);
+  const [editRequest, setEditRequest] = useState(0);
   const switchPage = (nextPage: number) => {
     const clamped = Math.max(0, Math.min(3, nextPage));
+    if (wideReport && clamped === 1) {
+      setFull(false);
+      setEditRequest(n => n + 1);
+      return;
+    }
     if (clamped === page) return;
     setTabDir(clamped > page ? "next" : "prev");
     setPage(clamped);
@@ -510,7 +523,7 @@ export const ReportChatScreen: React.FC<Props> = ({
 
   const startSwipe = (e: React.TouchEvent) => {
     swipe.current = null;
-    if (full || e.touches.length !== 1 || pinchingRef.current) return;
+    if (desktop || full || e.touches.length !== 1 || pinchingRef.current) return;
     if (page === 0 && scale > 1.01) return;
     const { clientX: x, clientY: y } = e.touches[0];
     let el = e.target as HTMLElement | null;
@@ -1232,7 +1245,7 @@ export const ReportChatScreen: React.FC<Props> = ({
 
   return (
 
-    <div className={"report-shell"+(full?" immersive":"")}>
+    <div data-desktop-report={desktop ? "" : undefined} className={"report-shell"+(full?" immersive":"")}>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -1312,7 +1325,18 @@ export const ReportChatScreen: React.FC<Props> = ({
           </div>
 
       </header>
-      <nav className="report-tabs" role="tablist" aria-label="报告分栏">
+      {desktop && <aside className="desk-rail">
+        <div className="desk-title"><Compass size={21} />术数口袋</div>
+        {desktopLinks}
+        <div className="desk-label">当前报告</div>
+        <nav className="desk-links" aria-label="报告导航">
+          {([ [0, Compass, "命盘"], [3, BookOpen, "古籍"], [2, Sparkles, "AI 解读"] ] as const).map(([id, Icon, label]) => (
+            <button type="button" key={id} aria-current={centerPage === id ? "page" : undefined}
+              onClick={() => switchPage(id)}><Icon size={17} />{label}</button>
+          ))}
+        </nav>
+      </aside>}
+      <nav hidden={desktop} className="report-tabs" role="tablist" aria-label="报告分栏">
         {(
           [
             { name: "命盘", badge: 0 },
@@ -1341,8 +1365,16 @@ export const ReportChatScreen: React.FC<Props> = ({
           swipe.current = null;
         }}
       >
-      <section role="tabpanel" hidden={page !== 0}>
+      <section role="tabpanel" hidden={centerPage !== 0}>
         <div className="chart-tools">
+          {desktop && isPilotGuidedView && (
+            <button type="button" aria-pressed={showGuide} onClick={() => {
+              setShowGuide(value => !value);
+              viewport.current?.scrollTo(0, 0);
+            }}>
+              {showGuide ? "返回盘面" : "智能讲解"}
+            </button>
+          )}
           <button type="button" onClick={() => setFull(!full)}>
             {full ? "退出全屏" : "全屏"}
           </button>
@@ -1382,7 +1414,7 @@ export const ReportChatScreen: React.FC<Props> = ({
             persistSnapshot();
           }}
         >
-        <div className="space-y-4" style={{ zoom: scale }}>
+        <div className="space-y-4" data-chart-first={wideReport && !showGuide ? "" : undefined} style={{ zoom: scale }}>
             {session.guideContext && (
               <section
                 data-testid="v5-s4-guide-context-card"
@@ -1443,6 +1475,7 @@ export const ReportChatScreen: React.FC<Props> = ({
             )}
             {appMode === "guide" && crossSystemOverview && (
               <GuidedCrossSystemPanel
+                desktop={wideReport}
                 overview={crossSystemOverview}
                 question={liveQuestion}
                 aiInterpreted={Boolean(session.aiInterpreted)}
@@ -1460,6 +1493,7 @@ export const ReportChatScreen: React.FC<Props> = ({
             )}
             {appMode === "guide" && pilotOverview && (
               <GuidedPilotPanel
+                desktop={wideReport}
                 overview={pilotOverview}
                 question={liveQuestion}
                 aiInterpreted={Boolean(session.aiInterpreted)}
@@ -1974,7 +2008,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           )}
           </div>
         </div>
-        {!full && (
+        {!full && !desktop && (
           <div className="report-dock">
             {appMode === "guide" && hasGuidedOverview ? (
               <>
@@ -2004,8 +2038,10 @@ export const ReportChatScreen: React.FC<Props> = ({
         )}
       </section>
       <section
-        role="tabpanel"
-        hidden={page !== 1}
+        role={desktop ? "region" : "tabpanel"}
+        aria-label={desktop ? "提示词工作区" : undefined}
+        hidden={!desktop && page !== 1}
+        className="prompt-pane"
         ref={pane1WrapRef}
         onScrollCapture={(e) => {
           const target = e.target as HTMLElement | null;
@@ -2016,6 +2052,8 @@ export const ReportChatScreen: React.FC<Props> = ({
         }}
       >
         <PromptExportSheet
+          desktop={desktop}
+          editRequest={editRequest}
           key={session.id}
           reportId={session.id}
           skillId={session.skillId}

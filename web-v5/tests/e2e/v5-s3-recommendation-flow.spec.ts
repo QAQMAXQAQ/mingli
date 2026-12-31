@@ -156,8 +156,10 @@ test.describe("V5 S3 Offline Smart Recommendation & P1 Quality E2E", () => {
     // 5. P1-3 UI check: Tarot report shows compiled digest boundary (NEVER 古籍原典精解!)
     await page.getByTestId("v5-s3-use-primary").click();
     await page.getByRole("button", { name: "离线抽牌出图" }).click();
-    await page.getByRole("tab", { name: "提示词" }).click();
-    const tarotPrompt = page.getByLabel("提示词预览与编辑");
+    const workspace = page.getByRole("region", { name: "提示词工作区" });
+    await expect(workspace).toBeVisible();
+    const tarotPrompt = workspace.getByLabel("提示词预览与编辑");
+    await expect(tarotPrompt).toBeInViewport();
     await expect(tarotPrompt).toHaveValue(/【古籍原文边界说明】/);
     await expect(tarotPrompt).toHaveValue(/【参考体系整理词条与释义（非原书逐字原文，严禁当作古籍原典引文）】/);
     await expect(tarotPrompt).not.toHaveValue(/【参考古籍原典精解】/);

@@ -86,6 +86,8 @@ const CROSS_MODES: ReadonlyArray<{ id: CrossSystemMode; label: string }> = [
 ];
 
 interface Props {
+  desktop?: boolean;
+  editRequest?: number;
   reportId?: string;
   skillId: string;
   skillName: string;
@@ -107,6 +109,8 @@ interface Props {
 const EMPTY_ATTACHED_ITEMS: PromptAttachedItem[] = [];
 
 export const PromptExportSheet: React.FC<Props> = ({
+  desktop = false,
+  editRequest = 0,
   reportId,
   skillId,
   skillName,
@@ -124,6 +128,14 @@ export const PromptExportSheet: React.FC<Props> = ({
   attachedItems = EMPTY_ATTACHED_ITEMS,
   onRemoveAttachedItem,
 }) => {
+  const [customize, setCustomize] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!editRequest) return;
+    setCustomize(false);
+    const frame = requestAnimationFrame(() => editor.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [editRequest]);
   const savedPrefs = loadSettings();
   const defaultMapped = mapToneToDefaults(initialState?.tone ?? defaultTone);
   const availableDirections = useMemo(() => {
@@ -435,7 +447,14 @@ export const PromptExportSheet: React.FC<Props> = ({
   };
 
   return (
-    <div className="prompt-layout">
+    <div className="prompt-layout" data-editor={desktop && !customize ? "" : undefined}>
+      {desktop && <div className="desk-toolbar">
+        <strong>提示词</strong>
+        <div>
+          <button type="button" aria-pressed={!customize} onClick={() => setCustomize(false)}>编辑</button>
+          <button type="button" aria-pressed={customize} onClick={() => setCustomize(true)}>定制选项</button>
+        </div>
+      </div>}
       <div className="report-scroll space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-cn-serif font-bold text-lg text-ink">定制提示词</h2>
@@ -761,7 +780,7 @@ export const PromptExportSheet: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-2 desk-preview">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-inkMuted">
             <span className="font-medium text-ink">
               提示词预览{editedPrompt !== null ? "（已手动编辑）" : ""}
@@ -848,6 +867,7 @@ export const PromptExportSheet: React.FC<Props> = ({
           </div>
 
           <textarea
+            ref={editor}
             rows={10}
             placeholder="正在生成提示词…"
             aria-label="提示词预览与编辑"

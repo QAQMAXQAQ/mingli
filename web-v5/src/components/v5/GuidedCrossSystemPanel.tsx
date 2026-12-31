@@ -21,6 +21,7 @@ import type {
 import type { PromptAttachedItem } from "../../types";
 
 interface Props {
+  desktop?: boolean;
   overview: CrossSystemGuidedOverview;
   question: string;
   aiInterpreted: boolean;
@@ -46,6 +47,7 @@ export const GuidedCrossSystemPanel: React.FC<Props> = ({
   onRemoveAttachedItem,
   onInspectFocus,
   onInspectSubChartClassics,
+  desktop,
   onSwitchToPro,
   onGoPromptTab,
   onGoAiTab,
@@ -65,6 +67,7 @@ export const GuidedCrossSystemPanel: React.FC<Props> = ({
 
   return (
     <section
+      data-guide-overview=""
       data-testid="v5-s6c3-cross-guided-panel"
       aria-label="多术数合参分体系智能讲解"
       className="space-y-3"
@@ -100,7 +103,7 @@ export const GuidedCrossSystemPanel: React.FC<Props> = ({
             className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-obsidian border border-line hover:border-gold text-[11px] text-gold font-medium btn-press shrink-0"
           >
             <Layers className="w-3 h-3 shrink-0" />
-            切至专业四栏
+            切至专业{desktop ? "模式" : "四栏"}
           </button>
         </div>
 
@@ -431,7 +434,7 @@ export const GuidedCrossSystemPanel: React.FC<Props> = ({
 
       {/* 底部快捷引导 */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-panel border border-line px-3.5 py-2.5 text-xs">
-        <span className="text-inkMuted">下方保留各分章原始盘面证据卡，支持分章追问、核查外部 AI 回答或切至专业四栏。</span>
+        <span className="text-inkMuted">下方保留各分章原始盘面证据卡，支持分章追问、核查外部 AI 回答或切至专业{desktop ? "模式" : "四栏"}。</span>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {onOpenSmartFollowup && (
             <button

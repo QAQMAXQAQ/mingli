@@ -718,3 +718,127 @@ header,
 [class~="text-[11px]"] { font-size: calc(0.6875rem * var(--font-scale, 1)); }
 [class~="text-[13px]"] { font-size: calc(0.8125rem * var(--font-scale, 1)); }
 [class~="text-[15px]"] { font-size: calc(0.9375rem * var(--font-scale, 1)); }
+
+/* Desktop web only. Keep a single prompt editor mounted across breakpoints. */
+[data-desktop-home], [data-desktop-report] {
+  --rail-width: clamp(164px, 13vw, 222px);
+}
+[data-desktop-home] { padding-left: var(--rail-width); }
+[data-desktop-home] > nav {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail-width);
+  border-right: 1px solid var(--border-line);
+  background: var(--bg-card);
+}
+[data-desktop-home] > nav > div, .desk-links {
+  display: grid;
+  gap: 6px;
+  padding: 0 14px;
+}
+[data-desktop-home] > nav::before, .desk-title {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 76px;
+  padding-left: 24px;
+  font: bold 18px serif;
+  letter-spacing: .08em;
+  color: var(--accent);
+}
+[data-desktop-home] > nav::before { content: "术数口袋"; }
+[data-desktop-home] > nav button, .desk-links button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 14px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.desk-links button:hover, [data-desktop-home] > nav button:hover {
+  background: var(--bg-card-alt);
+}
+.desk-links button[aria-current], [data-desktop-home] > nav button[aria-current] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
+  color: var(--accent);
+  font-weight: 700;
+}
+[data-desktop-report] {
+  display: grid;
+  grid-template: auto minmax(0,1fr) / var(--rail-width) minmax(0,1fr);
+}
+.desk-rail {
+  grid-area: 1 / 1 / 3 / 2;
+  overflow-y: auto;
+  background: var(--bg-card);
+  border-right: 1px solid var(--border-line);
+}
+.desk-label {
+  border-top: 1px solid var(--border-line);
+  padding: 22px 12px 12px;
+  margin: 18px 14px 0;
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--text-muted);
+}
+[data-desktop-report] > header { max-width: none; padding: 14px 22px; }
+[data-desktop-report] .report-tabs { display: none; }
+[data-desktop-report] .report-pages {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(414px, 36vw, 740px);
+  grid-template-rows: minmax(0,1fr);
+}
+[data-desktop-report] .report-pages > section {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+[data-desktop-report] .report-pages > .prompt-pane {
+  grid-column: 2;
+  background: var(--bg-card);
+  border-left: 1px solid var(--border-line);
+  animation: none;
+}
+[data-desktop-report] :is(.report-scroll,.report-dock,.chart-tools) { max-width: none; }
+[data-desktop-report] .report-scroll { padding: 18px 22px 24px; }
+[data-desktop-report] .chart-tools { padding-inline: 22px; }
+.desk-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 20px 0;
+}
+.desk-toolbar > div { background: var(--bg-base); border-radius: 10px; padding: 3px; }
+.desk-toolbar button { padding: 6px 14px; border-radius: 8px; font-size: 13px; }
+.desk-toolbar button[aria-pressed=true] {
+  background: var(--bg-card);
+  color: var(--accent);
+  font-weight: bold;
+  box-shadow: 0 1px 4px #0001;
+}
+[data-editor] > .report-scroll > :not(.desk-preview) { display: none; }
+[data-editor] > .report-scroll > .desk-preview {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+[data-editor] .desk-preview textarea {
+  flex: 1 0 200px;
+  resize: none;
+  line-height: 1.85;
+  background: var(--bg-base);
+  padding: 18px;
+}
+
+[data-chart-first] > [data-guide-overview] { display: none; }
+[data-desktop-report] .chart-tools button[aria-pressed] {
+  flex: none;
+  padding-inline: 14px;
+  border-radius: 10px;
+  background: var(--bg-card-alt);
+  font-weight: 600;
+}

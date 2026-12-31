@@ -1,3 +1,4 @@
+import { useDesktopWeb } from "./utils/desktopWeb";
 import { SheetGrip } from "./components/SheetGrip";
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -826,6 +827,7 @@ export function App() {
   const reportRef = useRef(activeReport);
   reportRef.current = activeReport;
   const dueReviewReminders = getDueReviewReminders(reviewReminders, history, deviceToday);
+  const desktopWeb = useDesktopWeb();
   const report = activeReport && (
     <ReportChatScreen
       key={activeReport.id}
@@ -838,6 +840,17 @@ export function App() {
       }}
       onUpdateSession={handleUpdateReport}
       onBack={closeActiveReport}
+      desktopLinks={desktopWeb && appMode === "guide" && activeReport.skillId !== "mingyu" ? (
+        <nav aria-label="主导航" className="desk-links">
+          {GUIDE_TABS.map(t => (
+            <button type="button" key={t.id} onClick={() => commitRoute(buildRouteSnapshot({
+              guideTab: t.id, activeReportId: null, selectedSkillId: null, showHistory: false,
+              showClarifier: false, showRecommendation: false, showQiuqian: false,
+              showCrossSystem: false, showClassicsLibrary: false, modalTab: null,
+            }))}>{t.icon}{t.label}</button>
+          ))}
+        </nav>
+      ) : null}
       onOpenClassicsReader={(onAttach, jumpTarget) => setReportClassicsAttach({ onAttach, jumpTarget })}
       onOpenAiSettings={() => openSettings("settings", "ai")}
       isFavorited={favoriteReports.includes(activeReport.id)}
@@ -1102,6 +1115,7 @@ export function App() {
         ref={(el) => {
           if (el) el.inert = Boolean(screen || report);
         }}
+        data-desktop-home={desktopWeb && appMode === "guide" ? "" : undefined}
         data-app-mode={appMode}
         className={`min-h-screen bg-obsidian text-ink ${appMode === "guide" ? "pb-24 md:pb-12" : "safe-bottom pb-12"}`}
       >

@@ -37,9 +37,11 @@ test.describe("V5 S1.1 Browser Real Back/Forward, Modal Priority & State Restora
     await expect(page.getByRole("tab", { name: "提示词" })).toBeVisible();
     await page.getByRole("tab", { name: "提示词" }).click();
     const promptArea = page.getByLabel("提示词预览与编辑");
-    await expect(promptArea).toHaveValue(/本卦变卦：/);
+    // A static cast has no changed hexagram. Preserve either complete line across navigation.
+    const hexLine = /本卦变卦：\p{Script=Han}+ → \p{Script=Han}+|本卦卦象：\p{Script=Han}+（静卦，无动爻与变卦）/u;
+    await expect(promptArea).toHaveValue(hexLine);
     const initialPromptText = await promptArea.inputValue();
-    const hexMatch = initialPromptText.match(/本卦变卦：([^\n]+)/);
+    const hexMatch = initialPromptText.match(hexLine);
     expect(hexMatch, "Prompt must include deterministic hexagram").not.toBeNull();
     const originalHexLine = hexMatch![0];
 

@@ -18,6 +18,7 @@ import type {
 import type { PromptAttachedItem } from "../../types";
 
 interface Props {
+  desktop?: boolean;
   overview: GuidedPilotOverview;
   question: string;
   aiInterpreted: boolean;
@@ -41,6 +42,7 @@ export const GuidedPilotPanel: React.FC<Props> = ({
   onToggleFocusAttach,
   onRemoveAttachedItem,
   onInspectFocus,
+  desktop,
   onSwitchToPro,
   onGoPromptTab,
   onGoAiTab,
@@ -57,6 +59,7 @@ export const GuidedPilotPanel: React.FC<Props> = ({
 
   return (
     <section
+      data-guide-overview=""
       data-testid="v5-s6c1-guided-panel"
       aria-label="智能模式盘面重点与白话讲解"
       className="space-y-3"
@@ -89,7 +92,7 @@ export const GuidedPilotPanel: React.FC<Props> = ({
             className="min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-obsidian border border-line hover:border-gold text-[11px] text-gold font-medium btn-press shrink-0"
           >
             <Layers className="w-3 h-3 shrink-0" />
-            切至专业四栏
+            切至专业{desktop ? "模式" : "四栏"}
           </button>
         </div>
 
