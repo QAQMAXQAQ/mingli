@@ -136,7 +136,13 @@ export const PromptExportSheet: React.FC<Props> = ({
     const frame = requestAnimationFrame(() => editor.current?.focus());
     return () => cancelAnimationFrame(frame);
   }, [editRequest]);
-  const savedPrefs = loadSettings();
+  // These defaults only initialize the draft. Never re-read settings per keystroke.
+  const [savedPrefs] = useState(() => {
+    const { defaultPromptStance, defaultPromptExpression, defaultPromptDepth, defaultCitationMode } = loadSettings();
+    return { defaultPromptStance, defaultPromptExpression, defaultPromptDepth, defaultCitationMode };
+  });
+  const promptScroll = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const defaultMapped = mapToneToDefaults(initialState?.tone ?? defaultTone);
   const availableDirections = useMemo(() => {
     const spec = getSkillPromptSpec(skillId);
@@ -363,6 +369,7 @@ export const PromptExportSheet: React.FC<Props> = ({
   ]);
 
   const activePrompt = editedPrompt !== null ? editedPrompt : promptText;
+  useEffect(() => { setCopied(false); }, [activePrompt]);
   const activeStats = useMemo(() => estimatePromptStats(activePrompt), [activePrompt]);
   const activeFingerprint = useMemo(
     () => (activePrompt ? computePromptFingerprint(activePrompt) : ""),
@@ -455,7 +462,18 @@ export const PromptExportSheet: React.FC<Props> = ({
           <button type="button" aria-pressed={customize} onClick={() => setCustomize(true)}>定制选项</button>
         </div>
       </div>}
-      <div className="report-scroll space-y-4">
+      {!desktop && skillId !== "mingyu" && (
+        <div className="phone-prompt-tools">
+          <button type="button" onClick={() => promptScroll.current?.scrollTo(0, 0)}>
+            <ChevronUp size={15} />定制选项
+          </button>
+          <span>{loading ? "生成中…" : (editedPrompt !== null ? "已编辑 · " : "") + activeStats.chars + " 字"}</span>
+          <button type="button" onClick={() => preview.current?.scrollIntoView({ block: "start" })}>
+            预览编辑<ChevronDown size={15} />
+          </button>
+        </div>
+      )}
+      <div ref={promptScroll} className="report-scroll space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-cn-serif font-bold text-lg text-ink">定制提示词</h2>
           <span className="text-xs font-medium text-gold bg-gold/10 border border-gold/25 px-2.5 py-1 rounded-full shrink-0">
@@ -780,7 +798,7 @@ export const PromptExportSheet: React.FC<Props> = ({
           </div>
         )}
 
-        <div className="space-y-2 desk-preview">
+        <div ref={preview} className="space-y-2 desk-preview">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-inkMuted">
             <span className="font-medium text-ink">
               提示词预览{editedPrompt !== null ? "（已手动编辑）" : ""}
@@ -924,6 +942,7 @@ export const PromptExportSheet: React.FC<Props> = ({
         )}
         <button
           type="button"
+          aria-live="polite"
           data-testid="v5-s4-fixed-copy-btn"
           disabled={!activePrompt.trim() || loading}
           onClick={handleCopy}

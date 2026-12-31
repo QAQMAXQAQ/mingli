@@ -173,6 +173,11 @@ function setCachedViewState(id: string, snap: ReportViewSnapshot) {
   }
 }
 
+// Keep long reports and previous replies out of unrelated UI updates.
+const ReportMarkdown = React.memo(function ReportMarkdown({ text }: { text: string }) {
+  return <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>;
+});
+
 export const ReportChatScreen: React.FC<Props> = ({
   session,
   appMode = "pro",
@@ -1245,7 +1250,7 @@ export const ReportChatScreen: React.FC<Props> = ({
 
   return (
 
-    <div data-desktop-report={desktop ? "" : undefined} className={"report-shell"+(full?" immersive":"")}>
+    <div data-compact-report={!wideReport && session.skillId !== "mingyu" ? "" : undefined} data-desktop-report={desktop ? "" : undefined} className={"report-shell"+(full?" immersive":"")}>
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 bg-obsidian/95 backdrop-blur-md border-b border-line px-3.5 sm:px-4 pb-3 safe-top">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
@@ -1310,6 +1315,8 @@ export const ReportChatScreen: React.FC<Props> = ({
             )}
             <button
               type="button"
+              aria-label={copiedSummary ? "摘要已复制" : "复制报告摘要"}
+              data-summary-action=""
               onClick={handleCopyCoreSummary}
               className="min-h-[40px] flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-panel border border-line text-ink font-semibold text-[11px] shadow-sm hover:border-gold btn-press shrink-0"
             >
@@ -2003,7 +2010,7 @@ export const ReportChatScreen: React.FC<Props> = ({
           )}
           {!session.aiInterpreted && (
             <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body shadow-sm">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+              <ReportMarkdown text={session.readingMarkdown} />
             </article>
           )}
           </div>
@@ -2164,7 +2171,7 @@ export const ReportChatScreen: React.FC<Props> = ({
 
         {session.aiInterpreted ? (
           <article className="rounded-2xl bg-panel border border-line p-4 sm:p-5 markdown-body text-sm shadow-sm">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{session.readingMarkdown}</ReactMarkdown>
+            <ReportMarkdown text={session.readingMarkdown} />
           </article>
         ) : (
           <div className="rounded-2xl bg-panel border border-line p-4 sm:p-5 space-y-3 shadow-sm">
@@ -2243,7 +2250,7 @@ export const ReportChatScreen: React.FC<Props> = ({
                     : "bg-panel border border-line markdown-body mr-2 sm:mr-4 shadow-sm"
                 }`}
               >
-                {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
+                {m.role === "user" ? m.content : <ReportMarkdown text={m.content} />}
               </div>
             ))}
             {pendingFollowup && (

@@ -842,3 +842,100 @@ header,
   background: var(--bg-card-alt);
   font-weight: 600;
 }
+
+/* Narrow report controls stay independent of the desktop panes and immersive chart. */
+.phone-prompt-tools { display: none; }
+@media (max-width: 767px) {
+  [data-compact-report] > header {
+    padding: max(7px, env(safe-area-inset-top)) 10px 7px;
+    gap: 4px;
+    background: var(--bg-card);
+    backdrop-filter: none;
+    border: 0;
+  }
+  [data-compact-report] > header > div:first-child { gap: 5px; }
+  [data-compact-report] > header > div:last-child { gap: 1px; }
+  [data-compact-report] > header button {
+    min-width: 42px;
+    min-height: 44px;
+    padding-inline: 4px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    font-size: 13px;
+  }
+  [data-compact-report] > header button:active { background: var(--bg-card-alt); }
+  [data-compact-report] > header button svg { width: 18px; height: 18px; }
+  [data-compact-report] > header :is([data-testid="v5-s8-report-review-btn"],[data-testid="report-mode-toggle"]) svg,
+  [data-compact-report] > header [data-summary-action] span { display: none; }
+  [data-compact-report] > header h1 {
+    white-space: normal;
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: calc(15px * var(--chrome-font-scale, 1));
+  }
+  [data-compact-report] .report-tabs {
+    background: var(--bg-card);
+    padding: 0 9px 7px;
+  }
+  [data-compact-report] .report-tabs button {
+    min-height: 44px;
+    border-radius: 12px;
+    font-size: calc(14px * var(--chrome-font-scale, 1));
+  }
+  [data-compact-report] .report-tabs button[aria-selected=true] {
+    background: color-mix(in srgb, var(--accent) 11%, var(--bg-card));
+  }
+  [data-compact-report] .report-tabs i { display: none; }
+  [data-compact-report] .chart-tools {
+    padding-block: 0;
+    gap: 0;
+  }
+  [data-compact-report] .chart-tools button { min-width: 44px; min-height: 44px; }
+  [data-compact-report] .report-scroll { padding: 12px 12px 22px; }
+  [data-compact-report] .report-dock {
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  [data-compact-report] .report-dock button {
+    padding-inline: 5px;
+    min-height: 48px;
+    font-size: calc(14px * var(--chrome-font-scale, 1));
+  }
+  [data-compact-report] .report-dock button:last-child {
+    font-size: calc(13px * var(--chrome-font-scale, 1));
+    gap: 3px;
+  }
+  [data-compact-report] .phone-prompt-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: 8px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-line);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+  .phone-prompt-tools button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 6px;
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  [data-compact-report] .prompt-layout .report-scroll > p { display: none; }
+  [data-compact-report] .desk-preview { scroll-margin-top: 10px; }
+  [data-compact-report] .prompt-layout textarea {
+    font-size: max(16px, calc(16px * var(--font-scale, 1)));
+    min-height: 42dvh;
+  }
+}
+@media (max-width: 359px) {
+  [data-compact-report] .report-dock button:last-child svg { display: none; }
+  [data-compact-report] .report-tabs button { padding-inline: 1px; gap: 1px; }
+}
