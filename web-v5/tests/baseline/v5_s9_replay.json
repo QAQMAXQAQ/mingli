@@ -1,0 +1,559 @@
+{
+  "candidate": "e46fe2a",
+  "matrix_sha256": "094c7da0ee0518a821b856467c1b9524d9863ce8c4eea86e548ecaa9e862b329",
+  "scenarioCount": 174,
+  "changedKeysByReference": {
+    "ce9b269": {
+      "chartHash": [],
+      "systemPromptHash": [
+        "liuyao-divination::short",
+        "liuyao-divination::general",
+        "liuyao-divination::legacy_forced",
+        "liuyao-divination::empty_chart",
+        "dayan-yijing::short",
+        "dayan-yijing::general",
+        "dayan-yijing::legacy_forced",
+        "dayan-yijing::empty_chart"
+      ],
+      "standalonePromptHash": [
+        "liuyao-divination::short",
+        "liuyao-divination::general",
+        "liuyao-divination::legacy_forced",
+        "liuyao-divination::empty_chart",
+        "dayan-yijing::short",
+        "dayan-yijing::general",
+        "dayan-yijing::legacy_forced",
+        "dayan-yijing::empty_chart"
+      ]
+    },
+    "52c50cb": {
+      "chartHash": [],
+      "systemPromptHash": [],
+      "standalonePromptHash": []
+    },
+    "313ab2f": {
+      "chartHash": [],
+      "systemPromptHash": [],
+      "standalonePromptHash": []
+    },
+    "b78ffb9": {
+      "chartHash": [],
+      "systemPromptHash": [],
+      "standalonePromptHash": []
+    },
+    "8799f7e": {
+      "chartHash": [],
+      "systemPromptHash": [],
+      "standalonePromptHash": []
+    },
+    "e46fe2a": {
+      "chartHash": [],
+      "systemPromptHash": [],
+      "standalonePromptHash": []
+    }
+  },
+  "modules": [
+    {
+      "id": "bazi",
+      "name": "四柱八字（问真细盘）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart",
+        "luck_only_start_year",
+        "luck_null_start",
+        "luck_empty_string",
+        "luck_inverted_order",
+        "luck_abnormal_span_20y",
+        "luck_gap_2025",
+        "luck_partial_2022_2031",
+        "luck_valid_2016_2035"
+      ]
+    },
+    {
+      "id": "ziwei",
+      "name": "紫微斗数（吉真飞星方盘）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "qizheng-siyu",
+      "name": "七政四余（果老星宗）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "western-astro",
+      "name": "西洋占星 · 星座星盘（测测风）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "mingyu",
+      "name": "命宇综合（48 项术数）",
+      "s0Evidence": "rule_check",
+      "scope": "frozen-only",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "liuyao-divination",
+      "name": "六爻纳甲占卜",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "dayan-yijing",
+      "name": "大衍筮法（周易十八变）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "lianshan-yi",
+      "name": "连山易（艮首古易）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "meihua-yishu",
+      "name": "梅花易数",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "xiaoliuren-divination",
+      "name": "小六壬速占",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "qimen-forecast",
+      "name": "奇门遁甲（时家奇门）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "liuren-skill",
+      "name": "大六壬（三传四课）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "taiyi-skill",
+      "name": "太乙神数（大势推演）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-calculator",
+      "name": "吠陀星盘计算器（Jyotish）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-reader",
+      "name": "吠陀星盘识图解析",
+      "s0Evidence": "visual_mock",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-core",
+      "name": "吠陀本命核心分析",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-career",
+      "name": "吠陀事业与财富专题",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-love",
+      "name": "吠陀感情与婚姻专题",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-prashna",
+      "name": "吠陀卜卦（Prashna）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart",
+        "prashna_classical_no_dasha",
+        "prashna_kp249_42_no_dasha"
+      ]
+    },
+    {
+      "id": "vedic-rectifier",
+      "name": "吠陀生时校准（BTR）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "vedic-synastry",
+      "name": "吠陀双人合盘（Synastry）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "tarot",
+      "name": "塔罗抽牌与高清合图",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "tenpai-kanxiang",
+      "name": "AI 拍照看相（面/手/骨/体）",
+      "s0Evidence": "visual_mock",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "jinkoujue",
+      "name": "大六壬金口诀",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "xuankong-feixing",
+      "name": "玄空飞星风水",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "lingqijing",
+      "name": "灵棋经（125 卦古占）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "heluo-lishu",
+      "name": "河洛理数（前后天命卦）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "xiuyao-hehun",
+      "name": "二十八宿 · 宿曜合婚",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "zeri-huangli",
+      "name": "传统择日（黄道吉日扫描）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "lenormand",
+      "name": "雷诺曼牌（36 牌连读）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "runes",
+      "name": "北欧卢恩符文（24 古弗萨克）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "geomancy",
+      "name": "中世纪地占术（15 位盾牌盘）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "numerology",
+      "name": "生命灵数（毕达哥拉斯九宫格）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "mayan-tzolkin",
+      "name": "玛雅 13 月亮历（260 Kin 神谕）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "human-design",
+      "name": "人类图（Human Design）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "xiaochengtu",
+      "name": "小成图九宫（周易小成图）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "yapai-shenshu",
+      "name": "牙牌神数（32扇骨牌）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "huangji-jingshi",
+      "name": "皇极经世（元会运世）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "huangji-guice",
+      "name": "皇极轨策（太玄大衍数）",
+      "s0Evidence": "rule_check",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "yanqin",
+      "name": "演禽（二十八宿禽星课）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    },
+    {
+      "id": "cezi",
+      "name": "传统测字（程省十法）",
+      "s0Evidence": "independent_external_benchmark",
+      "scope": "regression",
+      "scenarios": [
+        "short",
+        "general",
+        "legacy_forced",
+        "empty_chart"
+      ]
+    }
+  ]
+}

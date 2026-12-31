@@ -73,7 +73,7 @@ export const GuideMeView: React.FC<Props> = ({
             </p>
           </div>
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-obsidian border border-line text-inkMuted shrink-0">
-            v5.0.0
+            V5.0 RC1
           </span>
         </div>
 

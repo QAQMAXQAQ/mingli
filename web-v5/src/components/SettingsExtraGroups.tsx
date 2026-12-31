@@ -604,7 +604,7 @@ export const SettingsExtraGroups: React.FC<Props> = ({
     <div className="rounded-2xl border border-line bg-obsidian p-4 space-y-2.5 text-xs text-inkMuted leading-relaxed">
       <div className="flex items-center gap-1.5 font-cn-serif font-bold text-sm text-gold">
         <Info className="w-4 h-4" />
-        <span>术数口袋 V5 · 智能模式网页版（v5.0.0）</span>
+        <span>术数口袋 V5 · 智能模式网页版（V5.0 RC1）</span>
       </div>
       <p>零后端纯网页架构：完整继承 V4.1.2（e3afc4e）41 套离线排盘/起卦引擎、KP 1–249 独立引擎、冷门术数藏经阁与双层出处检索，无需账号、无收费项、无平台额度与强制联网。</p>
       <p>隐私边界：API Key、问题草稿、生辰档案、历史报告、复盘反馈、本地提醒、古籍书签与批注均仅保存在当前浏览器本地（`shushu_v5_*` 独立命名空间，与旧版 V4 完全隔离）；看相原图仅在内存处理，绝不写入本地历史或导出文件。</p>
