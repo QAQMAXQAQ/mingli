@@ -44,6 +44,29 @@ export function getStorageTimestamp(now: Date = new Date()): string {
   return now.toISOString();
 }
 
+/**
+ * 严格公历日期校验（YYYY-MM-DD）：
+ * 拒绝非真实日历日期（如 2026-02-31、2026-02-29、1900-02-29、2026-04-31），
+ * 合法闰日（如 2024-02-29、2000-02-29）正常通过。
+ */
+export function isValidIsoCalendarDate(dateStr: string): boolean {
+  if (typeof dateStr !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (!Number.isInteger(year) || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
 export interface AutoDateController {
   checkNow: (now?: Date) => boolean;
   setManualDate: (dateStr: string) => void;

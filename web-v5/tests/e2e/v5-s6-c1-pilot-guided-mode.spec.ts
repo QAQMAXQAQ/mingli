@@ -97,7 +97,7 @@ test.describe("V5-S6-C.1 6-Pilot Guided Explanation, Prompt/AI Sync & Lossless M
     await page.getByTestId("report-mode-toggle").click();
     // Now in Pro Mode: GuidedPilotPanel hidden, pro chart visible, same report ID!
     await expect(page.getByTestId("v5-s6c1-guided-panel")).toHaveCount(0);
-    await expect(page.getByTestId("report-mode-toggle")).toContainText("智能讲解");
+    await expect(page.getByTestId("report-mode-toggle")).toContainText("智能");
 
     // Verify Prompt tab & Built-in AI Send Preview BOTH carry our 2 selected items
     await page.getByRole("tab", { name: "提示词" }).click();

@@ -1,0 +1,105 @@
+{
+  "stage": "V5-S8.2",
+  "title": "事务一致性与隐私安全收尾（统一持久化事务引擎、防日志覆盖与误回滚、动态盘面归一化隐私过滤）",
+  "generatedAt": "2026-12-31T14:54:00+08:00",
+  "workspaceScope": "web-v5 only (V4, mingyu, docs, workflows, and 174 prompt baseline untouched; uncommitted, unpushed)",
+  "counterexamplesRemediated": [
+    {
+      "id": "CE1",
+      "issue": "导入从第 6 次 setItem 持续失败，未恢复即二次导入会覆盖唯一事务日志",
+      "fix": "拆出统一事务模块 src/services/archiveTransactionService.ts，事务状态区分 preparing/committed/recovering；在 executeArchiveTransaction、applyArchiveImport 及所有单键档案写入（saveHistoryItem/toggleFavoriteReport/toggleFavoriteSkill/saveReportReview/deleteReportReviewSafe/saveReviewReminder/revokeReviewReminderSafe/markReviewReminderCompletedSafe）入口设置事务屏障 hasBlockingArchiveTransaction()，存在未恢复 preparing/recovering 或损坏日志时一律拒绝新写入与二次导入（code=pending_transaction_recovery），绝不覆盖原快照，也不允许后续写入被旧快照回退。",
+      "verification": ["V5-S82-01", "V5-S82-E2E-04"]
+    },
+    {
+      "id": "CE2",
+      "issue": "成功写入全部业务键后 removeItem 清理日志失败，重启误恢复旧报告",
+      "fix": "目标键全部写入成功后先将日志状态更新为 committed 再调用 removeItem 清理；若 removeItem 失败则保留 state=committed 日志并返回 cleanupFailed=true 与明确提示；若 setItem(committed) 与 removeItem 同时失败则绝不返回 ok:true，立即进入回滚核验。启动与手动调用 recoverArchiveFromTransactionJournal() 遇到 committed 日志时绝不触碰业务键、绝不回滚新数据，仅重试删除日志且重复调用幂等；UI 明确区分「残留已提交日志清理」与「未完成事务回滚恢复」。",
+      "verification": ["V5-S82-02", "V5-S82-04", "V5-S82-E2E-04"]
+    },
+    {
+      "id": "CE3",
+      "issue": "级联删除第 2/3 次起持续失败，无事务日志，复用 ID 时残留旧提醒串用",
+      "fix": "deleteHistoryItemSafe 与 cleanupAssociatedReportRecords 全部接入统一 executeArchiveTransaction 持久化事务引擎（operation=delete_report/cleanup_report），共享同一 WAL 状态机与逐键回滚核验；持续拒绝写入导致回滚受阻时保留 delete_report 日志并阻塞同 ID 复用写入（pending_transaction_recovery），待事务恢复并彻底删除后再复用 ID 零残留。",
+      "verification": ["V5-S82-03", "V5-S82-04"]
+    },
+    {
+      "id": "CE4",
+      "issue": "contextJson 中 openaiApiKey、clientSecret、idToken、facePhotoBase64 可往返泄漏",
+      "fix": "拆出独立隐私过滤模块 src/services/archiveSanitizer.ts，结合合法盘面字段保护（image_index、key_points、personScopeKey、本地 ./tarot/*.webp 静态卡图路径等）与词元化大小写/风格归一化（camelCase/PascalCase/snake_case/kebab-case/UPPER_CASE）及别名规则，递归过滤任意深层对象/数组中的密钥/凭证/端点与照片/Base64 字段，同时清洗字符串内嵌 data:image/...;base64,...；外部/恶意 image_url 仍严格剥离。",
+      "verification": ["V5-S82-05", "V5-S8-E2E-01", "V5-S82-E2E-04"]
+    }
+  ],
+  "architectureChanges": {
+    "newModules": [
+      "web-v5/src/storageKeys.ts",
+      "web-v5/src/services/archiveTransactionService.ts",
+      "web-v5/src/services/archiveSanitizer.ts",
+      "web-v5/tests/regression/v5-s82-tx-privacy-hardening.test.ts"
+    ],
+    "modifiedFiles": [
+      "web-v5/src/storage.ts",
+      "web-v5/src/services/archivePrivacyService.ts",
+      "web-v5/src/components/SettingsExtraGroups.tsx",
+      "web-v5/src/App.tsx",
+      "web-v5/tests/e2e/v5-s8-archive-privacy-mobile.spec.ts"
+    ],
+    "legacyCompatibility": [
+      "兼容 S8.1 V1 事务日志（无 state/operation 字段时归一化为 version=2, operation=import, state=preparing，继续受事务屏障保护并可完整还原快照）。",
+      "保留 archivePrivacyService.ts 全部既有导出符号与 storage.ts 既有返回签名，确保 S0-S8.1 全部旧回归无退化。"
+    ]
+  },
+  "verificationResults": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regressionDefaultTz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 188,
+      "failed": 0,
+      "newS82Tests": 5
+    },
+    "regressionNewYorkTz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 188,
+      "failed": 0
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "6.65s",
+      "notes": "Pre-existing Vite >500 kB chunk size warning tracked for S9"
+    },
+    "mobileBrowserE2E": {
+      "command": "npx playwright test tests/e2e/v5-s8-archive-privacy-mobile.spec.ts tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts",
+      "status": "PASS",
+      "passed": 7,
+      "failed": 0,
+      "duration": "22.7s",
+      "cases": [
+        "V5-S8-E2E-01 (full round-trip + tarot image_url preservation)",
+        "V5-S8-E2E-02 (malformed/prototype/version rejection)",
+        "V5-S8-E2E-03 (S8.1 date validation + WAL recovery + UI sync)",
+        "V5-S82-E2E-04 (6th-setItem barrier + committed cleanup reload + CE4 contextJson sanitization)",
+        "V5-S6-C1-E2E-01..03 (mode toggle & guided/pro parity)"
+      ]
+    },
+    "prodOfflineE2E": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "duration": "21.7s"
+    },
+    "baseline174Drift": 0
+  },
+  "limitationsAndUnverified": [
+    "浏览器自动化均在桌面 Chromium（390x844 移动端视口模拟）运行，尚未在真实 Android/iOS 设备或低端 WebView 配额耗尽场景实测（归属 S9 真机验收）。",
+    "单键非事务设置保存（saveSettings/saveProfiles，历史同步 void 签名）未改为异步/返回对象事务；高风险多键操作（导入、级联删除、关联清理）及全部事件/收藏/复盘/提醒写入均已纳入统一事务屏障。",
+    "生产构建仍存在 Vite >500 kB chunk 体积提示，留待 S9 性能优化统一处理。",
+    "全程未调用任何真实付费外部 AI API，未修改 V4、命宇综合 mingyu、docs、workflows 或 174 基准，未执行 git commit/push。"
+  ]
+}

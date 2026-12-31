@@ -1,0 +1,132 @@
+{
+  "stage": "V5-S8",
+  "title": "V5-S8 事件档案、隐私与复盘验收报告",
+  "generatedAt": "2026-12-31T14:16:00+08:00",
+  "writeScope": "web-v5/ only (no commit, no push; mobile-v4, mingyu, docs, workflows, and v5_174_prompt_baseline.json untouched)",
+  "deliveredCapabilities": [
+    {
+      "area": "事件时间线与复盘档案",
+      "files": [
+        "web-v5/src/components/v5/GuideArchiveView.tsx",
+        "web-v5/src/components/v5/ReportReviewSheet.tsx",
+        "web-v5/src/screens/ReportChatScreen.tsx",
+        "web-v5/src/App.tsx"
+      ],
+      "details": [
+        "复用既有 shushu_v5_history、shushu_v5_profiles 与 shushu_v5_favorite_skills，完整兼容不含 S8 字段的旧版记录。",
+        "时间线按日期分段倒序展示普通与多术数合参报告，支持关键词搜索与「全部 / 收藏报告 / 已复盘 / 提醒中 / 合参」筛选。",
+        "支持普通与合参报告收藏（报告页顶栏与时间线双入口），收藏页同时展示「收藏的报告」与「收藏的术数」。",
+        "切换智能/专业模式、浏览器返回与页面刷新均完整保留原报告关联与盘面结果，不重算、不重抽。"
+      ]
+    },
+    {
+      "area": "四类复盘反馈与事实记录（严禁换算准确率）",
+      "files": [
+        "web-v5/src/types.ts",
+        "web-v5/src/storage.ts",
+        "web-v5/src/services/archivePrivacyService.ts",
+        "web-v5/src/components/v5/ReportReviewSheet.tsx"
+      ],
+      "details": [
+        "提供严格四类结构化反馈：有帮助（helpful）、部分符合（partially_matched）、与实际不同（different_from_reality）、尚未发生（not_happened_yet），支持补充事实记录与可选观察日期。",
+        "界面与导出数据严格不计算、不展示任何预测准确率/命中率百分比，并明示仅作个人事件复盘参考。"
+      ]
+    },
+    {
+      "area": "可主动开启与撤回的本地到期提醒",
+      "files": [
+        "web-v5/src/storage.ts",
+        "web-v5/src/services/archivePrivacyService.ts",
+        "web-v5/src/components/v5/ReportReviewSheet.tsx",
+        "web-v5/src/components/v5/GuideHomeView.tsx",
+        "web-v5/src/components/v5/GuideArchiveView.tsx"
+      ],
+      "details": [
+        "默认关闭，仅由用户主动开启（支持 +3/+7/+30 天、今日到期或自定义 YYYY-MM-DD 与备注），随时可标记完成或一键撤回。",
+        "按本机设备日期（getDeviceToday）纯本地比对到期状态，在首页与档案页轻提示，不依赖云端推送或系统通知权限。"
+      ]
+    },
+    {
+      "area": "删除与关联清理",
+      "files": [
+        "web-v5/src/storage.ts",
+        "web-v5/src/App.tsx",
+        "web-v5/src/components/v5/GuideArchiveView.tsx"
+      ],
+      "details": [
+        "deleteHistoryItem 删除报告时原子清理该报告关联的收藏（shushu_v5_favorite_reports）、复盘记录（shushu_v5_report_reviews）与本地提醒（shushu_v5_review_reminders），不影响其他报告。",
+        "删除前明确提示将同步清理关联的收藏、复盘与提醒。"
+      ]
+    },
+    {
+      "area": "资料与档案隐私白名单导出及安全导入",
+      "files": [
+        "web-v5/src/services/archivePrivacyService.ts",
+        "web-v5/src/components/SettingsExtraGroups.tsx",
+        "web-v5/src/screens/SettingsModal.tsx"
+      ],
+      "details": [
+        "导出采用严格白名单（schema=shushu-pocket-v5-archive-backup, schemaVersion=1, version=v5），明确排除 llmApiKey、visionApiKey、llmBaseUrl、visionBaseUrl、llmModel、visionModel、llmProvider、imagesBase64、isPrivatePhoto 及递归剥离任何 data:image/... Base64 图像。",
+        "导出界面明示敏感内容边界（包含生辰、问事与复盘事实；不含密钥与照片），支持本地文件下载与一键复制。",
+        "导入前强制校验 8MB 上限、JSON 合法性、原型污染键（__proto__/constructor/prototype）、schema/version 兼容性及各集合字段合法性；预览冲突项并提供三种策略（保留本机优先 / 覆盖冲突项 / 完全替换），且绝不覆盖本机 API Key 配置。",
+        "导入采用全键快照原子写入，遇 QuotaExceededError 或写入异常时完整回滚所有 shushu_v5_* 键值，保证现有数据零受损。"
+      ]
+    }
+  ],
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regressionDefaultTz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 177,
+      "failed": 0,
+      "total": 177,
+      "newS8Tests": "V5-S8-01..V5-S8-08 (8/8 PASS)"
+    },
+    "regressionNewYorkTz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 177,
+      "failed": 0,
+      "total": 177
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "duration": "10.27s",
+      "notes": "Pre-existing Vite >500 kB chunk warning unchanged (tracked for S9)."
+    },
+    "mobileE2E": {
+      "command": "npx playwright test tests/e2e/v5-s8-archive-privacy-mobile.spec.ts tests/e2e/v5-s7-followup-checker-mobile.spec.ts",
+      "status": "PASS",
+      "passed": 6,
+      "failed": 0,
+      "cases": [
+        "V5-S8-E2E-01 (PASS, 9.3s): Tarot draw -> favorite -> 4-category review + facts -> due reminder -> mode toggle & reload without redraw -> revoke reminder -> sanitized export (no API key/gateway) -> cascading delete -> paste re-import restore -> API key intact & exact Tarot cards preserved",
+        "V5-S8-E2E-02 (PASS, 1.4s): Corrupted JSON, prototype-pollution payload, and unsupported schemaVersion=99 rejected in UI without mutating local data",
+        "V5-S7-E2E-01..04 (4/4 PASS): Zero regression on S7 follow-up & checker"
+      ]
+    },
+    "prodOfflineE2E": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0
+    },
+    "baseline174Drift": {
+      "file": "web-v5/tests/baseline/v5_174_prompt_baseline.json",
+      "driftCount": 0,
+      "untouched": true
+    }
+  },
+  "knownLimitationsAndNotCovered": [
+    "本地到期提醒采用纯浏览器内日期比对与首页/档案页轻提示，不依赖后台推送服务（Web Push）或系统级后台唤醒；需用户打开页面后查看。",
+    "历史报告持久化沿用单浏览器 localStorage（上限 40 条且不存看相原图），导入后若合并总数超过 40 条会按创建时间保留最新 40 条并自动剔除悬空关联记录。",
+    "本轮未重跑全部历史非 S7/S8 Playwright 用例（留待 S9 全量稳定版验收），且未在 Android/iOS 真机上实测文件选择器下载/导入行为（留待 S9 真机验收）。",
+    "命宇综合（mingyu）维持暂缓冻结，未在本阶段修改。"
+  ]
+}

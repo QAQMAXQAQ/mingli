@@ -4,8 +4,9 @@ import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Plus, Tr
 import { DateTimeCityPicker, type BirthTimeCityValue } from "../components/DateTimeCityPicker";
 import { SettingsExtraGroups } from "../components/SettingsExtraGroups";
 import { extractUrlHost, resolveProviderSwitchKey, testLlmConnection } from "../services/llmClient";
-import { LLM_PRESETS, patchSettings } from "../storage";
+import { LLM_PRESETS, patchSettingsSafe, type StorageWriteResult } from "../storage";
 import { useBackHandler } from "../utils/backHandler";
+import { isValidIsoCalendarDate } from "../utils/dateTime";
 import { resolveLocalDateTimeToUtc } from "../utils/timezoneUtils";
 import type { AppSettings, BirthProfile, FontSizeScale, ScriptLocale, ToneMode } from "../types";
 
@@ -33,8 +34,9 @@ interface Props {
   settings: AppSettings;
   profiles: BirthProfile[];
   activeProfileId: string;
-  onSaveSettings: (s: AppSettings) => void;
-  onSaveProfiles: (list: BirthProfile[], activeId: string) => void;
+  onSaveSettings: (s: AppSettings) => StorageWriteResult | void;
+  onSaveProfiles: (list: BirthProfile[], activeId: string) => StorageWriteResult | void;
+  onArchiveImported?: () => void;
   onClose: () => void;
 }
 
@@ -46,6 +48,7 @@ export const SettingsModal: React.FC<Props> = ({
   activeProfileId,
   onSaveSettings,
   onSaveProfiles,
+  onArchiveImported,
   onClose,
 }) => {
   const [tab, setTab] = useState<"settings" | "profiles">(initialTab);
@@ -102,12 +105,23 @@ export const SettingsModal: React.FC<Props> = ({
   });
 
   const handlePatch = (patch: Partial<AppSettings>) => {
-    const merged = patchSettings(patch);
-    onSaveSettings(merged);
+    const res = patchSettingsSafe(patch);
+    if (!res.ok) {
+      setStatusMsg(`❌ ${res.error || "保存设置失败，请先在「隐私与数据管理」完成事务恢复。"}`);
+      return;
+    }
+    const saved = onSaveSettings(res.list);
+    if (saved && !saved.ok) {
+      setStatusMsg(`❌ ${saved.error || "保存设置失败，原有配置保持不变。"}`);
+    }
   };
 
   const handleSaveCfg = () => {
-    onSaveSettings(buildSettings());
+    const res = onSaveSettings(buildSettings());
+    if (res && !res.ok) {
+      setStatusMsg(`❌ ${res.error || "保存配置失败，原有配置保持不变。"}`);
+      return;
+    }
     setStatusMsg("已保存到手机本地（仅存本机，不上传任何服务器）");
   };
 
@@ -163,6 +177,10 @@ export const SettingsModal: React.FC<Props> = ({
       setProfileErr("请填写档案姓名或备注。");
       return;
     }
+    if (!isValidIsoCalendarDate(newBirth.solar_date)) {
+      setProfileErr("出生日期无效，请输入真实存在的公历日期（YYYY-MM-DD，例如 2024-02-29）。");
+      return;
+    }
     const tzCheck = resolveLocalDateTimeToUtc({
       solarDate: newBirth.solar_date,
       timeStr: newBirth.time_str,
@@ -191,7 +209,11 @@ export const SettingsModal: React.FC<Props> = ({
             }
           : p
       );
-      onSaveProfiles(updatedList, activeProfileId);
+      const res = onSaveProfiles(updatedList, activeProfileId);
+      if (res && !res.ok) {
+        setProfileErr(res.error || "保存生辰档案失败，请先在「隐私与数据管理」完成事务恢复。");
+        return;
+      }
       setEditingProfileId(null);
       setNewName("");
       return;
@@ -209,14 +231,21 @@ export const SettingsModal: React.FC<Props> = ({
       dst_preference: newBirth.dst_preference,
       use_true_solar_time: newBirth.use_true_solar_time,
     };
-    onSaveProfiles([...profiles, item], item.id);
+    const res = onSaveProfiles([...profiles, item], item.id);
+    if (res && !res.ok) {
+      setProfileErr(res.error || "新增生辰档案失败，请先在「隐私与数据管理」完成事务恢复。");
+      return;
+    }
     setNewName("");
   };
 
   const handleDeleteProfile = (id: string) => {
     if (profiles.length <= 1) return;
     const next = profiles.filter((p) => p.id !== id);
-    onSaveProfiles(next, id === activeProfileId ? next[0].id : activeProfileId);
+    const res = onSaveProfiles(next, id === activeProfileId ? next[0].id : activeProfileId);
+    if (res && !res.ok) {
+      setProfileErr(res.error || "删除生辰档案失败，请先在「隐私与数据管理」完成事务恢复。");
+    }
   };
 
   return (
@@ -263,6 +292,15 @@ export const SettingsModal: React.FC<Props> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {tab === "settings" && group !== "ai" && statusMsg.startsWith("❌") && (
+          <div
+            data-testid="v5-settings-write-error"
+            className="mb-3 rounded-xl bg-[#c83e37]/10 border border-[#c83e37]/40 p-3 text-xs text-[#c83e37] leading-relaxed"
+          >
+            {statusMsg}
+          </div>
+        )}
 
         {tab === "settings" ? (
           <div className="space-y-3.5">
@@ -397,6 +435,7 @@ export const SettingsModal: React.FC<Props> = ({
                 profileCount={profiles.length}
                 onPatchSettings={handlePatch}
                 onJumpProfiles={() => setTab("profiles")}
+                onArchiveImported={onArchiveImported}
               />
             )}
 
@@ -641,7 +680,13 @@ export const SettingsModal: React.FC<Props> = ({
                   <div
                     key={p.id}
                     data-testid={`v5-profile-row-${p.id}`}
-                    onClick={() => onSaveProfiles(profiles, p.id)}
+                    onClick={() => {
+                      setProfileErr("");
+                      const res = onSaveProfiles(profiles, p.id);
+                      if (res && !res.ok) {
+                        setProfileErr(res.error || "切换当前生辰档案失败，请先完成事务恢复。");
+                      }
+                    }}
                     className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
                       isActive ? "border-gold bg-gold/10" : "border-line bg-obsidian"
                     }`}

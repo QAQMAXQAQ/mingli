@@ -5,6 +5,7 @@ import remarkGfm from "remark-gfm";
 import {
   AlertCircle,
   ArrowLeft,
+  Bookmark,
   BookOpen,
   Check,
   ChevronDown,
@@ -39,6 +40,7 @@ import { VedicChartView } from "../components/charts/VedicChartView";
 import { ZiweiChartView } from "../components/charts/ZiweiChartView";
 import { GuidedPilotPanel } from "../components/v5/GuidedPilotPanel";
 import { GuidedCrossSystemPanel } from "../components/v5/GuidedCrossSystemPanel";
+import { ReportReviewSheet } from "../components/v5/ReportReviewSheet";
 import { resolveTarotCardImageUrl } from "../engines/tarotEngine";
 import {
   bindAttachedItemToScope,
@@ -88,7 +90,10 @@ import type {
   CrossSystemEvidenceCard,
   PromptAttachedItem,
   PromptWorkspaceSnapshot,
+  ReportReviewRecord,
+  ReportReviewStatus,
   ReportSession,
+  ReviewReminderRecord,
   ToneMode,
 } from "../types";
 import { useBackHandler } from "../utils/backHandler";
@@ -102,6 +107,24 @@ interface Props {
   onBack: () => void;
   onOpenClassicsReader?: (onAttach: (item: PromptAttachedItem) => void, jumpTarget?: ClassicJumpTarget) => void;
   onOpenAiSettings?: () => void;
+  isFavorited?: boolean;
+  onToggleFavoriteReport?: (reportId: string) => void;
+  review?: ReportReviewRecord | null;
+  reminder?: ReviewReminderRecord | null;
+  onSaveReview?: (input: {
+    reportId: string;
+    status: ReportReviewStatus;
+    actualFacts: string;
+    observedDate?: string;
+  }) => { ok: boolean; error?: string };
+  onDeleteReview?: (reportId: string) => { ok: boolean; error?: string } | void;
+  onSaveReminder?: (input: {
+    reportId: string;
+    dueDate: string;
+    note?: string;
+  }) => { ok: boolean; error?: string };
+  onRevokeReminder?: (reportId: string) => { ok: boolean; error?: string } | void;
+  onCompleteReminder?: (reportId: string) => { ok: boolean; error?: string } | void;
 }
 
 const CITATION_REGEX = /\[(古籍|知识库|出处)[:：]\s*([^\]]+)\]/g;
@@ -156,6 +179,15 @@ export const ReportChatScreen: React.FC<Props> = ({
   onBack,
   onOpenClassicsReader,
   onOpenAiSettings,
+  isFavorited = false,
+  onToggleFavoriteReport,
+  review,
+  reminder,
+  onSaveReview,
+  onDeleteReview,
+  onSaveReminder,
+  onRevokeReminder,
+  onCompleteReminder,
 }) => {
   const initialSnap = reportViewStateCache.get(session.id);
   const persistedWs = session.promptWorkspace;
@@ -232,6 +264,8 @@ export const ReportChatScreen: React.FC<Props> = ({
     rawFollowupMessage?: string;
   } | null>(null);
   const [smartFollowupModalTab, setSmartFollowupModalTab] = useState<FollowupModalTab | null>(null);
+  const [showReviewSheet, setShowReviewSheet] = useState<boolean>(false);
+  useBackHandler(showReviewSheet, () => setShowReviewSheet(false));
   const [externalEditedSync, setExternalEditedSync] = useState<{ seq: number; text: string } | null>(null);
   const [localImages, setLocalImages] = useState<string[]>(session.imagesBase64);
 
@@ -1216,29 +1250,64 @@ export const ReportChatScreen: React.FC<Props> = ({
             {session.question !== session.skillName && <p className="text-xs text-inkMuted truncate mt-0.5">{session.question}</p>}
           </div>
         </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            {onToggleFavoriteReport && (
+              <button
+                type="button"
+                data-testid="v5-s8-report-fav-btn"
+                aria-label={isFavorited ? "取消收藏本报告" : "收藏本报告"}
+                aria-pressed={isFavorited}
+                onClick={() => onToggleFavoriteReport(session.id)}
+                className={`w-10 h-10 flex items-center justify-center rounded-xl border btn-press shrink-0 ${
+                  isFavorited
+                    ? "bg-gold/15 border-gold text-gold"
+                    : "bg-panel border-line text-inkMuted hover:text-gold"
+                }`}
+                title={isFavorited ? "取消收藏本报告" : "收藏本报告"}
+              >
+                <Bookmark className={`w-4 h-4 ${isFavorited ? "fill-current" : ""}`} />
+              </button>
+            )}
+            {onSaveReview && onDeleteReview && onSaveReminder && onRevokeReminder && onCompleteReminder && (
+              <button
+                type="button"
+                data-testid="v5-s8-report-review-btn"
+                onClick={() => setShowReviewSheet(true)}
+                className={`min-h-[40px] inline-flex items-center gap-1 px-2 py-2 rounded-xl border font-semibold text-[11px] btn-press shrink-0 ${
+                  review || reminder?.state === "active"
+                    ? "bg-gold/12 border-gold/45 text-gold"
+                    : "bg-panel border-line text-ink hover:border-gold"
+                }`}
+                title="事件复盘与本地提醒"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>复盘</span>
+              </button>
+            )}
             {onSwitchAppMode && hasGuidedOverview && (
               <button
                 type="button"
                 data-testid="report-mode-toggle"
                 onClick={() => handleSwitchModeLossless(appMode === "guide" ? "pro" : "guide")}
-                className="min-h-[42px] inline-flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-panel border border-gold/40 text-gold font-semibold text-[11px] sm:text-xs shadow-sm hover:bg-gold/10 btn-press"
+                className="min-h-[40px] inline-flex items-center gap-1 px-2 py-2 rounded-xl bg-panel border border-gold/40 text-gold font-semibold text-[11px] shadow-sm hover:bg-gold/10 btn-press shrink-0"
               >
                 <Compass className="w-3.5 h-3.5 shrink-0" />
-                <span>{appMode === "guide" ? "专业模式" : "智能讲解"}</span>
+                <span>{appMode === "guide" ? "专业" : "智能"}</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleCopyCoreSummary}
-              className="min-h-[42px] flex items-center justify-center gap-1 px-2 py-2 rounded-2xl bg-panel border border-line text-ink font-semibold text-[11px] sm:text-xs shadow-sm hover:border-gold btn-press"
+              className="min-h-[40px] flex items-center justify-center gap-1 px-2 py-2 rounded-xl bg-panel border border-line text-ink font-semibold text-[11px] shadow-sm hover:border-gold btn-press shrink-0"
             >
               {copiedSummary ? (
                 <Check className="w-3.5 h-3.5 text-[#2e7d47] shrink-0" />
               ) : (
                 <ClipboardCheck className="w-3.5 h-3.5 text-gold shrink-0" />
               )}
-              <span className="truncate">{copiedSummary ? "已复制" : "复制摘要"}</span>
+              <span className="hidden min-[380px]:inline truncate">
+                {copiedSummary ? "已复制" : "摘要"}
+              </span>
             </button>
           </div>
 
@@ -2715,6 +2784,25 @@ export const ReportChatScreen: React.FC<Props> = ({
           </div>
         </div>
       )}
+
+      {showReviewSheet &&
+        onSaveReview &&
+        onDeleteReview &&
+        onSaveReminder &&
+        onRevokeReminder &&
+        onCompleteReminder && (
+          <ReportReviewSheet
+            session={session}
+            review={review}
+            reminder={reminder}
+            onSaveReview={onSaveReview}
+            onDeleteReview={onDeleteReview}
+            onSaveReminder={onSaveReminder}
+            onRevokeReminder={onRevokeReminder}
+            onCompleteReminder={onCompleteReminder}
+            onClose={() => setShowReviewSheet(false)}
+          />
+        )}
 
       {smartFollowupModalTab && (
         <ExternalFollowupModal

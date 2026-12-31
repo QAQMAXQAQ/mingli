@@ -529,3 +529,74 @@ export interface ReportSession {
   lastAiModelLabel?: string;
   history: ChatMessage[];
 }
+
+/** V5-S8: 四类结构化复盘反馈（严格不换算为预测准确率） */
+export type ReportReviewStatus =
+  | "helpful"
+  | "partially_matched"
+  | "different_from_reality"
+  | "not_happened_yet";
+
+export interface ReportReviewRecord {
+  reportId: string;
+  status: ReportReviewStatus;
+  /** 用户主动补充的事实记录（如实际发生的时间、结果、体感与行动反思） */
+  actualFacts: string;
+  /** 可选：事件实际发生/观察日期 YYYY-MM-DD */
+  observedDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** V5-S8: 可主动开启与撤回的本地到期复盘提醒（默认关闭，仅存本机） */
+export type ReviewReminderState = "active" | "completed" | "revoked";
+
+export interface ReviewReminderRecord {
+  reportId: string;
+  /** 到期日期 YYYY-MM-DD（按本机设备日期比对） */
+  dueDate: string;
+  /** 可选：用户自定义提醒事项 */
+  note: string;
+  state: ReviewReminderState;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** V5-S8: 脱敏安全导出白名单设置（严格排除 API Key、模型端点与照片） */
+export interface ExportedSafeSettings {
+  theme: "paper" | "obsidian";
+  language?: ScriptLocale;
+  fontSize?: FontSizeScale;
+  defaultTone: ToneMode;
+  preferredAiChannel?: PreferredAiChannel;
+  defaultUseTrueSolarTime?: boolean;
+  defaultPromptStance?: PromptStance;
+  defaultPromptExpression?: PromptExpression;
+  defaultPromptDepth?: PromptDepth;
+  defaultCitationMode?: ClassicCitationMode;
+}
+
+export interface ArchiveBackupBundle {
+  schema: "shushu-pocket-v5-archive-backup";
+  schemaVersion: 1;
+  version: "v5";
+  exportedAt: string;
+  excludedCategories: Array<"api_keys" | "llm_endpoints_and_models" | "photos_and_base64_images">;
+  settings: ExportedSafeSettings;
+  profiles: BirthProfile[];
+  activeProfileId?: string;
+  history: ReportSession[];
+  favoriteReports: string[];
+  favoriteSkills: string[];
+  reviews: ReportReviewRecord[];
+  reminders: ReviewReminderRecord[];
+  templates: UserPromptTemplate[];
+  bookmarks: ReaderBookmark[];
+  annotations: ReaderAnnotation[];
+  moduleDirections: Record<string, string[]>;
+}
+
+export type ArchiveImportStrategy =
+  | "merge_keep_local"
+  | "merge_overwrite_conflicts"
+  | "replace_all";

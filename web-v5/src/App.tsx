@@ -29,26 +29,43 @@ import { GuideHomeView } from "./components/v5/GuideHomeView";
 import { GuideMeView } from "./components/v5/GuideMeView";
 import { GuideRecommendationView } from "./components/v5/GuideRecommendationView";
 import { QuestionClarifierView } from "./components/v5/QuestionClarifierView";
+import { ReportReviewSheet } from "./components/v5/ReportReviewSheet";
+import {
+  getArchiveOperationLabel,
+  getDueReviewReminders,
+  hasPendingArchiveRecoveryJournal,
+  recoverArchiveFromTransactionJournal,
+} from "./services/archivePrivacyService";
 import { GUIDE_QUESTION_CATEGORIES } from "./registry/moduleMetadataV5";
 import { SKILL_CATALOG, SKILL_CATEGORIES } from "./registry/skillRegistry";
 import type { SettingsGroup } from "./screens/SettingsModal";
 import {
   clearQuestionDraft,
-  deleteHistoryItem,
+  deleteHistoryItemSafe,
+  deleteReportReviewSafe,
   loadActiveProfileId,
   loadAppMode,
+  loadFavoriteReports,
   loadFavoriteSkills,
   loadHistory,
   loadProfiles,
   loadQuestionDraft,
+  loadReportReviews,
+  loadReviewReminders,
   loadSettings,
+  markReviewReminderCompletedSafe,
+  revokeReviewReminderSafe,
   saveActiveProfileId,
   saveAppMode,
   saveHistoryItem,
   saveProfiles,
   saveQuestionDraft,
+  saveReportReview,
+  saveReviewReminder,
   saveSettings,
+  toggleFavoriteReport,
   toggleFavoriteSkill,
+  type StorageWriteResult,
 } from "./storage";
 import type { ClassicJumpTarget } from "./services/chartClassicLinker";
 import type {
@@ -62,7 +79,10 @@ import type {
   PromptAttachedItem,
   QuestionDraft,
   ReportGuideContext,
+  ReportReviewRecord,
+  ReportReviewStatus,
   ReportSession,
+  ReviewReminderRecord,
   SkillMeta,
   SmartCrossSystemPlan,
   UserMaterialChecklist,
@@ -182,6 +202,13 @@ export function App() {
   const [guideTab, setGuideTab] = useState<GuideTab>("home");
   const [draft, setDraft] = useState<QuestionDraft>(() => loadQuestionDraft());
   const [favoriteSkills, setFavoriteSkills] = useState<string[]>(() => loadFavoriteSkills());
+  const [favoriteReports, setFavoriteReports] = useState<string[]>(() => loadFavoriteReports());
+  const [reportReviews, setReportReviews] = useState<ReportReviewRecord[]>(() => loadReportReviews());
+  const [reviewReminders, setReviewReminders] = useState<ReviewReminderRecord[]>(() =>
+    loadReviewReminders()
+  );
+  const [reviewSheetReport, setReviewSheetReport] = useState<ReportSession | null>(null);
+  useBackHandler(Boolean(reviewSheetReport), () => setReviewSheetReport(null));
   const [skillLaunchQuestion, setSkillLaunchQuestion] = useState<string>("");
   const [skillGuideContext, setSkillGuideContext] = useState<ReportGuideContext | undefined>(undefined);
   const [smartCrossPlan, setSmartCrossPlan] = useState<SmartCrossSystemPlan | null>(null);
@@ -528,6 +555,84 @@ export function App() {
   const handleToggleFavorite = (skillId: string) => {
     const res = toggleFavoriteSkill(skillId);
     setFavoriteSkills(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+  };
+
+  const handleToggleFavoriteReport = (reportId: string) => {
+    const res = toggleFavoriteReport(reportId);
+    setFavoriteReports(res.list);
+    if (!res.ok && res.error) {
+      setStorageNotice(res.error);
+    }
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleSaveReportReview = (input: {
+    reportId: string;
+    status: ReportReviewStatus;
+    actualFacts: string;
+    observedDate?: string;
+  }) => {
+    const res = saveReportReview(input);
+    setReportReviews(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleDeleteReportReview = (reportId: string) => {
+    const res = deleteReportReviewSafe(reportId);
+    setReportReviews(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleSaveReviewReminder = (input: {
+    reportId: string;
+    dueDate: string;
+    note?: string;
+  }) => {
+    const res = saveReviewReminder(input);
+    setReviewReminders(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleRevokeReviewReminder = (reportId: string) => {
+    const res = revokeReviewReminderSafe(reportId);
+    setReviewReminders(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleCompleteReviewReminder = (reportId: string) => {
+    const res = markReviewReminderCompletedSafe(reportId);
+    setReviewReminders(res.list);
+    if (!res.ok && res.error) setStorageNotice(res.error);
+    return { ok: res.ok, error: res.error };
+  };
+
+  const handleArchiveImported = () => {
+    const nextSettings = loadSettings();
+    const nextProfiles = loadProfiles();
+    const nextActiveId = loadActiveProfileId(nextProfiles);
+    const nextHistory = loadHistory();
+    deletedReportIdsRef.current.clear();
+    sessionCacheRef.current.clear();
+    for (const item of nextHistory) {
+      sessionCacheRef.current.set(item.id, item);
+    }
+    setSettings(nextSettings);
+    setProfiles(nextProfiles);
+    setActiveProfileId(nextActiveId);
+    setHistory(nextHistory);
+    setFavoriteSkills(loadFavoriteSkills());
+    setFavoriteReports(loadFavoriteReports());
+    setReportReviews(loadReportReviews());
+    setReviewReminders(loadReviewReminders());
+    if (reportRef.current) {
+      const updatedActive = nextHistory.find((h) => h.id === reportRef.current?.id) || null;
+      setActiveReport(updatedActive);
+    }
   };
 
   const openSkill = (
@@ -613,22 +718,79 @@ export function App() {
     handleSaveSettings({ ...settings, language: nextLang });
   };
 
-  const handleSaveSettings = (next: AppSettings) => {
-    saveSettings(next);
+  const handleSaveSettings = (next: AppSettings): StorageWriteResult => {
+    const res = saveSettings(next);
+    if (!res.ok) {
+      if (res.error) setStorageNotice(res.error);
+      setSettings(loadSettings());
+      return res;
+    }
     setSettings(next);
+    return res;
   };
 
-  const handleSaveProfiles = (list: BirthProfile[], activeId: string) => {
-    saveProfiles(list);
-    saveActiveProfileId(activeId);
+  const handleSaveProfiles = (list: BirthProfile[], activeId: string): StorageWriteResult => {
+    const pRes = saveProfiles(list);
+    if (!pRes.ok) {
+      if (pRes.error) setStorageNotice(pRes.error);
+      const currentProfiles = loadProfiles();
+      setProfiles(currentProfiles);
+      setActiveProfileId(loadActiveProfileId(currentProfiles));
+      return pRes;
+    }
+    const aRes = saveActiveProfileId(activeId);
+    if (!aRes.ok) {
+      if (aRes.error) setStorageNotice(aRes.error);
+      const currentProfiles = loadProfiles();
+      setProfiles(currentProfiles);
+      setActiveProfileId(loadActiveProfileId(currentProfiles));
+      return aRes;
+    }
     setProfiles(list);
     setActiveProfileId(activeId);
+    return { ok: true };
   };
 
+  // V5-S8.1 / S8.2: 启动时如检测到本地事务日志：
+  // - preparing/recovering：自动还原操作前快照并同步界面
+  // - committed：绝不回滚新数据，仅静默清理残留日志
+  useEffect(() => {
+    if (!hasPendingArchiveRecoveryJournal()) return;
+    const rec = recoverArchiveFromTransactionJournal();
+    if (rec.ok && rec.recovered) {
+      handleArchiveImported();
+      const opLabel = getArchiveOperationLabel(rec.operation);
+      setStorageNotice(
+        rec.warning
+          ? `检测到上次「${opLabel}」因存储受阻未完成，已自动还原操作前数据（${rec.warning}）。`
+          : `检测到上次「${opLabel}」因存储受阻未完成，已自动从本地事务日志还原操作前数据。`
+      );
+    } else if (rec.ok && rec.cleanedCommittedJournal) {
+      // 已提交日志清理成功，新数据保持不变，无需误报回滚
+    } else if (!rec.ok && rec.error) {
+      setStorageNotice(rec.error);
+    }
+  }, []);
+
   const handleDeleteHistory = (id: string) => {
+    const res = deleteHistoryItemSafe(id);
+    // 无论成功或失败，始终从实际存储重同步四项集合，确保 UI 与存储 100% 一致
+    setHistory(res.list);
+    setFavoriteReports(loadFavoriteReports());
+    setReportReviews(loadReportReviews());
+    setReviewReminders(loadReviewReminders());
+    if (!res.ok) {
+      if (res.error) setStorageNotice(res.error);
+      return;
+    }
+    if (res.warning) {
+      setStorageNotice(res.warning);
+    }
     deletedReportIdsRef.current.add(id);
     sessionCacheRef.current.delete(id);
-    setHistory(deleteHistoryItem(id));
+    if (reviewSheetReport?.id === id) {
+      setReviewSheetReport(null);
+    }
     if (reportRef.current?.id === id) {
       closeActiveReport();
     }
@@ -663,6 +825,7 @@ export function App() {
 
   const reportRef = useRef(activeReport);
   reportRef.current = activeReport;
+  const dueReviewReminders = getDueReviewReminders(reviewReminders, history, deviceToday);
   const report = activeReport && (
     <ReportChatScreen
       key={activeReport.id}
@@ -677,6 +840,15 @@ export function App() {
       onBack={closeActiveReport}
       onOpenClassicsReader={(onAttach, jumpTarget) => setReportClassicsAttach({ onAttach, jumpTarget })}
       onOpenAiSettings={() => openSettings("settings", "ai")}
+      isFavorited={favoriteReports.includes(activeReport.id)}
+      onToggleFavoriteReport={handleToggleFavoriteReport}
+      review={reportReviews.find((r) => r.reportId === activeReport.id) ?? null}
+      reminder={reviewReminders.find((r) => r.reportId === activeReport.id) ?? null}
+      onSaveReview={handleSaveReportReview}
+      onDeleteReview={handleDeleteReportReview}
+      onSaveReminder={handleSaveReviewReminder}
+      onRevokeReminder={handleRevokeReviewReminder}
+      onCompleteReminder={handleCompleteReviewReminder}
     />
   );
 
@@ -1035,6 +1207,7 @@ export function App() {
                   todayInfo={todayInfo}
                   draft={draft}
                   history={history}
+                  dueReminders={dueReviewReminders}
                   onChangeDraftText={handleChangeDraftText}
                   onSelectCategory={handleSelectCategory}
                   onClearDraft={handleClearDraft}
@@ -1046,6 +1219,8 @@ export function App() {
                     if (found) openSkill(found, effectiveDraftQuestion);
                   }}
                   onOpenReport={openReportSession}
+                  onOpenReviewForReport={(sess) => setReviewSheetReport(sess)}
+                  onRevokeReminder={handleRevokeReviewReminder}
                   onGoArchive={() => switchGuideTab("archive")}
                   onSwitchToPro={() => switchMode("pro")}
                 />
@@ -1075,8 +1250,17 @@ export function App() {
                   activeProfileId={activeProfileId}
                   history={history}
                   favoriteSkills={favoriteSkills}
+                  favoriteReports={favoriteReports}
+                  reviews={reportReviews}
+                  reminders={reviewReminders}
+                  todayStr={deviceToday}
                   onSelectActiveProfile={(id) => {
-                    saveActiveProfileId(id);
+                    const res = saveActiveProfileId(id);
+                    if (!res.ok) {
+                      if (res.error) setStorageNotice(res.error);
+                      setActiveProfileId(loadActiveProfileId(loadProfiles()));
+                      return;
+                    }
                     setActiveProfileId(id);
                   }}
                   onOpenProfilesModal={() => openSettings("profiles", null)}
@@ -1084,6 +1268,10 @@ export function App() {
                   onDeleteHistory={handleDeleteHistory}
                   onOpenSkill={(skill) => openSkill(skill, effectiveDraftQuestion)}
                   onToggleFavorite={handleToggleFavorite}
+                  onToggleFavoriteReport={handleToggleFavoriteReport}
+                  onOpenReviewForReport={(sess) => setReviewSheetReport(sess)}
+                  onRevokeReminder={handleRevokeReviewReminder}
+                  onOpenDataBackup={() => openSettings("settings", "data")}
                 />
               )}
 
@@ -1398,9 +1586,24 @@ export function App() {
               activeProfileId={activeProfileId}
               onSaveSettings={handleSaveSettings}
               onSaveProfiles={handleSaveProfiles}
+              onArchiveImported={handleArchiveImported}
               onClose={closeSettingsModal}
             />
           </Suspense>
+        )}
+
+        {reviewSheetReport && (
+          <ReportReviewSheet
+            session={reviewSheetReport}
+            review={reportReviews.find((r) => r.reportId === reviewSheetReport.id) ?? null}
+            reminder={reviewReminders.find((r) => r.reportId === reviewSheetReport.id) ?? null}
+            onSaveReview={handleSaveReportReview}
+            onDeleteReview={handleDeleteReportReview}
+            onSaveReminder={handleSaveReviewReminder}
+            onRevokeReminder={handleRevokeReviewReminder}
+            onCompleteReminder={handleCompleteReviewReminder}
+            onClose={() => setReviewSheetReport(null)}
+          />
         )}
 
         {showHistory && (
@@ -1508,7 +1711,7 @@ export function App() {
         {storageNotice && (
           <div
             role="alert"
-            className="fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] left-1/2 -translate-x-1/2 z-[80] w-[min(92vw,28rem)] rounded-2xl border p-3 shadow-xl alert-danger flex items-start justify-between gap-2 animate-pop-in"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] inset-x-4 mx-auto z-[80] max-w-md rounded-2xl border p-3 shadow-xl alert-danger flex items-start justify-between gap-2 animate-pop-in"
           >
             <span className="text-xs leading-relaxed">{storageNotice}</span>
             <button

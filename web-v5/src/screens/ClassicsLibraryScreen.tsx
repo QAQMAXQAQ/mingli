@@ -27,11 +27,11 @@ import {
   type FullBookProvenanceTier,
 } from "../services/knowledgeIndex";
 import {
-  deleteReaderAnnotation,
+  deleteReaderAnnotationSafe,
   loadReaderAnnotations,
   loadReaderBookmarks,
   loadReaderProgress,
-  saveReaderAnnotation,
+  saveReaderAnnotationSafe,
   saveReaderProgress,
   toggleReaderBookmark,
 } from "../storage";
@@ -692,7 +692,7 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                 if (term !== undefined) setHighlightTerm(term);
               }}
               onAddAnnotation={(q, n) => {
-                const next = saveReaderAnnotation({
+                const res = saveReaderAnnotationSafe({
                   id: `note_${Date.now()}`,
                   bookId: activeFullBook.id,
                   bookTitle: activeFullBook.title,
@@ -702,9 +702,9 @@ export const ClassicsLibraryScreen: React.FC<Props> = ({ onBack, onAttachToPromp
                   note: n,
                   createdAt: new Date().toISOString(),
                 });
-                setAnnotations(next);
+                setAnnotations(res.list);
               }}
-              onDeleteAnnotation={(id) => setAnnotations(deleteReaderAnnotation(id))}
+              onDeleteAnnotation={(id) => setAnnotations(deleteReaderAnnotationSafe(id).list)}
               onClose={() => setShowTools(false)}
             />
           )}

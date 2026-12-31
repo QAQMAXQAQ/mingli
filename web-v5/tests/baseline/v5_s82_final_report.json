@@ -1,0 +1,91 @@
+{
+  "stage": "V5-S8.2-Final",
+  "title": "事务一致性写屏障全覆盖与同ID不同事件防串用最终验收修订",
+  "generatedAt": "2026-12-31T07:13:00.000Z",
+  "scope": "web-v5 ONLY (V4, mingyu, 174 prompt baseline, docs, workflows untouched; no git commit/push)",
+  "remediatedCounterexamples": [
+    {
+      "id": "REV-CE1",
+      "issue": "导入第6次 setItem 起持续失败后，恢复存储写权限但不恢复日志，saveProfiles 写新资料、saveSettings 写新 API Key 均成功，随后 recoverArchiveFromTransactionJournal 将新值全部用旧快照覆盖。",
+      "rootCause": "storage.ts 仅对 history / favoriteSkills / favoriteReports / reportReviews / reviewReminders 加了 hasBlockingArchiveTransaction() 写屏障，未覆盖事务快照 V5_ARCHIVE_STORAGE_KEYS 中的其余 8 个键（settings、profiles、activeProfile、moduleDirections、promptTemplates、readerProgress、readerBookmarks、readerAnnotations），且 UI 调用方未校验返回结果导致假成功。",
+      "fix": [
+        "在 web-v5/src/storage.ts 中为 V5_ARCHIVE_STORAGE_KEYS 全部 13 个键的所有写入口统一接入 hasBlockingArchiveTransaction() 事务屏障与 try/catch 存储异常处理：saveSettings、patchSettingsSafe/patchSettings、saveProfiles、saveActiveProfileId、saveModuleDirections、saveUserPromptTemplateSafe/saveUserPromptTemplate、deleteUserPromptTemplateSafe/deleteUserPromptTemplate、saveReaderProgress、toggleReaderBookmark、saveReaderAnnotationSafe/saveReaderAnnotation、deleteReaderAnnotationSafe/deleteReaderAnnotation。",
+        "更新 web-v5/src/App.tsx、SettingsModal.tsx、PromptExportSheet.tsx、ClassicsLibraryScreen.tsx：写入口返回失败时同步回真实存储态并向用户展示明确错误，绝不显示“已保存到手机本地”等假成功文案，也不抛出未捕获异常崩溃。",
+        "修复 App.tsx 中移动端 390x844 下 storageNotice 悬浮提示因 left-1/2 -translate-x-1/2 与 animate-pop-in 动画 transform 冲突导致偏移并遮挡底部弹窗按钮的问题，改为顶部 inset-x-4 mx-auto 居中展示。"
+      ],
+      "verifiedBy": [
+        "V5-S82-06 (Regression): 验证全部快照写入口在未恢复日志下均返回 pending_transaction_recovery 且不落盘；日志恢复完整还原旧快照；恢复后全部写入口恢复正常持久化。",
+        "V5-S82-E2E-05 (Mobile Chromium 390x844): 验证未恢复 WAL 时在设置弹窗保存新 API Key 与新增生辰档案均被阻断、无假成功文案、存储不变；在数据管理页恢复日志后，两者均恢复正常保存并持久化。"
+      ]
+    },
+    {
+      "id": "REV-CE2",
+      "issue": "级联删除第2次 setItem 起失败时，回滚立即成功并清除日志（保留旧事件且无待恢复日志），此时直接调用 saveHistoryItem 传入同 ID 不同问题会覆盖旧事件并继承旧提醒/复盘/收藏。",
+      "rootCause": "saveHistoryItem 仅按 id 去重替换，未校验同 ID 已存在记录是否属于同一事件。",
+      "fix": [
+        "在 web-v5/src/storage.ts 新增 stableJsonForIdentity 与 isSameReportIdentity(prev, next)，对比 skillId、question(trim)、createdAt 与 contextJson 结构化等价性。",
+        "当同 ID 记录已存在于 history 且不属于同一事件时，saveHistoryItem 拒绝覆盖并返回 { ok: false, code: 'id_conflict', error: '...' }，防止新事件冒名顶替旧事件并继承旧提醒/复盘/收藏。",
+        "同一份报告的正常编辑（promptWorkspace）、AI 解读与重试（readingMarkdown、aiInterpreted、lastAiPromptHash、lastAiModelLabel、tone）、追问记录（history）与流运日期/范围更新（analysisDate、analysisScope）均保持身份一致并正常放行。"
+      ],
+      "verifiedBy": [
+        "V5-S82-07 (Regression): 复现级联删除第2次 setItem 失败保留旧事件且无待恢复日志场景；验证同 ID 不同问题/术数/创建时间/盘面均被 id_conflict 拒绝，旧事件与旧提醒毫发无损；验证工作台编辑、AI 重试、追问对话、流运切换全部成功；验证彻底删除后复用同 ID 正常保存且无旧提醒残留。"
+      ]
+    }
+  ],
+  "modifiedFiles": [
+    "web-v5/src/storage.ts",
+    "web-v5/src/App.tsx",
+    "web-v5/src/screens/SettingsModal.tsx",
+    "web-v5/src/components/PromptExportSheet.tsx",
+    "web-v5/src/screens/ClassicsLibraryScreen.tsx",
+    "web-v5/tests/regression/v5-s82-tx-privacy-hardening.test.ts",
+    "web-v5/tests/e2e/v5-s8-archive-privacy-mobile.spec.ts",
+    "web-v5/tests/baseline/v5_s82_final_report.json"
+  ],
+  "verification": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "PASS",
+      "errors": 0
+    },
+    "regressionDefaultTz": {
+      "command": "npm run test:regression",
+      "status": "PASS",
+      "passed": 190,
+      "failed": 0
+    },
+    "regressionNewYorkTz": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "PASS",
+      "passed": 190,
+      "failed": 0
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "PASS",
+      "notes": "Vite >500 kB chunk warning is pre-existing and tracked for V5-S9."
+    },
+    "mobileE2E": {
+      "command": "npx playwright test tests/e2e/v5-s8-archive-privacy-mobile.spec.ts tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts",
+      "status": "PASS",
+      "passed": 8,
+      "failed": 0
+    },
+    "prodOfflineE2E": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0
+    },
+    "baseline174PromptDrift": {
+      "status": "PASS",
+      "driftCount": 0
+    }
+  },
+  "limitationsAndNotTested": [
+    "No real physical Android/iOS browser device testing performed (verified in Playwright Chromium 390x844 mobile viewport).",
+    "No real paid LLM API calls performed; all tests run offline/local.",
+    "mingyu subsystem remains deferred and untouched.",
+    "Full Playwright suite across all earlier V5-S1..S7 spec files is tracked for V5-S9 full regression."
+  ]
+}

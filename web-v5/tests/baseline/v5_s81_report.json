@@ -1,0 +1,137 @@
+{
+  "stage": "V5-S8.1",
+  "title": "V5-S8.1 数据安全专项修复验收报告",
+  "generatedAt": "2026-12-31T14:38:00+08:00",
+  "scopeIsolation": {
+    "modifiedRoot": "web-v5/",
+    "v4Touched": false,
+    "mingyuTouched": false,
+    "baseline174Drift": 0,
+    "workflowsTouched": false,
+    "gitCommittedOrPushed": false,
+    "paidApiCalled": false
+  },
+  "modifiedFiles": [
+    "web-v5/src/utils/dateTime.ts",
+    "web-v5/src/storage.ts",
+    "web-v5/src/services/archivePrivacyService.ts",
+    "web-v5/src/App.tsx",
+    "web-v5/src/components/v5/ReportReviewSheet.tsx",
+    "web-v5/src/screens/ReportChatScreen.tsx",
+    "web-v5/src/components/SettingsExtraGroups.tsx",
+    "web-v5/src/screens/SettingsModal.tsx",
+    "web-v5/tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts",
+    "web-v5/tests/e2e/v5-s8-archive-privacy-mobile.spec.ts"
+  ],
+  "createdFiles": [
+    "web-v5/tests/regression/v5-s81-data-safety.test.ts",
+    "web-v5/tests/baseline/v5_s81_report.json"
+  ],
+  "implementedFixes": {
+    "1_zeroSilentTruncation": {
+      "status": "passed",
+      "details": [
+        "移除 saveHistoryItem、applyArchiveImport 中的 slice(0, 40) 历史截断，支持 40+ 本地报告继续保存第 41 份以及合并导入新报告零丢失",
+        "移除 favoriteReports/reviews/reminders/annotations/bookmarks/templates/favoriteSkills 的 slice 静默截断",
+        "localStorage 配额耗尽时明确返回 quota_exceeded 错误并保持原有记录完整不变"
+      ]
+    },
+    "2_wholeEventConflictAndIntegrity": {
+      "status": "passed",
+      "details": [
+        "applyArchiveImport 对每个存活报告 ID 按策略判定整份事件归属（local 或 incoming），收藏/复盘/提醒严格跟随胜出方，杜绝同 ID 不同问题/盘面下串用或残留旧复盘/提醒",
+        "previewArchiveImport 拒绝单份备份内重复的 profile.id / report.id / review.reportId / reminder.reportId（返回 corrupted_payload）",
+        "孤立引用（backup 中收藏/复盘/提醒指向不在 backup.history 中的 reportId）自动剥离并提示，禁止串接到本机同名或删除后复用 ID 的报告",
+        "普通报告与多术数合参报告导出再导入往返保持完整关联"
+      ]
+    },
+    "3_persistentWriteRefusalWalAndUiSync": {
+      "status": "passed",
+      "details": [
+        "导入前先持久化本地事务恢复日志（shushu_v5_archive_tx_journal）；写入失败时尝试回滚并逐键核验 localStorage 实际值",
+        "模拟第 5 次 setItem 起持续拒绝写入时，严禁假报“已自动回滚”，如实返回 rolledBack=false / rollbackFailed=true / recoveryJournalPersisted=true，保留事务日志并在数据管理页提供一键恢复（应用启动时亦可自动恢复）",
+        "新增 deleteHistoryItemSafe / deleteReportReviewSafe / revokeReviewReminderSafe / markReviewReminderCompletedSafe 及 toggleFavoriteReport/toggleFavoriteSkill 的 ok/error 返回；写入失败时 UI 从实际存储同步并显示错误提示，不出现乐观更新与存储不一致"
+      ]
+    },
+    "4_strictNestedWhitelist": {
+      "status": "passed",
+      "details": [
+        "导出（buildArchiveBackupBundle 与 legacy exportSanitizedBackupJson）和导入（previewArchiveImport）对 settings、profiles、history（含 features、guideContext、promptWorkspace、attachedItems、contextJson）、templates、bookmarks、annotations、reviews、reminders、moduleDirections 执行严格嵌套白名单过滤",
+        "彻底剥离 features[].apiKey / imageBase64、templates[].llmApiKey、bookmarks/annotations/contextJson/sub_context 嵌套密钥与内联 data:image/...;base64,... 数据，同时完整保留合法报告与盘面内容"
+      ]
+    },
+    "5_realCalendarDateValidation": {
+      "status": "passed",
+      "details": [
+        "新增 isValidIsoCalendarDate 严格公历日期校验：接受合法闰日（2024-02-29、2000-02-29），拒绝非法日期（2026-02-31、2026-02-29、1900-02-29、2026-04-31）",
+        "全链路覆盖生辰档案（SettingsModal + archivePrivacyService）、复盘事实观察日期（storage + ReportReviewSheet + archivePrivacyService）与本地提醒到期日期（storage + ReportReviewSheet + archivePrivacyService）"
+      ]
+    },
+    "6_conciseModeToggleAndS6C1Fix": {
+      "status": "passed",
+      "details": [
+        "保留报告顶栏简洁的「智能 / 专业」切换按钮文案",
+        "修正 tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts 第 100 行旧文案断言（「智能讲解」->「智能」），保留全部无损切换、滚动位置与已选项同步断言"
+      ]
+    }
+  },
+  "verificationResults": {
+    "typecheck": {
+      "command": "npm run typecheck",
+      "status": "passed",
+      "errors": 0
+    },
+    "regressionDefaultTz": {
+      "command": "npm run test:regression",
+      "status": "passed",
+      "passed": 183,
+      "failed": 0,
+      "newS81Tests": [
+        "V5-S81-01",
+        "V5-S81-02",
+        "V5-S81-03",
+        "V5-S81-04",
+        "V5-S81-05",
+        "V5-S81-06"
+      ]
+    },
+    "regressionAmericaNewYork": {
+      "command": "TZ=America/New_York npm run test:regression",
+      "status": "passed",
+      "passed": 183,
+      "failed": 0
+    },
+    "productionBuild": {
+      "command": "npm run build",
+      "status": "passed",
+      "duration": "6.97s",
+      "notes": "Pre-existing Vite >500 kB chunk warning tracked for S9"
+    },
+    "playwrightMobileE2E": {
+      "command": "npx playwright test tests/e2e/v5-s8-archive-privacy-mobile.spec.ts tests/e2e/v5-s6-c1-pilot-guided-mode.spec.ts",
+      "status": "passed",
+      "passed": 6,
+      "failed": 0,
+      "tests": [
+        "V5-S8-E2E-01",
+        "V5-S8-E2E-02",
+        "V5-S8-E2E-03",
+        "V5-S6-C1-E2E-01",
+        "V5-S6-C1-E2E-02",
+        "V5-S6-C1-E2E-03"
+      ]
+    },
+    "productionOfflineE2E": {
+      "command": "npm run test:e2e:prod-offline",
+      "status": "passed",
+      "passed": 4,
+      "failed": 0
+    }
+  },
+  "knownLimitations": [
+    "浏览器 localStorage 单源容量上限约 5MB（因浏览器与平台而异）；去掉 40 条硬截断后，超大文本历史仍受浏览器物理存储配额制约，配额耗尽时系统将明确拒绝写入并保护原数据，不会静默删除旧记录。",
+    "事务恢复日志（shushu_v5_archive_tx_journal）依赖写入开始前仍有足够空间保存快照；若在写日志第 1 步即遭配额拒绝，此时零业务键被改动，系统直接返回未改动错误。",
+    "本次浏览器验证基于 Chromium Playwright 模拟移动端视口（390x844），未执行 Android/iOS 真机浏览器实测（归入 S9 真机验收清单）。",
+    "命宇综合（mingyu）保持冻结状态，未在本轮修改或验收。"
+  ]
+}

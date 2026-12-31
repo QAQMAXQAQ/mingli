@@ -37,13 +37,13 @@ import {
 import { estimatePromptStats, mapToneToDefaults } from "../services/promptWorkspaceUtils";
 import { useBackHandler } from "../utils/backHandler";
 import {
-  deleteUserPromptTemplate,
+  deleteUserPromptTemplateSafe,
   loadModuleDirections,
   loadSettings,
   loadUserPromptTemplates,
   patchSettings,
   saveModuleDirections,
-  saveUserPromptTemplate,
+  saveUserPromptTemplateSafe,
 } from "../storage";
 import type {
   ClassicCitationMode,
@@ -612,7 +612,7 @@ export const PromptExportSheet: React.FC<Props> = ({
             })
           }
           onSaveTemplate={(name) => {
-            const next = saveUserPromptTemplate({
+            const res = saveUserPromptTemplateSafe({
               id: `tpl_${Date.now()}`,
               name,
               stance,
@@ -625,7 +625,7 @@ export const PromptExportSheet: React.FC<Props> = ({
               includeCoreAdvice: capabilities.allowCoreAdvice ? effectiveIncludeCoreAdvice : undefined,
               createdAt: new Date().toISOString(),
             });
-            setTemplates(next);
+            setTemplates(res.list);
           }}
           onApplyTemplate={(tpl) =>
             guardOptionChange(() => {
@@ -648,7 +648,10 @@ export const PromptExportSheet: React.FC<Props> = ({
               }
             })
           }
-          onDeleteTemplate={(id) => setTemplates(deleteUserPromptTemplate(id))}
+          onDeleteTemplate={(id) => {
+            const res = deleteUserPromptTemplateSafe(id);
+            setTemplates(res.list);
+          }}
         />
 
         {/* Transit scope selector */}
